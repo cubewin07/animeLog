@@ -2,7 +2,7 @@
 
 Personal anime/book journal. The product is not a catalog of titles — it is a place to keep **memories and lessons** from watching and reading. Catalog fields (title, status, progress, rating) exist so each lesson has a home.
 
-This is also a Django learning project. Prefer the Django/DRF way over clever Python or a second backend framework.
+This is one of my personal projects, built to be used daily and kept long-term. Prefer idiomatic Django/DRF over clever Python or a second backend framework, so the codebase stays consistent and easy to maintain.
 
 ## Layout
 
@@ -23,13 +23,15 @@ Source of truth: `Backend/animeLog/models.py`.
 
 | Model | Role |
 |-------|------|
-| `Anime` / `Book` | A title you are logging. `notes` is the lesson/memory. |
-| `Rewatch` | A later pass through an anime. First-class because rewatching is how lessons deepen. |
+| `AnimeSeries` | A franchise that groups seasons and movies (e.g. *Frieren*). |
+| `AnimeSeason` / `AnimeMovie` | A release you are logging (status, progress, rating, dates). `notes` is the lesson/memory. |
+| `EpisodeNote` | A memory or note tied to one episode of a season, with an optional rating. |
+| `Rewatch` | A later pass through a season, movie or single episode (generic relation). First-class because rewatching is how lessons deepen. |
+| `Book` | A book you are logging. `notes` is the lesson/memory. |
 | `FavoriteCharacter` | A character worth remembering. `why` is the lesson. |
 | `Genre` | Shared tag across anime and books. |
 | `Studio` | Anime-only production studio. |
-
-Do not add quote/highlight/tag models unless asked. Extend the existing ones.
+| `Folder` / `Image` | Media library (Cloudinary-backed covers and galleries). |
 
 ## Agent routing
 
@@ -48,14 +50,9 @@ Spawn `backend` / `frontend` for independent slices. Keep contract work (seriali
 - API JSON: DRF serializer output. Do **not** wrap in a JSON:API `{ data: { type, attributes } }` envelope (the `rest-api-design` skill suggests that; this repo overrides it).
 - API prefix: `/api/` with no version segment until a breaking change actually needs one.
 
-## Learning mode
-
-- Teach in the chat reply or commit message, not in code comments.
-- Introduce one new Django concept per change when possible (migrations, QuerySets, serializers, viewsets, permissions).
-- Use Context7 (`/context7`) for Django 6.1 / DRF / React docs. Do not guess APIs from older Django.
-
 ## Cross-cutting rules
 
+- Use Context7 (`/context7`) for Django 6.1 / DRF / React docs. Do not guess APIs from older Django.
 - Python 3.14, venv at `Backend/.venv`. Deps file is `Backend/requirement.txt` (filename is a typo; do not rename unless asked).
 - Keep `AnimeStatus` / `BookStatus` values identical on the frontend.
 - Rating is 1–10 or null. Progress is a count (episodes or pages), not a percentage.
