@@ -28,7 +28,11 @@ Fonts: **Newsreader** (headings and notes), **Inter** (UI), **Noto Sans JP** (sm
 
 ## What makes the current build noisy
 
-Found by running this branch with `seed_journal` data at 1440×900 and 390×844.
+Found by running this branch with `seed_journal` data at 1440×900 and 390×844. Full-page "before" screenshots (taken at `6cb3a06`) are in [`baseline/`](./baseline): `d-*` desktop (downscaled to 1000px wide), `m-*` phone. Covers show placeholders because the seed data has no artwork.
+
+| Desktop | Phone |
+|---|---|
+| [Home](./baseline/d-home.jpg), [Anime](./baseline/d-anime.jpg), [Title](./baseline/d-title.jpg), [Books](./baseline/d-books.jpg), [Book](./baseline/d-book.jpg), [Characters](./baseline/d-characters.jpg), [Journal](./baseline/d-journal.jpg), [Me](./baseline/d-me.jpg), [Settings](./baseline/d-settings.jpg) | [Home](./baseline/m-home.jpg), [Title](./baseline/m-title.jpg), [Journal](./baseline/m-journal.jpg) |
 
 1. Too many colour systems on one screen: blue-black studio, bright paper slips, vermilion, gold, teal, per-title accent, vertical Japanese text.
 2. Every section heading is condensed all-caps (MOMENTUM, NEXT UP, EPISODE MAP), so nothing stands out.
