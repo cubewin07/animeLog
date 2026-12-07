@@ -15,6 +15,7 @@ from .models import (
     RankList,
     RankListItem,
 )
+from .services import rankings
 
 
 def ct(obj):
@@ -89,3 +90,132 @@ class RankModelTests(RankingFixtureMixin, TestCase):
         item = RankListItem(rank_list=comfort, content_type=ct(self.himmel), object_id=self.himmel.pk)
         with self.assertRaises(ValidationError):
             item.full_clean()
+
+
+
+def names(entries):
+    return [str(getattr(e.content_object, "title", None) or e.content_object.name) for e in entries]
+
+
+class RankingServiceTests(RankingFixtureMixin, TestCase):
+    def rank_shows(self, *shows):
+        for show in shows:
+            rankings.place(RankKind.ANIME, show)
+
+    def test_place_appends_by_default(self):
+        self.rank_shows(self.sg, self.vs, self.frieren)
+        self.assertEqual(names(rankings.ranked(RankKind.ANIME)), ["Steins;Gate", "Vinland Saga", "Frieren"])
+        self.assertEqual(
+            [e.position for e in rankings.ranked(RankKind.ANIME)], [0, 1, 2]
+        )
+
+    def test_place_before_and_after(self):
+        self.rank_shows(self.sg, self.vs)
+        rankings.place(RankKind.ANIME, self.frieren, before=self.vs)
+        rankings.place(RankKind.ANIME, self.aot, after=self.sg)
+        self.assertEqual(
+            names(rankings.ranked(RankKind.ANIME)), ["Steins;Gate", "Attack on Titan", "Frieren", "Vinland Saga"]
+        )
+
+    def test_placing_a_ranked_item_moves_it(self):
+        self.rank_shows(self.sg, self.vs, self.frieren)
+        rankings.place(RankKind.ANIME, self.frieren, before=self.sg)
+        self.assertEqual(names(rankings.ranked(RankKind.ANIME)), ["Frieren", "Steins;Gate", "Vinland Saga"])
+        self.assertEqual(RankEntry.objects.filter(kind=RankKind.ANIME).count(), 3)
+
+    def test_anchor_must_be_ranked(self):
+        self.rank_shows(self.sg)
+        with self.assertRaises(ValidationError):
+            rankings.place(RankKind.ANIME, self.vs, before=self.ds)
+
+    def test_genre_view_follows_all_time(self):
+        self.rank_shows(self.sg, self.vs, self.frieren, self.aot, self.ds)
+        drama = names(rankings.ranked(RankKind.ANIME, genre=self.drama))
+        action = names(rankings.ranked(RankKind.ANIME, genre=self.action))
+        self.assertEqual(drama, ["Steins;Gate", "Vinland Saga", "Frieren"])
+        self.assertEqual(action, ["Vinland Saga", "Attack on Titan", "Demon Slayer"])
+
+    def test_moving_inside_a_genre_moves_next_to_the_same_neighbour(self):
+        # All-time: SG, VS, Frieren, AoT, DS. Action slice: VS, AoT, DS.
+        self.rank_shows(self.sg, self.vs, self.frieren, self.aot, self.ds)
+        rankings.move_in_slice(RankKind.ANIME, self.ds, -1, genre=self.action)
+        self.assertEqual(
+            names(rankings.ranked(RankKind.ANIME)),
+            ["Steins;Gate", "Vinland Saga", "Frieren", "Demon Slayer", "Attack on Titan"],
+        )
+        rankings.move_in_slice(RankKind.ANIME, self.vs, 1, genre=self.action)
+        self.assertEqual(
+            names(rankings.ranked(RankKind.ANIME, genre=self.action)),
+            ["Demon Slayer", "Vinland Saga", "Attack on Titan"],
+        )
+        # Drama order is untouched by Action moves.
+        self.assertEqual(
+            names(rankings.ranked(RankKind.ANIME, genre=self.drama)), ["Steins;Gate", "Frieren", "Vinland Saga"]
+        )
+
+    def test_move_past_the_edge_does_nothing(self):
+        self.rank_shows(self.sg, self.vs)
+        rankings.move_in_slice(RankKind.ANIME, self.sg, -1)
+        self.assertEqual(names(rankings.ranked(RankKind.ANIME)), ["Steins;Gate", "Vinland Saga"])
+
+    def test_place_in_slice_slots(self):
+        self.rank_shows(self.sg, self.vs, self.aot)
+        # Drama slice is SG, VS. Slot 1 is between them.
+        rankings.place_in_slice(RankKind.ANIME, self.frieren, 1, genre=self.drama)
+        self.assertEqual(
+            names(rankings.ranked(RankKind.ANIME)), ["Steins;Gate", "Frieren", "Vinland Saga", "Attack on Titan"]
+        )
+        # Last slot of a slice goes right after its last item, not to the bottom of all-time.
+        rankings.place_in_slice(RankKind.ANIME, self.ds, 9, genre=self.fantasy)
+        self.assertEqual(
+            names(rankings.ranked(RankKind.ANIME)),
+            ["Steins;Gate", "Frieren", "Demon Slayer", "Vinland Saga", "Attack on Titan"],
+        )
+
+    def test_characters_by_show(self):
+        for c in (self.himmel, self.okabe, self.fern, self.erwin):
+            rankings.place(RankKind.CHARACTER, c)
+        self.assertEqual(names(rankings.ranked(RankKind.CHARACTER, series=self.frieren)), ["Himmel", "Fern"])
+        rankings.move_in_slice(RankKind.CHARACTER, self.fern, -1, series=self.frieren)
+        self.assertEqual(
+            names(rankings.ranked(RankKind.CHARACTER)), ["Fern", "Himmel", "Rintaro Okabe", "Erwin Smith"]
+        )
+        self.assertEqual(rankings.position_of(RankKind.CHARACTER, self.fern), 1)
+
+    def test_custom_list_uses_all_time_order(self):
+        for c in (self.himmel, self.okabe, self.erwin):
+            rankings.place(RankKind.CHARACTER, c)
+        leaders = RankList.objects.create(name="Leaders", kind=RankKind.CHARACTER)
+        rankings.add_to_list(leaders, self.erwin)
+        rankings.add_to_list(leaders, self.himmel)
+        rankings.add_to_list(leaders, self.himmel)  # adding twice is harmless
+        self.assertEqual(names(rankings.ranked(RankKind.CHARACTER, rank_list=leaders)), ["Himmel", "Erwin Smith"])
+        rankings.remove_from_list(leaders, self.himmel)
+        self.assertEqual(names(rankings.ranked(RankKind.CHARACTER, rank_list=leaders)), ["Erwin Smith"])
+
+    def test_list_rejects_wrong_kind(self):
+        comfort = RankList.objects.create(name="Comfort shows", kind=RankKind.ANIME)
+        with self.assertRaises(ValidationError):
+            rankings.add_to_list(comfort, self.himmel)
+
+    def test_unranked_and_remove(self):
+        self.rank_shows(self.sg, self.vs, self.frieren)
+        self.assertEqual(set(rankings.unranked(RankKind.ANIME)), {self.aot, self.ds})
+        rankings.remove(RankKind.ANIME, self.vs)
+        self.assertEqual(names(rankings.ranked(RankKind.ANIME)), ["Steins;Gate", "Frieren"])
+        self.assertEqual([e.position for e in rankings.ranked(RankKind.ANIME)], [0, 1])
+        self.assertIsNone(rankings.position_of(RankKind.ANIME, self.vs))
+
+    def test_moment_rankings_keep_kinds_apart(self):
+        rankings.place(RankKind.SCENE, self.funeral)
+        rankings.place(RankKind.LINE, self.no_enemies)
+        with self.assertRaises(ValidationError):
+            rankings.place(RankKind.SCENE, self.no_enemies)
+        self.assertEqual(list(rankings.unranked(RankKind.LINE)), [])
+
+    def test_ranked_view_queries_stay_flat(self):
+        for c in (self.himmel, self.okabe, self.fern, self.erwin):
+            rankings.place(RankKind.CHARACTER, c)
+        # entries + one prefetch query for characters (with their show joined) + genre lookup
+        with self.assertNumQueries(3):
+            rankings.ranked(RankKind.CHARACTER, genre=self.drama)
