@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import { api, paths } from '../api/endpoints';
 import { describeError } from '../api/http';
-import type { Gallery, Series } from '../api/types';
+import type { Gallery, Moment, RankKindSlug, RankTarget, Series } from '../api/types';
+import { useRanking } from '../data/rankings';
 import { invalidate } from '../data/store';
 import { useApi } from '../data/useApi';
 import { Dialog } from '../ui/Dialog';
 import { Dropzone } from '../ui/Dropzone';
 import { countImages } from '../ui/files';
 import { ImageViewer, type ViewerImage } from '../ui/ImageViewer';
-import { Async } from '../ui/states';
+import { MomentCard, MomentGrid } from '../ui/MomentCard';
+import { RankingList, UnrankedList } from '../ui/RankingList';
+import { Async, ErrorState } from '../ui/states';
 import { useToast } from '../ui/Toast';
 import { PlacePage } from './PlacePage';
 import './kit.css';
@@ -125,10 +128,122 @@ function GallerySection() {
   );
 }
 
+function MomentsSection() {
+  const toast = useToast();
+  const moments = useApi<Moment[]>(paths.moments());
+  const [viewing, setViewing] = useState<Moment | null>(null);
+
+  return (
+    <section>
+      <h2>Moment cards</h2>
+      <Async
+        resource={moments}
+        empty="No moments yet. Scenes, lines and character moments you save will show here."
+        isEmpty={(list) => list.length === 0}
+      >
+        {(list) => (
+          <MomentGrid>
+            {list.map((moment) => (
+              <MomentCard
+                key={moment.id}
+                moment={moment}
+                onOpen={(m) => (m.images.length ? setViewing(m) : toast('The moment editor comes in Stage 5'))}
+              />
+            ))}
+          </MomentGrid>
+        )}
+      </Async>
+      {viewing && (
+        <ImageViewer
+          title={viewing.text}
+          images={viewing.images.map((image) => ({
+            id: image.id,
+            url: image.url,
+            thumbUrl: image.thumb_url,
+            alt: image.alt_text || viewing.text,
+            owner: { label: viewing.series_title, href: `/show/${viewing.series}` },
+          }))}
+          onClose={() => setViewing(null)}
+        />
+      )}
+    </section>
+  );
+}
+
+const RANKINGS: { slug: RankKindSlug; label: string }[] = [
+  { slug: 'anime', label: 'Anime' },
+  { slug: 'character', label: 'Characters' },
+  { slug: 'scene', label: 'Scenes' },
+  { slug: 'line', label: 'Lines' },
+  { slug: 'character-moment', label: 'Character moments' },
+];
+
+function RankingSection() {
+  const [kind, setKind] = useState<RankKindSlug>('anime');
+  const [placing, setPlacing] = useState<RankTarget | null>(null);
+  const ranking = useRanking(kind);
+
+  return (
+    <section>
+      <h2>Ranking rows</h2>
+      <div className="segments" role="group" aria-label="Ranking">
+        {RANKINGS.map((item) => (
+          <button
+            key={item.slug}
+            type="button"
+            aria-pressed={kind === item.slug}
+            onClick={() => {
+              setKind(item.slug);
+              setPlacing(null);
+            }}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      {ranking.error !== undefined && <ErrorState error={ranking.error} />}
+      <Async resource={ranking.view}>
+        {(view) => (
+          <>
+            {view.entries.length === 0 && !placing && <p className="empty">Nothing ranked here yet.</p>}
+            <RankingList
+              entries={view.entries}
+              variant={kind === 'character' ? 'characters' : 'default'}
+              placing={placing}
+              busy={ranking.busy}
+              onPlaceAt={(index) => {
+                if (placing) void ranking.place(placing, { index });
+                setPlacing(null);
+              }}
+              onMove={(target, step) => void ranking.move(target, step)}
+              onDrop={(target, place) => void ranking.place(target, place)}
+            />
+            {view.unranked.length > 0 && <h2>Not ranked yet</h2>}
+            <UnrankedList
+              items={view.unranked}
+              placing={placing}
+              busy={ranking.busy}
+              onPlace={(target) => {
+                if (target && view.entries.length === 0) {
+                  void ranking.place(target, {});
+                  return;
+                }
+                setPlacing(target);
+              }}
+            />
+          </>
+        )}
+      </Async>
+    </section>
+  );
+}
+
 /** Every Stage 4 building block on your real data. Not a place in the app; linked from the footer. */
 export function KitPage() {
   return (
     <PlacePage title="Components" lede="The building blocks of the new app, on your real data. The real screens come in Stage 5.">
+      <MomentsSection />
+      <RankingSection />
       <GallerySection />
     </PlacePage>
   );

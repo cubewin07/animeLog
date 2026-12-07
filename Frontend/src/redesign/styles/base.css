@@ -352,3 +352,18 @@ button.hold:hover,
     }
   }
 }
+
+/* Phone: segments scroll sideways instead of wrapping (DESIGN §9 deliberate scrollers). */
+@media (max-width: 820px) {
+  .segments {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
+  }
+
+  .segments button {
+    flex: none;
+  }
+}
