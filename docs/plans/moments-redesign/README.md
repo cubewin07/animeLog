@@ -1,6 +1,6 @@
 # AnimeLog redesign: watch, keep, rank
 
-Status: **proposal v3.3, waiting for feedback** (2026-12-07). v1 (capture bar + inbox + compare questions) was rejected as confusing and generic. v2 introduced watch sessions and rankings. v3 makes everything image-first: covers you choose, a gallery per series, several images per moment, three distinct moment cards, and a show page that starts with an overview. v3.2 adds search, a Gallery page and character pages. v3.3 gives Characters (with their own ranking) and Gallery their own tabs.
+Status: **Stage 1 (lock the design) done** (2026-12-07). Design spec: [DESIGN.md](./DESIGN.md). v1 (capture bar + inbox + compare questions) was rejected as confusing and generic. v2 introduced watch sessions and rankings. v3 makes everything image-first: covers you choose, a gallery per series, several images per moment, three distinct moment cards, and a show page that starts with an overview. v3.2 adds search, a Gallery page and character pages. v3.3 gives Characters (with their own ranking) and Gallery their own tabs.
 
 Clickable prototype: [prototype.html](./prototype.html), also published at https://claude.ai/artifact/WFpJ9JBbfLdjRZmtw1b4Pb. Uses sample data; nothing is saved.
 
@@ -37,7 +37,7 @@ A moment with more than one image shows "+2" on its card. Opening it shows the i
 | **Characters** | Your character ranking, plus a wall of every character. See *Characters* below |
 | **Gallery** | Every image you've saved, and the place to add new ones without opening a show. See *Gallery* below |
 | **Favorites** | Tabs for *Anime · Scenes · Lines · Character moments*. On the left: *All-time*, then each genre, then your own lists (+ New list). The main area is the ranked chart |
-| **Notes** | Everything you wrote, newest first: episode thoughts and lessons |
+| **Notes** | Everything you wrote, newest first: episode thoughts and lessons. Your level, XP, streak and achievements live quietly here and nowhere else (D1) |
 
 ### The show page: overview first, details when you ask
 
@@ -215,19 +215,20 @@ Unchanged from v1. Separate repos that talk through the REST API and Pulse:
 
 All events are `sens: private`. They're queued in an outbox until Pulse runs.
 
-## 10. Phases
+## 10. Stages
 
-| # | Phase | Delivers | You check |
+Each stage builds on the one before. Progress is tracked in [PROGRESS.md](./PROGRESS.md).
+
+| # | Stage | Delivers | You check |
 |---|-------|----------|-----------|
-| 1 | **Backend: moments, sessions, rankings** | Models + migrations, serializers, viewsets, ranking service with tests (place, move in a slice, genre query), MCP tools, AGENTS.md update | API + admin behave as in §5–7 |
-| 2 | **New shell and Watching** | New visual system (paper and ink colours; Shippori Mincho B1 + Zen Kaku Gothic New), top bar, Watching tab with cover cards, watch session with clock, `S`/`L`/`C` opening the moment editor, finish panel | Watching an episode and saving a line feels natural |
-| 3 | **Library, Characters, Gallery + show page** | Search, cover wall, Characters tab (ranking + wall) and character pages, Gallery tab with the add-images dialog, show overview with tabs (Episodes, Moments, Gallery), episode dialog, three moment cards, multi-image editor with live preview, cover picker, uploads by drop/paste/picker, finish-the-show screen | You can see everything at a glance and dig in only when you want |
-| 4 | **Favorites** | Kinds × All-time / genres / your lists, Place here slots, drag + ↑/↓, Not ranked yet, new lists | Your top lists look right by genre and overall |
-| 5 | **Notes + migration of old screens** | Notes tab; retire Home, Journal, Me, Keyframe styles; redirects | Nothing you had before is lost |
-| 6 | **Integration foundation** | `ExternalId`, `ClientToken`, outbox, JSON Schemas | A `curl` with a token starts and finishes a session |
-| 7 | **Extension MVP** (new repo) | One site, sessions, hotkeys | Watching logs itself |
-
-The XP, levels and achievements layer is set aside in Phase 5 unless you want it back (D1).
+| 1 | **Lock the design** | Decisions D1–D6, [DESIGN.md](./DESIGN.md) spec, [design/tokens.css](./design/tokens.css), contrast fixes | "Build exactly this" |
+| 2 | **Backend: the data** | `Moment` + `MomentImage`, series and character images + portrait, `WatchSession`, `RankEntry` / `RankList` / `RankListItem` (incl. characters), migrations, moving existing data across (tested on a database copy), ranking service with tests | In the admin, your old data is all there in the new shape |
+| 3 | **Backend: the API** | Endpoints in §7 plus gallery, search and characters; Cloudinary uploads with thumbnails; updated MCP tools; API tests | You can save a moment or start a session from the API |
+| 4 | **Front-end foundation** | Tokens and fonts, theme switch, routing, top bar, search, dialog, image viewer, dropzone, the three moment cards, ranking rows, data layer with loading and error handling | The new shell runs on your real data |
+| 5 | **Screens** | Watching + watch session + finish, Library + show page, Characters + character pages, Gallery, Favorites, Notes (with quiet XP) | You use each screen with your collection |
+| 6 | **Migration and cleanup** | Retire Home, Journal, Me and Keyframe styles; redirects; books exported to JSON then removed (D5); AGENTS.md updated to anime-only | Nothing you had is lost |
+| 7 | **Polish and release** | Empty, loading and error states; undo; keyboard and screen-reader pass; touch ranking; image performance; end-to-end and visual tests; PR | Ready to merge |
+| 8 | **After launch** | `ExternalId` (#6), `ClientToken`, Pulse outbox; browser extension; backlog issues (#18, #12, #10, #13 first) | Watching logs itself |
 
 ## 11. Decisions
 
