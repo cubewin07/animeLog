@@ -8,7 +8,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:8000',
+        // The end-to-end tests point this at their own backend (playwright.config.ts).
+        target: process.env.ANIMELOG_API ?? 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
     },

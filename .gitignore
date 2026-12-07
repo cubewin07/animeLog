@@ -23,3 +23,10 @@ Frontend/dist/
 
 # Book backups written by migration 0014 (personal data)
 Backend/backups/
+
+# End-to-end test database and images (Backend/config/e2e_settings.py)
+Backend/.e2e/
+
+# Playwright output
+Frontend/test-results/
+Frontend/playwright-report/
