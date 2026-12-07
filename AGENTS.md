@@ -23,14 +23,18 @@ Source of truth: `Backend/animeLog/models.py`.
 
 | Model | Role |
 |-------|------|
-| `Anime` / `Book` | A title you are logging. `notes` is the lesson/memory. |
+| `AnimeSeries` / `AnimeSeason` / `AnimeMovie` | A show you are logging and its releases. `notes` is the lesson/memory. A series has a `gallery_images` set and a chosen `cover_image`. |
+| `Book` | A book you are logging. Being removed in the moments redesign (decision D5, Stage 6); don't build new features on it. |
 | `Rewatch` | A later pass through an anime. First-class because rewatching is how lessons deepen. |
-| `FavoriteCharacter` | A character worth remembering. `why` is the lesson. |
+| `FavoriteCharacter` | A character worth remembering. `why` is the lesson; `cover_image` is the portrait; `images` is their gallery. |
+| `Moment` | A scene, line or character moment from a show, with ordered images (`MomentImage`) and the characters involved. Asked for in the moments redesign. |
+| `WatchSession` | One sitting with an episode or movie: the watch-along clock, then a score and one thought. At most one open at a time. |
+| `RankEntry` / `RankList` / `RankListItem` | One all-time order per kind (anime, scenes, lines, character moments, characters) plus your own lists. Change positions only through `animeLog/services/rankings.py`. |
 | `Genre` | Shared tag across anime and books. |
 | `Studio` | Anime-only production studio. |
 | `ActivityEvent` | Timestamped journal progress and writing milestones powering streaks, XP, and calendar views. |
 
-Do not add quote/highlight/tag models unless asked. Extend the existing ones.
+Do not add quote/highlight/tag models unless asked. Extend the existing ones. (`Moment` is the one exception, asked for in the moments redesign: lines live there, not in a separate quote model.)
 
 ## Agent routing
 

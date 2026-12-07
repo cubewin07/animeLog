@@ -21,10 +21,11 @@ Admin: http://127.0.0.1:8000/admin/
 
 Shipped:
 - Domain models (`AnimeSeries`, `AnimeSeason`, `AnimeMovie`, `EpisodeNote`, `Book`, `Rewatch`, `FavoriteCharacter`, `Genre`, `Studio`, `Folder`, `Image`, `ActivityEvent`).
+- Moments redesign, Stage 2 (models + admin, no API yet): `Moment` + `MomentImage`, `AnimeSeries.gallery_images`, `WatchSession`, `RankEntry` / `RankList` / `RankListItem`, and the ranking service `animeLog/services/rankings.py`. Plan: `docs/plans/moments-redesign/`.
 - DRF ViewSets & REST API under `/api/` (series, seasons, movies, books — including atomic `/seasons/{id}/progress/`, `/movies/{id}/progress/`, and `/api/books/{id}/progress/` — rewatches, characters, episode-notes, images, folders, activity, stats, lookup, export, import).
 - Streamable HTTP MCP Server (`Backend/animeLog/mcp/`) with 24 tools, 5 resources, 5 prompts.
 - Cloudinary media integration & local image fallback.
-- Full automated test suite (72 passing tests under `python manage.py test animeLog`).
+- Full automated test suite (117 passing tests under `python manage.py test animeLog`). New-model tests live in `test_moments.py`, `test_sessions.py` and `test_rankings.py`.
 
 ## Domain rules
 
@@ -35,6 +36,11 @@ Shipped:
 - Status enums stay as `TextChoices` with the current values (`WATCHING`, `PLAN_TO_WATCH`, …).
 - Nested writes: creating an anime may include genres, studios, favorite characters. Rewatches are added after the anime exists.
 - Prefer `select_related` / `prefetch_related` on list endpoints (anime → genres, studios, characters, rewatches).
+- Rankings: never write `RankEntry.position` directly. Use `services.rankings` (`place`, `move_in_slice`, `place_in_slice`, `remove`). Genre, show and list views are slices of one all-time order per kind.
+- A moment's images are ordered by `MomentImage.position`; the lowest is shown on its card.
+- Only one `WatchSession` may be open (`finished_at` empty). The database enforces it.
+- A SQL CHECK passes when a column is NULL. Constraints that need a value must say `field__isnull=False` too.
+- Verify migrations against a copy of `db.sqlite3` (a scratch settings module pointing at the copy), never the real file.
 
 ## How to grow the API
 
