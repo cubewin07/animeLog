@@ -1,4 +1,4 @@
-import type { ActivityEvent } from '../../types';
+import type { ActivityEvent } from './journal';
 import type { DailyActivityEntry, StreakSummary } from './types';
 
 const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;

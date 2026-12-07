@@ -15,10 +15,9 @@ import type {
   AnimeMovie,
   AnimeSeason,
   AnimeSeries,
-  Book,
   FavoriteCharacter,
   Rewatch,
-} from '../../types';
+} from './journal';
 
 const makeSeason = (fields: Partial<AnimeSeason> = {}): AnimeSeason => ({
   id: 1,
@@ -62,22 +61,6 @@ const makeSeries = (fields: Partial<AnimeSeries> = {}): AnimeSeries => ({
   studios: [],
   seasons: [],
   movies: [],
-  ...fields,
-});
-
-const makeBook = (fields: Partial<Book> = {}): Book => ({
-  id: 1,
-  title: 'The Hobbit',
-  author: 'J.R.R. Tolkien',
-  status: 'READING',
-  rating: null,
-  progress: 0,
-  total_pages: 300,
-  start_date: null,
-  finish_date: null,
-  notes: null,
-  created_at: '2026-10-01T00:00:00Z',
-  genres: [],
   ...fields,
 });
 
@@ -153,11 +136,10 @@ describe('xp & level calculation', () => {
           ],
         }),
       ],
-      bookList: [
-        makeBook({
-          status: 'COMPLETED', // +20
-          notes: 'Comfort read.', // +15
-        }),
+      // An archived book (D5): its note (+15) and completion (+20) still count.
+      activityList: [
+        makeEvent({ kind: 'NOTE_WRITTEN', target_type: 'book', target_id: 5 }),
+        makeEvent({ kind: 'COMPLETED', target_type: 'book', target_id: 5 }),
       ],
       characterList: [
         makeCharacter({ why: 'Shows grief slowly.' }), // +10
@@ -174,6 +156,26 @@ describe('xp & level calculation', () => {
     expect(xp.journalNotes).toBe(4);
     expect(xp.completedCount).toBe(3);
     expect(xp.total).toBe(12 + 5 + 10 + 60 + 60);
+  });
+
+  it('counts each archived book once and drops a completion that was undone', () => {
+    const xp = computeXpBreakdown({
+      seriesList: [],
+      characterList: [],
+      rewatchList: [],
+      activityList: [
+        makeEvent({ kind: 'NOTE_WRITTEN', target_type: 'book', target_id: 1 }),
+        makeEvent({ kind: 'NOTE_WRITTEN', target_type: 'book', target_id: 1 }),
+        makeEvent({ kind: 'COMPLETED', target_type: 'book', target_id: 1 }),
+        makeEvent({ kind: 'COMPLETED', target_type: 'book', target_id: 2 }),
+        makeEvent({ kind: 'COMPLETED', target_type: 'book', target_id: 2, delta: -1 }),
+        makeEvent({ kind: 'BOOK_PROGRESS', target_type: 'book', target_id: 1, delta: 120 }),
+        makeEvent({ kind: 'NOTE_WRITTEN', target_type: 'season', target_id: 1 }),
+      ],
+    });
+    expect(xp.bookNotes).toBe(1);
+    expect(xp.completedBooks).toBe(1);
+    expect(xp.total).toBe(15 + 20);
   });
 
   it('resolves all level thresholds and Sensei 1200+ scaling', () => {
@@ -337,7 +339,7 @@ describe('streak calculation', () => {
 });
 
 describe('achievements & full progression', () => {
-  it('computes all 20 achievements including First Cour, Every Episode Counts, Changed My Mind, Studio Loyalist, and Foil Collector', () => {
+  it('computes all 17 achievements including First Cour, Every Episode Counts, Changed My Mind and Studio Loyalist', () => {
     const studioA = { id: 1, name: 'Kyoto Animation' };
     const studioB = { id: 2, name: 'Madhouse' };
 
@@ -383,6 +385,7 @@ describe('achievements & full progression', () => {
         title: 'Hyouka',
         genres: [{ id: 3, name: 'Mystery' }],
         studios: [studioA],
+        movies: [makeMovie({ id: 20, series: 2, status: 'COMPLETED', rating: 9 })],
       }),
       makeSeries({
         id: 3,
@@ -405,16 +408,6 @@ describe('achievements & full progression', () => {
             rating: 9,
           }),
         ],
-      }),
-    ];
-
-    const bookList: Book[] = [
-      makeBook({
-        id: 1,
-        status: 'COMPLETED',
-        rating: 9,
-        notes: 'Wonderfully cozy.',
-        genres: [{ id: 5, name: 'Fantasy' }],
       }),
     ];
 
@@ -454,23 +447,22 @@ describe('achievements & full progression', () => {
     ].map((date) => makeEvent({ created_at: date }));
 
     const progression = computeProgression(
-      { seriesList, bookList, characterList, rewatchList, activityList },
+      { seriesList, characterList, rewatchList, activityList },
       '2026-11-12'
     );
 
-    expect(progression.achievements).toHaveLength(20);
+    expect(progression.achievements).toHaveLength(17);
     const byId = Object.fromEntries(progression.achievements.map((a) => [a.id, a]));
 
     expect(byId['first-cour'].unlocked).toBe(true);
     expect(byId['every-episode-counts'].unlocked).toBe(true);
     expect(byId['changed-my-mind'].unlocked).toBe(true);
     expect(byId['studio-loyalist'].unlocked).toBe(true);
-    expect(byId['foil-collector'].unlocked).toBe(true);
     expect(byId['masterpiece'].unlocked).toBe(true);
     expect(byId['high-praise'].unlocked).toBe(true);
     expect(byId['genre-explorer'].unlocked).toBe(true);
-    expect(byId['cross-media-reader'].unlocked).toBe(true);
     expect(byId['steady-habit'].unlocked).toBe(true);
+    for (const gone of ['foil-collector', 'bookworm', 'cross-media-reader']) expect(byId[gone]).toBeUndefined();
     expect(byId['long-runner'].unlocked).toBe(false);
     expect(progression.nearestAchievement).not.toBeNull();
     expect(progression.unlockedCount).toBe(
@@ -494,7 +486,6 @@ describe('achievements & full progression', () => {
           ],
         }),
       ],
-      bookList: [],
       characterList: [],
       rewatchList: [
         makeRewatch({ id: 1, target_type: 'season', target_id: 1, season_id: 1, rating: 9 }),

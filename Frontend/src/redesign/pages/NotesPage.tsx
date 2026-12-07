@@ -4,8 +4,8 @@ import { paths } from '../api/endpoints';
 import type { Series } from '../api/types';
 import { notesOf } from '../data/notes';
 import { useApi } from '../data/useApi';
-import { computeProgression } from '../../lib/progression';
-import type { ActivityEvent, AnimeSeries, Book, FavoriteCharacter, Rewatch } from '../../types';
+import { computeProgression } from '../data/progression';
+import type { ActivityEvent, AnimeSeries, FavoriteCharacter, Rewatch } from '../data/progression/journal';
 import { Async } from '../ui/states';
 import './notes.css';
 
@@ -17,20 +17,18 @@ const FILTERS = [
 
 /** The quiet XP (D1): one line under the title and a Progress section at the bottom. Nowhere else. */
 function useProgress(series: Series[] | undefined) {
-  const books = useApi<Book[]>('/books/');
   const characters = useApi<FavoriteCharacter[]>(paths.characters());
   const rewatches = useApi<Rewatch[]>('/rewatches/');
   const activity = useApi<ActivityEvent[]>('/activity/');
   return useMemo(() => {
-    if (!series || !books.data || !characters.data || !rewatches.data || !activity.data) return null;
+    if (!series || !characters.data || !rewatches.data || !activity.data) return null;
     return computeProgression({
       seriesList: series as unknown as AnimeSeries[],
-      bookList: books.data,
       characterList: characters.data,
       rewatchList: rewatches.data,
       activityList: activity.data,
     });
-  }, [series, books.data, characters.data, rewatches.data, activity.data]);
+  }, [series, characters.data, rewatches.data, activity.data]);
 }
 
 const formatDate = (iso: string) =>

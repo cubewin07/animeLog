@@ -1,10 +1,9 @@
 import type {
   ActivityEvent,
   AnimeSeries,
-  Book,
   FavoriteCharacter,
   Rewatch,
-} from '../../types';
+} from './journal';
 
 export interface XpBreakdown {
   episodesWatched: number;
@@ -12,6 +11,7 @@ export interface XpBreakdown {
   characterWhys: number;
   seasonNotes: number;
   movieNotes: number;
+  /** Archived books (D5), from their activity history. */
   bookNotes: number;
   rewatchNotes: number;
   journalNotes: number;
@@ -63,7 +63,6 @@ export type AchievementCategory =
   | 'rewatch'
   | 'characters'
   | 'exploration'
-  | 'reading'
   | 'habit';
 
 export interface Achievement {
@@ -79,7 +78,6 @@ export interface Achievement {
 
 export interface ProgressionInput {
   seriesList: AnimeSeries[];
-  bookList: Book[];
   characterList: FavoriteCharacter[];
   rewatchList: Rewatch[];
   activityList: ActivityEvent[];

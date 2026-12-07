@@ -3,15 +3,14 @@ import type {
   AnimeMovie,
   AnimeSeason,
   AnimeSeries,
-  Book,
   FavoriteCharacter,
   Rewatch,
-} from '../../types';
+} from './journal';
 import type { Achievement, AchievementCategory, StreakSummary } from './types';
+import { archivedBooks } from './xp';
 
 export interface AchievementsInput {
   seriesList: AnimeSeries[];
-  bookList: Book[];
   characterList: FavoriteCharacter[];
   rewatchList: Rewatch[];
   activityEvents?: ActivityEvent[];
@@ -155,9 +154,9 @@ function getMaxStudioCount(seriesList: AnimeSeries[]): number {
   return maxCount;
 }
 
-/** Computes all 20 journal progression achievements from the current library and streak. */
+/** Computes all 17 journal progression achievements from the current library and streak. */
 export function computeAchievements(input: AchievementsInput): Achievement[] {
-  const { seriesList, bookList, characterList, rewatchList, streak } = input;
+  const { seriesList, characterList, rewatchList, activityEvents, streak } = input;
 
   const seasons: AnimeSeason[] = [];
   const movies: AnimeMovie[] = [];
@@ -169,7 +168,6 @@ export function computeAchievements(input: AchievementsInput): Achievement[] {
   let releaseNotesCount = 0;
   let hasCompletedCour = false;
   let maxSeasonProgress = 0;
-  let hasCompletedAnimeWithNote = false;
   const uniqueGenres = new Set<string>();
 
   for (const series of seriesList) {
@@ -192,9 +190,6 @@ export function computeAchievements(input: AchievementsInput): Achievement[] {
         if (Math.max(progress, season.total_episodes ?? 0) >= 12) {
           hasCompletedCour = true;
         }
-        if (hasText(season.notes)) {
-          hasCompletedAnimeWithNote = true;
-        }
       }
     }
 
@@ -202,27 +197,10 @@ export function computeAchievements(input: AchievementsInput): Achievement[] {
       movies.push(movie);
       moviesById.set(movie.id, movie);
       if (hasText(movie.notes)) releaseNotesCount += 1;
-      if (movie.status === 'COMPLETED' && hasText(movie.notes)) {
-        hasCompletedAnimeWithNote = true;
-      }
     }
   }
 
-  let bookNotesCount = 0;
-  let completedBooksCount = 0;
-  let hasCompletedBookWithNote = false;
-
-  for (const book of bookList) {
-    for (const genre of book.genres ?? []) {
-      const key = genre.name.trim().toLowerCase() || String(genre.id);
-      if (key) uniqueGenres.add(key);
-    }
-    if (hasText(book.notes)) bookNotesCount += 1;
-    if (book.status === 'COMPLETED') {
-      completedBooksCount += 1;
-      if (hasText(book.notes)) hasCompletedBookWithNote = true;
-    }
-  }
+  const bookNotesCount = archivedBooks(activityEvents).notes;
 
   const charWhyCount = characterList.filter((c) => hasText(c.why)).length;
   const rewatchNotesCount = rewatchList.filter((r) => hasText(r.notes)).length;
@@ -234,25 +212,15 @@ export function computeAchievements(input: AchievementsInput): Achievement[] {
   const masterpieceCount =
     seasons.filter((s) => s.rating === 10).length +
     movies.filter((m) => m.rating === 10).length +
-    bookList.filter((b) => b.rating === 10).length +
     rewatchList.filter((r) => r.rating === 10).length;
 
   const highPraiseCount =
     seasons.filter((s) => s.rating !== null && s.rating >= 9).length +
-    movies.filter((m) => m.rating !== null && m.rating >= 9).length +
-    bookList.filter((b) => b.rating !== null && b.rating >= 9).length;
+    movies.filter((m) => m.rating !== null && m.rating >= 9).length;
 
   const changedMindCount = getChangedMyMindCount(rewatchList, seasonsById, moviesById);
 
-  const foilCount = characterList.filter((c) => {
-    const hasPortrait = Boolean(c.cover_image || c.cover_image_url || c.image_url);
-    const hasWhy = hasText(c.why);
-    const imageCount = c.images?.length ?? 0;
-    return hasPortrait && hasWhy && imageCount >= 3;
-  }).length;
-
   const maxStudioCount = getMaxStudioCount(seriesList);
-  const crossMediaProgress = (hasCompletedAnimeWithNote ? 1 : 0) + (hasCompletedBookWithNote ? 1 : 0);
   const bestStreak = Math.max(streak.currentStreak, streak.longestStreak);
 
   return [
@@ -300,7 +268,7 @@ export function computeAchievements(input: AchievementsInput): Achievement[] {
     buildAchievement(
       'ink-on-paper',
       'Ink on Paper',
-      'Write 10 journal notes across anime, books, rewatches, or characters.',
+      'Write 10 journal notes across anime, rewatches, or characters.',
       'journaling',
       totalNotes,
       10
@@ -371,14 +339,6 @@ export function computeAchievements(input: AchievementsInput): Achievement[] {
       1
     ),
     buildAchievement(
-      'foil-collector',
-      'Foil Collector',
-      'Upgrade a character card to Foil (portrait, why, and 3+ images).',
-      'characters',
-      foilCount,
-      1
-    ),
-    buildAchievement(
       'studio-loyalist',
       'Studio Loyalist',
       'Log 3 or more anime titles from the same studio.',
@@ -389,26 +349,10 @@ export function computeAchievements(input: AchievementsInput): Achievement[] {
     buildAchievement(
       'genre-explorer',
       'Genre Explorer',
-      'Explore 5 or more distinct genres across anime and books.',
+      'Explore 5 or more distinct anime genres.',
       'exploration',
       uniqueGenres.size,
       5
-    ),
-    buildAchievement(
-      'bookworm',
-      'Bookworm',
-      'Finish your first book.',
-      'reading',
-      completedBooksCount,
-      1
-    ),
-    buildAchievement(
-      'cross-media-reader',
-      'Cross-Media Reader',
-      'Complete both an anime and a book with written notes.',
-      'reading',
-      crossMediaProgress,
-      2
     ),
     buildAchievement(
       'steady-habit',

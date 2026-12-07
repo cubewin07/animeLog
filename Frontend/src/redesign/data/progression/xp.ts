@@ -1,4 +1,4 @@
-import type { ActivityEvent, AnimeSeries, Book, FavoriteCharacter, Rewatch } from '../../types';
+import type { ActivityEvent, AnimeSeries, FavoriteCharacter, Rewatch } from './journal';
 import { toLocalDateKey } from './streak';
 import type { LevelInfo, LevelTier, XpBreakdown } from './types';
 
@@ -25,17 +25,33 @@ const hasText = (value: string | null | undefined): boolean => Boolean(value?.tr
 
 export interface XpInput {
   seriesList: AnimeSeries[];
-  bookList: Book[];
   characterList: FavoriteCharacter[];
   rewatchList: Rewatch[];
+  /** Read only for the archived books below. */
+  activityList?: ActivityEvent[];
 }
 
-/** Calculates XP purely from the current journal state so edits and deletes stay in sync. */
+/**
+ * Books were removed (D5), but what they earned stays: the notes written and the
+ * books finished, read from their activity history (which the migration kept).
+ */
+export function archivedBooks(activityList: ActivityEvent[] = []): { notes: number; completed: number } {
+  const noted = new Set<number>();
+  const completed = new Map<number, number>();
+  for (const event of activityList) {
+    if (event.target_type !== 'book') continue;
+    if (event.kind === 'NOTE_WRITTEN' && event.delta > 0) noted.add(event.target_id);
+    if (event.kind === 'COMPLETED') completed.set(event.target_id, (completed.get(event.target_id) ?? 0) + event.delta);
+  }
+  return { notes: noted.size, completed: [...completed.values()].filter((net) => net > 0).length };
+}
+
+/** Calculates XP from the current journal state so edits and deletes stay in sync (plus archived books). */
 export function computeXpBreakdown({
   seriesList,
-  bookList,
   characterList,
   rewatchList,
+  activityList,
 }: XpInput): XpBreakdown {
   let episodesWatched = 0;
   let episodeNotes = 0;
@@ -57,12 +73,7 @@ export function computeXpBreakdown({
     }
   }
 
-  let bookNotes = 0;
-  let completedBooks = 0;
-  for (const book of bookList) {
-    if (hasText(book.notes)) bookNotes += 1;
-    if (book.status === 'COMPLETED') completedBooks += 1;
-  }
+  const { notes: bookNotes, completed: completedBooks } = archivedBooks(activityList);
 
   const characterWhys = characterList.filter((char) => hasText(char.why)).length;
   const rewatchNotes = rewatchList.filter((rewatch) => hasText(rewatch.notes)).length;

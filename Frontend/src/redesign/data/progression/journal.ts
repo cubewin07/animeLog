@@ -1,16 +1,13 @@
+/**
+ * The /api/ shapes the XP, streak and achievements read (the old app's types,
+ * kept for progression only).
+ */
 export type AnimeStatus =
   | 'WATCHING'
   | 'COMPLETED'
   | 'ON_HOLD'
   | 'DROPPED'
   | 'PLAN_TO_WATCH';
-
-export type BookStatus =
-  | 'READING'
-  | 'COMPLETED'
-  | 'ON_HOLD'
-  | 'DROPPED'
-  | 'PLAN_TO_READ';
 
 export interface Genre {
   id: number;
@@ -20,15 +17,6 @@ export interface Genre {
 export interface Studio {
   id: number;
   name: string;
-}
-
-export interface Folder {
-  id: number;
-  name: string;
-  parent: number | null;
-  parent_name?: string | null;
-  images_count?: number;
-  created_at: string;
 }
 
 export interface ImageAsset {
@@ -149,27 +137,10 @@ export interface AnimeSeries {
   rewatches?: Rewatch[];
 }
 
-export interface Book {
-  id: number;
-  title: string;
-  author: string | null;
-  cover_image?: number | null;
-  cover_image_url?: string | null;
-  image_url?: string | null;
-  status: BookStatus;
-  rating: number | null;
-  progress: number;
-  total_pages: number | null;
-  start_date: string | null;
-  finish_date: string | null;
-  notes: string | null;
-  created_at: string;
-  genres: Genre[];
-}
-
 export type ActivityKind =
   | 'EPISODE_PROGRESS'
   | 'MOVIE_PROGRESS'
+  /** Archived: books were removed (D5), their past events stay. */
   | 'BOOK_PROGRESS'
   | 'NOTE_WRITTEN'
   | 'CHARACTER_ADDED'
@@ -185,15 +156,4 @@ export interface ActivityEvent {
   delta: number;
   backfilled: boolean;
   created_at: string;
-}
-
-export type ActiveTab = 'dashboard' | 'anime' | 'books' | 'characters' | 'rewatches' | 'media';
-
-export interface JournalStats {
-  activeWatching: number;
-  activeReading: number;
-  totalCompleted: number;
-  totalLessons: number;
-  rewatchesCount: number;
-  charactersCount: number;
 }
