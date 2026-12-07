@@ -201,6 +201,7 @@ export interface Season {
   rating: number | null;
   notes: string | null;
   finish_date: string | null;
+  created_at: string;
   episode_notes: EpisodeNote[];
   cover_image: number | null;
   image_url: string | null;
@@ -215,6 +216,7 @@ export interface Movie {
   total_minutes: number | null;
   rating: number | null;
   notes: string | null;
+  created_at: string;
   cover_image: number | null;
   image_url: string | null;
 }
