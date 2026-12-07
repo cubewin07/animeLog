@@ -934,3 +934,26 @@ class RankListItem(models.Model):
 
     def __str__(self):
         return f"{self.content_object} in {self.rank_list}"
+
+
+class DeletedBatch(models.Model):
+    """What one delete removed, kept for a while so *Undo* can put it back.
+
+    `payload` holds every row the delete removed (cascades included), serialized
+    as JSON. `nulled` lists the rows whose foreign key the delete set to NULL, as
+    [model label, pk, attname, old value]. Use animeLog.services.undo.
+    """
+
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    label = models.CharField(max_length=255)
+    payload = models.TextField()
+    nulled = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = "Deleted batch"
+        verbose_name_plural = "Deleted batches"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Deleted {self.label}"

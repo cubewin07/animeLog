@@ -87,7 +87,7 @@ class MomentAPITests(APITestCase):
 
     def test_delete(self):
         res = self.post()
-        self.assertEqual(self.client.delete(f"/api/moments/{res.data['id']}/").status_code, 204)
+        self.assertEqual(self.client.delete(f"/api/moments/{res.data['id']}/").status_code, 200)
         self.assertFalse(Moment.objects.exists())
 
     def test_list_query_count_is_flat(self):

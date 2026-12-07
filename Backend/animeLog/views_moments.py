@@ -1,6 +1,7 @@
 """API views for the moments redesign."""
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.db.models import Count, Q
 from django.http import Http404
 from rest_framework import mixins, serializers, status, viewsets
@@ -28,6 +29,8 @@ from .serializers_moments import (
     rank_target_ref,
 )
 from .services import gallery as gallery_service
+from .services import undo
+from .views_undo import UndoableDestroyMixin
 from .services import rankings
 from .services.search import search
 from .services.moments import character_moments
@@ -40,7 +43,7 @@ def _int_param(request, name):
     return int(value) if value and value.isdigit() else None
 
 
-class MomentViewSet(viewsets.ModelViewSet):
+class MomentViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
     """Scenes, lines and character moments.
 
     Filters: ?kind=scene|line|character &series= &season= &movie= &episode= &character= &q=
@@ -255,10 +258,14 @@ class RankingViewSet(viewsets.ViewSet):
         payload.is_valid(raise_exception=True)
         slice_kwargs = payload.slice_kwargs() if hasattr(payload, "slice_kwargs") else {}
         try:
-            change(kind, payload.validated_data, slice_kwargs)
+            with transaction.atomic():
+                token = change(kind, payload.validated_data, slice_kwargs)
         except DjangoValidationError as exc:
             raise _drf_error(exc)
-        return Response(self._view(kind, slice_kwargs))
+        view = self._view(kind, slice_kwargs)
+        if token:
+            view["undo"] = token
+        return Response(view)
 
     @action(detail=True, methods=["post"])
     def place(self, request, kind=None):
@@ -286,12 +293,16 @@ class RankingViewSet(viewsets.ViewSet):
     @action(detail=True, methods=["post"])
     def remove(self, request, kind=None):
         def change(kind, data, slice_kwargs):
-            rankings.remove(kind, data["target"])
+            # Same as rankings.remove, but kept for Undo.
+            entries = rankings.entries_for(kind, data["target"])
+            token = undo.delete_with_undo(entries, label=f"{kind} rank: {data['target']}") if entries.exists() else None
+            rankings.close_gaps(kind)
+            return token
 
         return self._run(request, kind, TargetSerializer, change)
 
 
-class RankListViewSet(viewsets.ModelViewSet):
+class RankListViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
     """Lists you make yourself. Filter with ?kind=. Items: POST/DELETE /rank-lists/{id}/items/ {target}."""
 
     serializer_class = RankListSerializer
@@ -317,9 +328,12 @@ class RankListViewSet(viewsets.ModelViewSet):
                 rankings.add_to_list(rank_list, target)
             except DjangoValidationError as exc:
                 raise _drf_error(exc)
+            token = None
         else:
-            rankings.remove_from_list(rank_list, target)
-        return Response(self.get_serializer(self.get_queryset().get(pk=rank_list.pk)).data)
+            items = rankings.list_items_for(rank_list, target)
+            token = undo.delete_with_undo(items, label=f"{target} from {rank_list}") if items.exists() else None
+        data = self.get_serializer(self.get_queryset().get(pk=rank_list.pk)).data
+        return Response({**data, "undo": token} if token else data)
 
 
 # --- Gallery ----------------------------------------------------------------

@@ -765,7 +765,9 @@ class AnimeLogAPITests(JournalAPIFixtureMixin, APITestCase):
         image_id = self.image_frieren.id
 
         res = self.client.delete(f"/api/series/{series_id}/")
-        self.assertEqual(res.status_code, status.HTTP_204_NO_CONTENT)
+        # 200 with an undo token (services/undo.py) instead of 204.
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn("undo", res.data)
 
         self.assertFalse(AnimeSeries.objects.filter(id=series_id).exists())
         self.assertFalse(AnimeSeason.objects.filter(id=season_id).exists())

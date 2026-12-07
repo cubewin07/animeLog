@@ -1,6 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from .views_undo import UndoView
 from .views_moments import GalleryView, MomentViewSet, SearchView, RankingViewSet, RankListViewSet, WatchSessionViewSet
 
 from .views import (
@@ -47,5 +48,6 @@ urlpatterns = [
     path("import/json/", JournalImportView.as_view(), name="journal-import"),
     path("gallery/", GalleryView.as_view(), name="gallery"),
     path("search/", SearchView.as_view(), name="search"),
+    path("undo/<uuid:token>/", UndoView.as_view(), name="undo"),
     path("", include(router.urls)),
 ]

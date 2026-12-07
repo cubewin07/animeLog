@@ -260,12 +260,22 @@ def move_in_slice(kind, obj, step, *, genre=None, series=None, rank_list=None):
     return place(kind, obj, before=neighbour) if step < 0 else place(kind, obj, after=neighbour)
 
 
+def entries_for(kind, obj):
+    """`obj`'s entry in the `kind` ranking, as a queryset (empty when it isn't ranked)."""
+    ct_id, pk = _key(obj)
+    return RankEntry.objects.filter(kind=kind, content_type_id=ct_id, object_id=pk)
+
+
+def close_gaps(kind):
+    """Number the `kind` ranking 0, 1, 2… again after something left it."""
+    _renumber(list(RankEntry.objects.select_for_update().filter(kind=kind).order_by("position", "id")))
+
+
 @transaction.atomic
 def remove(kind, obj):
     """Take `obj` out of the ranking; the rest close the gap."""
-    ct_id, pk = _key(obj)
-    RankEntry.objects.filter(kind=kind, content_type_id=ct_id, object_id=pk).delete()
-    _renumber(list(RankEntry.objects.select_for_update().filter(kind=kind).order_by("position", "id")))
+    entries_for(kind, obj).delete()
+    close_gaps(kind)
 
 
 def add_to_list(rank_list: RankList, obj):
@@ -275,9 +285,13 @@ def add_to_list(rank_list: RankList, obj):
     return item
 
 
-def remove_from_list(rank_list: RankList, obj):
+def list_items_for(rank_list: RankList, obj):
     ct_id, pk = _key(obj)
-    rank_list.items.filter(content_type_id=ct_id, object_id=pk).delete()
+    return rank_list.items.filter(content_type_id=ct_id, object_id=pk)
+
+
+def remove_from_list(rank_list: RankList, obj):
+    list_items_for(rank_list, obj).delete()
 
 
 def moment_ranks():

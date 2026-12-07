@@ -11,6 +11,8 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .views_undo import UndoableDestroyMixin
+
 from .models import (
     ActivityEvent,
     AnimeMovie,
@@ -159,7 +161,7 @@ class StudioViewSet(viewsets.ModelViewSet):
     serializer_class = StudioSerializer
 
 
-class SeriesViewSet(SeriesGalleryActions, viewsets.ModelViewSet):
+class SeriesViewSet(UndoableDestroyMixin, SeriesGalleryActions, viewsets.ModelViewSet):
     serializer_class = AnimeSeriesSerializer
 
     def get_queryset(self):
@@ -214,7 +216,7 @@ class SeriesViewSet(SeriesGalleryActions, viewsets.ModelViewSet):
             record_release_activity(season, prev_progress=0, prev_status="", prev_notes="")
 
 
-class SeasonViewSet(viewsets.ModelViewSet):
+class SeasonViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
     serializer_class = AnimeSeasonSerializer
 
     def get_queryset(self):
@@ -279,7 +281,7 @@ class SeasonViewSet(viewsets.ModelViewSet):
         )
 
 
-class MovieViewSet(viewsets.ModelViewSet):
+class MovieViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
     serializer_class = AnimeMovieSerializer
 
     def get_queryset(self):
@@ -454,7 +456,7 @@ class RewatchViewSet(viewsets.ModelViewSet):
         record_rewatch_activity(rewatch)
 
 
-class FavoriteCharacterViewSet(CharacterPageActions, viewsets.ModelViewSet):
+class FavoriteCharacterViewSet(UndoableDestroyMixin, CharacterPageActions, viewsets.ModelViewSet):
     serializer_class = FavoriteCharacterSerializer
 
     def get_queryset(self):
