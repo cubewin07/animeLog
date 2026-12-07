@@ -5,7 +5,7 @@ from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -26,6 +26,15 @@ from .models import (
     Image,
     Rewatch,
     Studio,
+)
+
+
+# Tests must never reach the real Cloudinary account in .env: keep uploads in memory.
+IN_MEMORY_MEDIA = override_settings(
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
 )
 
 
@@ -144,6 +153,7 @@ class ModelConstraintTests(TestCase):
             Genre.objects.create(name="Fantasy")
 
 
+@IN_MEMORY_MEDIA
 class MediaModelTests(TestCase):
     def test_folder_hierarchy_and_uniqueness(self):
         root = Folder.objects.create(name="Covers")
@@ -860,6 +870,7 @@ class QueryOptimizationTests(JournalAPIFixtureMixin, APITestCase):
         self.assertEqual(len(response.data), 5)
 
 
+@IN_MEMORY_MEDIA
 class MetadataLookupAndExportAPITests(JournalAPIFixtureMixin, APITestCase):
     from unittest.mock import patch
 
