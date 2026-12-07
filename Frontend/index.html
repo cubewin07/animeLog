@@ -5,6 +5,13 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AnimeLog — Personal Anime & Book Journal</title>
+    <!-- New shell (/new): apply the saved theme before first paint so there is no flash. -->
+    <script>
+      try {
+        var theme = localStorage.getItem('animelog:theme');
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      } catch (e) {}
+    </script>
     <!-- Google Fonts: Fraunces, Source Sans 3, Source Serif 4, IBM Plex Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
