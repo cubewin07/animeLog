@@ -13,12 +13,14 @@ import type {
   Moment,
   MomentInput,
   MomentKind,
+  Movie,
   RankKindSlug,
   RankList,
   RankSlice,
   Ranking,
   RankingSummary,
   SearchResults,
+  Season,
   Series,
   TargetKey,
   WatchSession,
@@ -26,16 +28,28 @@ import type {
 
 /** GET paths, used as cache keys. */
 export const paths = {
-  moments: (filters: { kind?: MomentKind | string; series?: number; character?: number; q?: string } = {}) =>
-    withQuery('/moments/', filters as Query),
+  moments: (
+    filters: {
+      kind?: MomentKind | string;
+      series?: number;
+      season?: number;
+      movie?: number;
+      episode?: number;
+      character?: number;
+      q?: string;
+    } = {}
+  ) => withQuery('/moments/', filters as Query),
   currentSession: () => '/sessions/current/',
+  session: (id: number | string) => `/sessions/${id}/`,
+  finishedSessions: () => withQuery('/sessions/', { open: false }),
   rankings: () => '/rankings/',
   ranking: (kind: RankKindSlug, slice: RankSlice = {}) => withQuery(`/rankings/${kind}/`, slice as Query),
   rankLists: (kind?: RankKindSlug) => withQuery('/rank-lists/', { kind }),
   gallery: (filters: { series?: number; source?: GallerySource; limit?: number } = {}) =>
     withQuery('/gallery/', filters as Query),
   series: () => '/series/',
-  oneSeries: (id: number) => `/series/${id}/`,
+  oneSeries: (id: number | string) => `/series/${id}/`,
+  seriesGallery: (id: number | string) => `/series/${id}/gallery/`,
   characters: (series?: number) => withQuery('/characters/', { series }),
   character: (id: number) => `/characters/${id}/`,
   characterMoments: (id: number) => `/characters/${id}/moments/`,
@@ -92,6 +106,21 @@ export const api = {
       if (target.character) form.append('character', String(target.character));
       return http.upload<Pick<Gallery, 'results'>>('/gallery/', form);
     },
+  },
+
+  images: {
+    /** A bare image (in no gallery yet), for attaching to a moment by id. */
+    upload: (file: File) => {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('title', file.name.replace(/\.[^.]+$/, '').slice(0, 255));
+      return http.upload<{ id: number; url: string | null }>('/images/', form);
+    },
+  },
+
+  releases: {
+    update: (type: 'season' | 'movie', id: number, input: { notes?: string | null; rating?: number | null }) =>
+      http.patch<Season | Movie>(`/${type === 'season' ? 'seasons' : 'movies'}/${id}/`, input),
   },
 
   series: {

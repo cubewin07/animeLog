@@ -179,6 +179,16 @@ export interface Genre {
   name: string;
 }
 
+export interface EpisodeNote {
+  id: number;
+  season: number;
+  episode_number: number;
+  episode_title: string | null;
+  note: string;
+  rating: number | null;
+  created_at: string;
+}
+
 /** The parts of the existing /api/series/ payload the new shell reads. */
 export interface Season {
   id: number;
@@ -190,6 +200,9 @@ export interface Season {
   total_episodes: number | null;
   rating: number | null;
   notes: string | null;
+  finish_date: string | null;
+  episode_notes: EpisodeNote[];
+  cover_image: number | null;
   image_url: string | null;
 }
 
@@ -202,6 +215,7 @@ export interface Movie {
   total_minutes: number | null;
   rating: number | null;
   notes: string | null;
+  cover_image: number | null;
   image_url: string | null;
 }
 
@@ -219,6 +233,7 @@ export interface Series {
   title: string;
   japanese_title: string | null;
   romaji_title: string | null;
+  cover_image: number | null;
   image_url: string | null;
   genres: Genre[];
   seasons: Season[];
