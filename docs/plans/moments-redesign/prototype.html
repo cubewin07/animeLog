@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AnimeLog Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a fan's private collection: quiet paper, loud pictures.
+   IDEA: a cel archive: every show is a sleeve of images; scenes are frames, lines are burned-in subtitles, characters are name cards.
+   PICTURE: cover walls and image-led moment cards; key visuals do the talking, text stays underneath.
+   COLOUR and TYPE: warm paper and ink; three pencil colours mark the kinds (blue scene, red line, ochre character). Shippori Mincho B1 for titles and numerals, Zen Kaku Gothic New for UI and subtitles.
+   LAYOUT: thin top bar; grids of images; show page opens on an overview and reveals episodes, moments and gallery only when asked. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f1eee6,#111214);--paper:light-dark(#fbf9f4,#1b1c20);--ink:light-dark(#19191b,#ece9e2);--ink2:light-dark(#6c6961,#9b978e);
+--rule:light-dark(#dbd6ca,#2a2d33);--rule2:light-dark(#bdb6a7,#43474f);--red:light-dark(#c4302a,#ff6d60);--blue:light-dark(#2b59a6,#8cb0ec);--ochre:light-dark(#a3641a,#e5a955);
+--hold:light-dark(#e6e1d5,#23252a);--shade:0 1px 2px rgba(0,0,0,.08),0 8px 24px -12px rgba(0,0,0,.25)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+a{color:inherit}
+.mi{font-family:"Shippori Mincho B1",serif}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:30px;padding:0 max(4vw,16px);height:58px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+.brand{display:flex;align-items:center;gap:10px;font:800 19px "Shippori Mincho B1";text-decoration:none}
+.hanko{width:24px;height:24px;background:var(--red);color:#fff;display:grid;place-items:center;font:800 14px "Shippori Mincho B1";border-radius:3px}
+.tabs{display:flex;gap:2px;height:100%}
+.tabs a{display:flex;align-items:center;padding:0 12px;color:var(--ink2);text-decoration:none;font-weight:500;border-bottom:2px solid transparent;min-height:44px}
+.tabs a[aria-current=page]{color:var(--ink);border-color:var(--ink)}
+.live{margin-left:14px;display:none;align-items:center;gap:8px;font-size:14px;text-decoration:none}
+.live.on{display:flex}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--red)}
+@media (prefers-reduced-motion:no-preference){.dot{animation:p 1.6s ease-in-out infinite}@keyframes p{50%{opacity:.25}}.mc,.lc,.tile{transition:transform .2s ease}.mc:hover,.lc:hover,.tile:hover{transform:translateY(-2px)}}
+main{max-width:1180px;margin:0 auto;padding:34px max(4vw,16px) 120px}
+h1{font:800 clamp(34px,4.8vw,56px)/1.06 "Shippori Mincho B1",serif;margin:0;text-wrap:balance;letter-spacing:-.01em}
+h2{font:800 24px/1.2 "Shippori Mincho B1",serif;margin:52px 0 16px;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+h2 a,h2 button{font:500 15px "Zen Kaku Gothic New";color:var(--ink2);background:none;border:0;text-decoration:underline;text-underline-offset:4px}
+.dim{color:var(--ink2)}
+.eyebrow{color:var(--ink2);margin-bottom:6px}
+.b{border:1px solid var(--ink);background:transparent;padding:9px 16px;min-height:44px;font-weight:700;border-radius:3px;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.b.p{background:var(--ink);color:var(--bg)}
+.b.r{background:var(--red);border-color:var(--red);color:#fff}
+.b.q{border-color:transparent;color:var(--ink2);padding-inline:8px;font-weight:500}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+kbd{font:12px "Zen Kaku Gothic New";border:1px solid currentColor;opacity:.6;border-radius:3px;padding:0 5px}
+/* images */
+.im{background:var(--hold) center/cover no-repeat;position:relative;overflow:hidden}
+.hold{display:grid;place-items:center;color:var(--ink2);font-size:14px;border:1px dashed var(--rule2);background:var(--hold);text-align:center;cursor:pointer}
+.hold:hover{color:var(--ink);border-color:var(--ink2)}
+/* watching */
+.cont{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px;margin-top:22px}
+.cw{position:relative;aspect-ratio:16/10;border-radius:4px;overflow:hidden;color:#fff;box-shadow:var(--shade)}
+.cw .im{position:absolute;inset:0}
+.cw .ov{position:absolute;inset:0;background:linear-gradient(to top,rgba(8,8,10,.86),rgba(8,8,10,.1) 60%);display:flex;flex-direction:column;justify-content:flex-end;padding:22px}
+.cw h3{font:800 clamp(24px,2.6vw,32px)/1.1 "Shippori Mincho B1";margin:0 0 6px;text-wrap:balance}
+.cw .jp{position:absolute;top:18px;right:18px;writing-mode:vertical-rl;font:600 16px "Shippori Mincho B1";letter-spacing:.14em;opacity:.85}
+.pg{height:3px;background:rgba(255,255,255,.25);margin:10px 0 14px}.pg i{display:block;height:100%;background:#fff}
+.cw .b{border-color:#fff;color:#fff}.cw .b.r{border-color:var(--red)}
+/* library */
+.bar{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center;margin:22px 0}
+.seg{display:flex;gap:18px;flex-wrap:wrap}
+.seg button{background:none;border:0;border-bottom:2px solid transparent;padding:6px 0;color:var(--ink2);min-height:40px;font-weight:500}
+.seg button[aria-pressed=true]{color:var(--ink);border-color:var(--ink)}
+select.s{background:transparent;border:1px solid var(--rule2);border-radius:3px;padding:8px 10px;min-height:40px}
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:30px 22px}
+.lc{text-decoration:none;display:block}
+.lc .im{aspect-ratio:2/3;border-radius:3px;box-shadow:var(--shade)}
+.lc>b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em;margin-top:12px;font-weight:700;line-height:1.35}
+.lc .ss{display:block;color:var(--ink2);font-size:14px;margin-top:2px;font-variant-numeric:tabular-nums}
+.hov{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding:14px;background:linear-gradient(to top,rgba(8,8,10,.92),rgba(8,8,10,.6) 55%,rgba(8,8,10,.2));color:#fff;font-size:13px;line-height:1.45;opacity:0;transition:opacity .18s ease}
+.lc:hover .hov,.lc:focus-visible .hov{opacity:1}
+.hov .hs{display:flex;gap:18px;margin-bottom:4px}.hov .hs span{opacity:.8}.hov .hs b{display:block;font:800 28px/1.05 "Shippori Mincho B1";opacity:1;color:#fff}
+.hov .hg{opacity:.85}
+.pgh{height:3px;background:rgba(255,255,255,.25);margin-top:6px}.pgh i{display:block;height:100%;background:#fff}
+@media (hover:none){.hov{display:none}}
+/* moment cards */
+.mgrid{columns:3 270px;column-gap:20px}
+.mc{break-inside:avoid;margin:0 0 22px;display:block;cursor:pointer;background:none;border:0;padding:0;text-align:left;width:100%}
+.fr{position:relative;border-radius:3px;overflow:hidden;box-shadow:var(--shade)}
+.fr .im,.fr .hold{position:absolute;inset:0}
+.w{aspect-ratio:16/9}.pt{aspect-ratio:3/4}
+.tc{position:absolute;left:8px;top:8px;background:rgba(10,10,12,.7);color:#fff;font-size:12px;padding:1px 7px;border-radius:2px;font-variant-numeric:tabular-nums}
+.more{position:absolute;right:8px;top:8px;background:rgba(10,10,12,.7);color:#fff;font-size:12px;padding:1px 7px;border-radius:2px}
+.kt{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700}
+.kt svg{width:14px;height:14px}
+.kt.scene{color:var(--blue)}.kt.line{color:var(--red)}.kt.char{color:var(--ochre)}
+.cap{padding:10px 2px 0}
+.cap p{margin:4px 0 0;font-size:16px;line-height:1.5}
+.cap small{display:block;color:var(--ink2);font-size:13px;margin-top:4px}
+.mc.scene .fr{border-top:3px solid var(--blue)}
+.sub{position:absolute;left:6%;right:6%;bottom:9%;text-align:center;color:#fff;font:700 clamp(15px,1.7vw,19px)/1.35 "Zen Kaku Gothic New";-webkit-text-stroke:4px #0b0b0d;paint-order:stroke fill;text-shadow:0 2px 6px rgba(0,0,0,.5);letter-spacing:.01em;text-wrap:balance}
+.mc.line .fr{background:#141416}
+.mc.line .hold+.sub,.mc.line .noimg+.sub{bottom:50%;transform:translateY(50%)}
+.noimg{position:absolute;inset:0;background:#141416}
+.np{position:absolute;left:0;right:0;bottom:0;padding:44px 14px 12px;background:linear-gradient(to top,rgba(10,10,12,.85),transparent);color:#fff}
+.np b{display:block;font:800 26px/1.1 "Shippori Mincho B1"}
+.np span{font-size:12px;opacity:.85}
+.mc.char .fr{outline:3px solid var(--ochre);outline-offset:-3px}
+.mc.char .np b::before{content:"";display:block;width:28px;height:3px;background:var(--ochre);margin-bottom:8px}
+/* show page */
+.hero{display:grid;grid-template-columns:260px minmax(0,1fr);gap:44px;align-items:end}
+.hero .cvw{position:relative}
+.hero .im{aspect-ratio:2/3;border-radius:3px;box-shadow:var(--shade)}
+.chg{position:absolute;right:10px;bottom:10px;background:rgba(10,10,12,.7);color:#fff;border:0;font-size:13px;padding:6px 10px;border-radius:3px;min-height:34px}
+.stats{display:flex;gap:30px;flex-wrap:wrap;margin:22px 0;padding:16px 0;border-block:1px solid var(--rule)}
+.stats div{font-size:14px;color:var(--ink2)}
+.stats b{display:block;font:800 30px/1.1 "Shippori Mincho B1";color:var(--ink)}
+.quote{font:600 20px/1.6 "Shippori Mincho B1";margin:0;max-width:60ch;padding-left:18px;border-left:3px solid var(--red)}
+.stabs{scrollbar-width:none;display:flex;gap:26px;border-bottom:1px solid var(--rule2);margin-top:44px;overflow-x:auto}
+.stabs a{padding:12px 0;text-decoration:none;color:var(--ink2);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;font-weight:500}
+.stabs a[aria-current=page]{color:var(--ink);border-color:var(--ink)}
+.stabs span{font-size:13px;margin-left:4px}
+.eps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:24px}
+.tile{display:block;border:0;padding:0;background:none;text-align:left}
+.tile .fr{aspect-ratio:16/9;background:var(--paper);border:1px solid var(--rule)}
+.tile .n{position:absolute;left:10px;bottom:6px;font:800 26px/1 "Shippori Mincho B1";color:var(--ink)}
+.tile .im+.n{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+.tile.un{opacity:.45}
+.tile .c{position:absolute;right:8px;top:8px;background:var(--ink);color:var(--bg);font-size:12px;border-radius:2px;padding:0 6px}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:20px}
+.gt{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:3px;overflow:hidden}
+.gt .im,.gt .hold{position:absolute;inset:0}
+.badge{position:absolute;left:8px;bottom:8px;background:var(--paper);color:var(--ink);font-size:12px;font-weight:700;padding:1px 8px;border-radius:2px}
+.drop{border:1px dashed var(--rule2);border-radius:3px;padding:20px;text-align:center;color:var(--ink2);cursor:pointer}
+.drop.over{border-color:var(--blue);color:var(--blue)}
+/* session */
+.sess{display:grid;grid-template-columns:200px minmax(0,1fr) auto;gap:28px;align-items:end;padding-bottom:26px;border-bottom:1px solid var(--rule)}
+.sess .im{aspect-ratio:16/10;border-radius:3px}
+.clock{font:800 clamp(44px,6vw,68px)/1 "Shippori Mincho B1";font-variant-numeric:tabular-nums;text-align:right}
+.adds{display:flex;gap:10px;flex-wrap:wrap;margin:24px 0}
+.add{border:1px solid var(--rule2);background:var(--paper);padding:12px 18px;border-radius:3px;display:flex;gap:10px;align-items:center;font-weight:700;min-height:48px}
+.add svg{width:18px;height:18px}
+.add.scene{color:var(--blue)}.add.line{color:var(--red)}.add.char{color:var(--ochre)}
+.add:hover{border-color:currentColor}
+.panel{border:1px solid var(--ink);background:var(--paper);padding:22px;margin:24px 0}
+.rate{display:flex;gap:4px;flex-wrap:wrap;margin:12px 0 16px}
+.rate button{width:44px;height:44px;border:1px solid var(--rule2);background:transparent;font-weight:700;border-radius:3px}
+.rate button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.f{width:100%;border:0;border-bottom:1px solid var(--rule2);background:transparent;padding:8px 0;font-size:16px;resize:vertical;border-radius:0}
+.f:focus{outline:none;border-color:var(--blue);box-shadow:0 1px 0 var(--blue)}
+.lbl{display:block;font-size:13px;color:var(--ink2);margin-top:16px}
+/* dialog */
+dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(1040px,calc(100% - 24px));max-height:calc(100% - 24px);border-radius:4px;box-shadow:0 30px 80px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(10,10,12,.6)}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:16px 22px;border-bottom:1px solid var(--rule);position:sticky;top:0;background:var(--bg);z-index:1}
+.dh b{font:800 20px "Shippori Mincho B1"}
+.x{border:0;background:none;font-size:24px;width:44px;height:44px;color:var(--ink2)}
+.db{padding:22px}
+.ed{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:30px}
+.kinds3{display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap}
+.kinds3 button{border:1px solid var(--rule2);background:transparent;border-radius:3px;padding:8px 12px;min-height:42px;font-weight:700;display:flex;gap:8px;align-items:center}
+.kinds3 button svg{width:16px;height:16px}
+.kinds3 .scene[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.kinds3 .line[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.kinds3 .char[aria-pressed=true]{background:var(--ochre);border-color:var(--ochre);color:#fff}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-top:10px}
+.th{position:relative;aspect-ratio:16/10;border-radius:3px;overflow:hidden;border:2px solid transparent;padding:0;background:none}
+.th.main{border-color:var(--ink)}
+.th .im{position:absolute;inset:0}
+.th .rm{position:absolute;right:2px;top:2px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:14px;line-height:1}
+.th .mn{position:absolute;left:2px;bottom:2px;background:var(--ink);color:var(--bg);font-size:11px;padding:0 5px;border-radius:2px}
+.lb{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px}
+.lb .stage{position:relative;aspect-ratio:16/9;border-radius:3px;overflow:hidden;background:#111}
+.lb .stage .im{position:absolute;inset:0;background-size:contain;background-color:#111}
+.nav2{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:20px}
+/* favorites */
+.kinds{display:flex;gap:24px;border-bottom:1px solid var(--rule2);margin:20px 0 28px;overflow-x:auto}
+.kinds button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 0;font-weight:700;color:var(--ink2);min-height:44px;margin-bottom:-1px;flex:none}
+.kinds button[aria-pressed=true]{color:var(--ink);border-color:var(--ink)}
+.fav{display:grid;grid-template-columns:200px minmax(0,1fr);gap:44px}
+.cats{display:flex;flex-direction:column;gap:2px}
+.cats h3{font-size:13px;color:var(--ink2);font-weight:500;margin:18px 0 4px}
+.cats button{text-align:left;background:none;border:0;padding:7px 10px;border-left:2px solid transparent;min-height:40px;display:flex;justify-content:space-between;gap:8px}
+.cats button[aria-pressed=true]{border-color:var(--red);font-weight:700;background:var(--paper)}
+.cats button span{color:var(--ink2);font-size:13px}
+.cats input{margin-top:6px;border:0;border-bottom:1px dashed var(--rule2);background:transparent;padding:8px 10px;font-size:16px}
+.cr{display:grid;grid-template-columns:18px 58px auto minmax(0,1fr) auto;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule);background:var(--bg)}
+.cr.drag{opacity:.4}.cr.over{box-shadow:inset 0 2px 0 var(--red)}
+.hdl{cursor:grab;color:var(--ink2);user-select:none}
+.big{font:800 44px/1 "Shippori Mincho B1";font-variant-numeric:tabular-nums;text-align:right}
+.cr:first-of-type .big{color:var(--red)}
+.thp{width:56px;aspect-ratio:2/3;border-radius:2px}.thw{width:112px;aspect-ratio:16/9;border-radius:2px}
+.ci b{display:block;font-size:17px;line-height:1.4}
+.ci .mi{font-weight:600}
+.mv{display:flex;gap:2px}
+.mv button{width:40px;height:40px;border:1px solid var(--rule);background:transparent;border-radius:3px}
+.mv button:disabled{opacity:.3}
+.slot{width:100%;margin:6px 0;border:1px dashed var(--red);background:transparent;color:var(--red);padding:8px;min-height:40px;font-weight:700;border-radius:3px}
+.slot.on{background:var(--red);color:#fff}
+.ur{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--rule)}
+.ur .l{display:flex;gap:14px;align-items:center}
+.empty{padding:22px 0;color:var(--ink2)}
+.nt{display:grid;grid-template-columns:110px 72px minmax(0,1fr);gap:20px;padding:20px 0;border-bottom:1px solid var(--rule);align-items:start}
+.nt .im{aspect-ratio:2/3;border-radius:2px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:3px;display:none;z-index:20;max-width:calc(100% - 32px)}
+.toast.on{display:block}
+.foot{margin-top:60px;font-size:13px;color:var(--ink2)}
+.thc{width:64px;aspect-ratio:3/4;border-radius:2px}
+.rk-chars .cr{grid-template-columns:18px 64px 96px minmax(0,1fr) auto}.rk-chars .cr .thc{justify-self:center}.rk-chars .cr:nth-of-type(-n+3) .thc{width:96px}
+.rk-chars .cr:nth-of-type(-n+3) .big{font-size:60px}
+.nl{text-decoration:none}.nl:hover{text-decoration:underline}
+.why{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px;font:600 14px/1.6 "Shippori Mincho B1";color:var(--ink)}
+.gh{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--rule2);background:var(--paper);border-radius:3px;padding:4px 14px 4px 4px;min-height:44px;font-weight:500}
+.chip.nopic{padding-left:14px}
+.chip .im,.chip .hold{width:28px;aspect-ratio:3/4;border-radius:2px;font-size:0;display:block}
+.chip[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);font-weight:700}
+/* search */
+.srch{position:relative;margin-left:auto;width:min(340px,34vw)}
+.srch input{width:100%;border:1px solid var(--rule2);background:var(--paper);border-radius:3px;padding:7px 34px 7px 34px;font-size:15px;min-height:38px}
+.srch input:focus{outline:none;border-color:var(--ink)}
+.srch .si{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--ink2);pointer-events:none}
+.srch input:not(:placeholder-shown)~kbd{display:none}.srch kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%)}
+.sres{position:absolute;right:0;top:calc(100% + 8px);width:min(540px,92vw);max-height:72vh;overflow:auto;background:var(--bg);border:1px solid var(--rule2);border-radius:4px;box-shadow:0 24px 60px rgba(0,0,0,.28);padding:6px 0 10px;z-index:10}
+.sres h4{margin:12px 16px 4px;font-size:12px;color:var(--ink2);font-weight:500}
+.sr{display:flex;gap:12px;align-items:center;padding:8px 16px;text-decoration:none;width:100%;background:none;border:0;text-align:left;min-height:52px}
+.sr:hover,.sr:focus{background:var(--paper);outline:none}
+.sr .t{width:36px;aspect-ratio:2/3;border-radius:2px;flex:none}.sr .t.w{width:68px;aspect-ratio:16/9}.sr .t.pt{width:40px;aspect-ratio:3/4}
+.sr .noim{background:#141416}.sr .hold{font-size:0}
+.sr b{display:block;font-weight:700;font-size:15px;line-height:1.4}.sr small{color:var(--ink2);font-size:13px;display:block}
+.sr .kt{font-size:12px}
+mark{background:light-dark(#f8e08e,#5c4b10);color:inherit;padding:0 1px;border-radius:2px}
+/* library sections */
+.lsub{margin-top:14px}
+.chw .lc .im{aspect-ratio:3/4}
+.hov .hq{font:600 15px/1.55 "Shippori Mincho B1";display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:4px}
+.addc{background:none;border:0;padding:0;text-align:left;align-self:start}.addc .hold{aspect-ratio:3/4;border-radius:3px}
+.chrow{display:flex;gap:16px;overflow-x:auto;padding-bottom:6px}
+.chs{flex:none;width:112px;text-decoration:none}.chs .im,.chs .hold{aspect-ratio:3/4;border-radius:3px;box-shadow:var(--shade)}
+.chs span{display:block;font-size:14px;font-weight:700;margin-top:8px;line-height:1.3}
+/* gallery page */
+.pick{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 8px;margin:22px 0 4px}
+.pk{flex:none;width:88px;border:0;background:none;padding:0;text-align:left}
+.pk .im,.pk .all{aspect-ratio:2/3;border-radius:3px;outline:2px solid transparent;outline-offset:3px}
+.pk .all{display:grid;place-items:center;background:var(--paper);border:1px solid var(--rule2);font:800 20px "Shippori Mincho B1"}
+.pk[aria-pressed=true] .im,.pk[aria-pressed=true] .all{outline-color:var(--ink)}
+.pk span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;margin-top:8px;line-height:1.35;color:var(--ink2)}
+.pk[aria-pressed=true] span{color:var(--ink);font-weight:700}
+.mas{columns:4 210px;column-gap:12px}
+.gi{display:block;width:100%;margin:0 0 12px;break-inside:avoid;border:0;padding:0;position:relative;border-radius:3px;overflow:hidden;background:none}
+.gi .im{width:100%;display:block}
+.gi .lab{position:absolute;left:0;right:0;bottom:0;padding:26px 10px 8px;background:linear-gradient(to top,rgba(0,0,0,.78),transparent);color:#fff;font-size:12px;text-align:left;opacity:0;transition:opacity .15s}
+.gi:hover .lab,.gi:focus-visible .lab{opacity:1}
+@media (hover:none){.gi .lab{opacity:1}}
+@media (max-width:1180px){.srch{width:200px}.tabs a{padding:0 9px}}
+@media (max-width:820px){
+ .top{gap:12px;backdrop-filter:none;background:var(--bg)}.bt{display:none}.srch{width:auto;flex:1;margin-left:4px}.srch kbd{display:none}.sres{position:fixed;left:8px;right:8px;top:62px;width:auto}.pk{width:72px}.rk-chars .cr{grid-template-columns:16px 34px 64px minmax(0,1fr)}.rk-chars .cr:nth-of-type(-n+3) .thc{width:64px}.rk-chars .cr:nth-of-type(-n+3) .big{font-size:36px}.gh .b{margin-bottom:6px}.mas{columns:2;column-gap:8px}.gi{margin-bottom:8px}.seg{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none;white-space:nowrap}.seg button{flex:none}.live span:last-child{display:none}.hero h1{font-size:30px}.tabs{position:fixed;left:0;right:0;bottom:0;height:auto;background:var(--bg);border-top:1px solid var(--rule2);justify-content:space-around;padding-bottom:env(safe-area-inset-bottom)}
+ .tabs a{border-bottom:0;border-top:2px solid transparent;font-size:12px;padding:0 2px}.tabs a[aria-current=page]{border-top-color:var(--ink)}
+ .wall{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:24px 14px}
+ .hero{grid-template-columns:120px minmax(0,1fr);gap:18px;align-items:start}.hero .chg{display:none}
+ .stats{gap:18px}.stats b{font-size:24px}
+ .sess{grid-template-columns:90px minmax(0,1fr)}.sess .clock{grid-column:1/-1;text-align:left}.sess>div:last-child{grid-column:1/-1}
+ .ed,.lb{grid-template-columns:minmax(0,1fr)}
+ .fav{grid-template-columns:minmax(0,1fr);gap:16px}
+ .cats{flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:6px}.cats h3{display:none}.cats button{flex:none;white-space:nowrap;border-left:0;border-bottom:2px solid transparent}.cats button[aria-pressed=true]{border-color:var(--red)}.cats input{flex:none;width:150px;margin:0}
+ .cr{grid-template-columns:16px 34px auto minmax(0,1fr)}.cr .mv{grid-column:3/-1;justify-content:flex-end}.big{font-size:28px}.thw{width:84px}.thp{width:44px}
+ .nt{grid-template-columns:56px minmax(0,1fr)}.nt>span{grid-column:1/-1}
+ .toast{bottom:80px}
+}
+</style>
+</head>
+<body>
+<header class="top">
+ <a class="brand" href="#watching"><span class="hanko" aria-hidden="true">記</span><span class="bt">AnimeLog</span></a>
+ <nav class="tabs" aria-label="Main"><a href="#watching" data-v="watching">Watching</a><a href="#library" data-v="library">Library</a><a href="#characters" data-v="characters">Characters</a><a href="#gallery" data-v="gallery">Gallery</a><a href="#favorites" data-v="favorites">Favorites</a><a href="#notes" data-v="notes">Notes</a></nav>
+ <div class="srch"><svg class="si" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.5 10.5L14 14"/></svg><input id="q" type="search" placeholder="Search shows, characters, lines…" aria-label="Search shows, characters, moments and notes" autocomplete="off"><kbd>/</kbd><div id="sres" class="sres" hidden></div></div>
+ <a class="live" id="live" href="#session"><span class="dot"></span><span id="liveT"></span></a>
+</header>
+<main id="main"></main>
+<dialog id="dlg" aria-labelledby="dlgT"></dialog>
+<input type="file" id="file" accept="image/*" multiple hidden>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+/* ---------- placeholder key visuals (sample art, drawn here) ---------- */
+const SV=b=>`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice">${b}</svg>`;
+const ART={
+frieren:SV(`<defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="#101a33"/><stop offset=".7" stop-color="#4b6fa3"/><stop offset="1" stop-color="#9fb8d6"/></linearGradient></defs><rect width="300" height="400" fill="url(#g)"/>${[[40,50],[90,30],[250,40],[150,80],[60,120],[270,150],[200,30]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.6" fill="#fff" opacity=".8"/>`).join("")}<circle cx="205" cy="120" r="48" fill="#f3efe2"/><circle cx="222" cy="110" r="48" fill="#1c2b4d" opacity=".25"/><path d="M0 300Q150 250 300 285V400H0Z" fill="#162444"/><path d="M0 335Q160 300 300 330V400H0Z" fill="#0e1830"/>${Array.from({length:34},(_,i)=>`<circle cx="${(i*37)%300}" cy="${318+(i*13)%70}" r="${2+(i%3)}" fill="#e9eff8" opacity=".9"/>`).join("")}<path d="M120 236L128 334" stroke="#d6bd76" stroke-width="3"/><circle cx="119" cy="232" r="6" fill="#c9524d"/>`),
+aot:SV(`<defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="#e7c193"/><stop offset="1" stop-color="#9a5d43"/></linearGradient></defs><rect width="300" height="400" fill="url(#g)"/><circle cx="150" cy="228" r="62" fill="#7d2f22"/><rect x="118" y="205" width="16" height="10" fill="#1d1210"/><rect x="166" y="205" width="16" height="10" fill="#1d1210"/><path d="M128 248h44" stroke="#1d1210" stroke-width="4"/><rect y="236" width="300" height="164" fill="#4d4038"/>${Array.from({length:7},(_,i)=>`<path d="M0 ${256+i*22}H300" stroke="#3f342e" stroke-width="2"/>`).join("")}${Array.from({length:10},(_,i)=>`<rect x="${i*32}" y="224" width="18" height="14" fill="#4d4038"/>`).join("")}<circle cx="60" cy="90" r="2" fill="#fff"/>`),
+sg:SV(`<rect width="300" height="400" fill="#1d1712"/><circle cx="150" cy="165" r="98" fill="none" stroke="#c9953d" stroke-width="5"/><circle cx="150" cy="165" r="82" fill="none" stroke="#5a4425" stroke-width="2"/>${Array.from({length:12},(_,i)=>{const a=i*Math.PI/6;return `<path d="M${150+Math.sin(a)*86} ${165-Math.cos(a)*86}L${150+Math.sin(a)*96} ${165-Math.cos(a)*96}" stroke="#c9953d" stroke-width="3"/>`}).join("")}<path d="M150 165L150 95M150 165L200 190" stroke="#e8c27a" stroke-width="5" stroke-linecap="round"/><circle cx="240" cy="310" r="42" fill="none" stroke="#7d6030" stroke-width="12" stroke-dasharray="10 8"/><circle cx="240" cy="310" r="16" fill="#7d6030"/><text x="22" y="370" font-family="monospace" font-size="34" fill="#ff8a3d">1.048596</text>`),
+vs:SV(`<defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="#d9e3e8"/><stop offset="1" stop-color="#f2d2ab"/></linearGradient></defs><rect width="300" height="400" fill="url(#g)"/><circle cx="85" cy="160" r="42" fill="#f2ae5c"/><rect y="250" width="300" height="150" fill="#2c4757"/>${Array.from({length:6},(_,i)=>`<path d="M${(i*53)%260} ${280+i*18}q12 -6 24 0" stroke="#86a6b5" stroke-width="2" fill="none"/>`).join("")}<path d="M190 120V246" stroke="#2a2420" stroke-width="4"/><path d="M192 128h70v92h-70z" fill="#b0442f"/>${[0,1,2].map(i=>`<path d="M${200+i*22} 128v92" stroke="#efe6d8" stroke-width="7"/>`).join("")}<path d="M130 246h170l-20 18H148z" fill="#2a2420"/>`),
+ds:SV(`<defs><pattern id="c" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="#111"/><rect width="20" height="20" fill="#2f7d5c"/><rect x="20" y="20" width="20" height="20" fill="#2f7d5c"/></pattern></defs><rect width="300" height="400" fill="url(#c)"/><rect width="300" height="200" fill="#0e2433"/>${[0,1,2,3].map(i=>`<path d="M${-40+i*20} ${210-i*14}C60 ${110-i*20} 200 ${240-i*14} 340 ${120-i*18}" stroke="#5db5e0" stroke-width="${7-i}" fill="none" opacity="${1-i*.18}"/>`).join("")}<circle cx="232" cy="64" r="18" fill="#e8513d"/>`),
+pingpong:SV(`<rect width="300" height="400" fill="#123a47"/><path d="M40 130H260L290 390H10Z" fill="#1d6a80"/><path d="M40 130H260L290 390H10Z" fill="none" stroke="#f2f2ee" stroke-width="4"/><path d="M150 130V390" stroke="#f2f2ee" stroke-width="2"/><path d="M24 250H276" stroke="#0d2a33" stroke-width="7"/><circle cx="208" cy="92" r="11" fill="#fff"/><path d="M196 96Q150 112 110 150" stroke="#fff" stroke-width="3" opacity=".35" fill="none"/><circle cx="82" cy="300" r="40" fill="#c9372c"/><rect x="74" y="336" width="16" height="44" rx="4" fill="#c8a46b"/>`)};
+const artURL={};for(const k in ART)artURL[k]=`url('data:image/svg+xml,${encodeURIComponent(ART[k]).replace(/'/g,"%27")}')`;
+
+const IM={};let iid=0;
+const mk=o=>{const id="i"+ ++iid;IM[id]=o;return id};
+const bg=id=>{const o=IM[id];if(!o)return "";return o.src?`background-image:url(${o.src})`:`background-image:${artURL[o.art]};${o.z?`background-size:${o.z}% auto;`:""}background-position:${o.pos||"50% 50%"}`};
+const im=(id,cls="")=>id&&IM[id]?`<div class="im ${cls}" style="${bg(id)}" role="img" aria-label="${esc(IM[id].alt||"image")}"></div>`:`<div class="hold ${cls}">+ Add image</div>`;
+
+/* ---------- sample data from the journal ---------- */
+const S=[
+ ["frieren","Frieren: Beyond Journey's End","葬送のフリーレン",["Fantasy","Adventure","Drama"],14,28,"watching",10,"Time feels endless until someone is gone. Don't postpone telling people you care."],
+ ["pingpong","Ping Pong the Animation","ピンポン",["Sports","Drama"],10,11,"watching",null,""],
+ ["sg","Steins;Gate","シュタインズ・ゲート",["Sci-Fi","Psychological","Drama"],24,24,"done",10,"Carrying every timeline alone isn't strength. Letting others help is."],
+ ["vs","Vinland Saga","ヴィンランド・サガ",["Adventure","Drama","Action","Historical"],24,24,"done",10,"Revenge gave Thorfinn a reason to live and nothing to live for."],
+ ["aot","Attack on Titan","進撃の巨人",["Fantasy","Drama","Action","Mystery"],87,87,"done",10,"There are no villains on either side of the sea, only people trapped by history."],
+ ["ds","Demon Slayer: Kimetsu no Yaiba","鬼滅の刃",["Fantasy","Adventure","Action"],37,37,"done",9,""]
+].map(([id,t,jp,g,ep,tot,st,score,lesson])=>{const c=mk({art:id,alt:t+" cover"});return {id,t,jp,g,ep,tot,st,score,lesson,cover:c,gal:[c,mk({art:id,pos:"85% 20%",z:210,alt:t}),mk({art:id,pos:"20% 85%",z:190,alt:t})]}});
+const SS={frieren:1,pingpong:1,sg:1,vs:1,aot:4,ds:2};
+const A=(s,pos,z)=>mk({art:s,pos,z,alt:"screenshot"});
+let M=[
+ {id:1,s:"frieren",ep:1,tm:"12:05",k:"scene",x:"At Himmel's funeral, Frieren cries and can't say why.",why:"The moment she realises ten years mattered.",imgs:[A("frieren","50% 88%",170),A("frieren","70% 30%",230),A("frieren","40% 70%",150)]},
+ {id:2,s:"frieren",ep:1,tm:"18:40",k:"line",x:"I should have tried to know him better.",who:"Frieren",why:"Don't postpone care.",imgs:[A("frieren","60% 25%",200)]},
+ {id:3,s:"frieren",ep:8,tm:"20:10",k:"char",who:"Frieren",x:"Reveals she has hidden her mana for a thousand years.",why:"Patience as a quiet kind of strength.",imgs:[A("frieren","40% 75%",130)]},
+ {id:4,s:"vs",ep:8,tm:"",k:"line",x:"You have no enemies.",who:"Thors",why:"Choosing peace takes more courage than the sword.",imgs:[A("vs","40% 70%",170)]},
+ {id:5,s:"aot",ep:53,tm:"",k:"scene",x:"Erwin leads the final charge so the others' deaths mean something.",why:"Meaning is something we give to sacrifice.",imgs:[A("aot","50% 55%",160),A("aot","20% 80%",220)]},
+ {id:6,s:"sg",ep:12,tm:"",k:"char",who:"Okabe",x:"Drops the mad-scientist act for one honest phone call.",why:"The mask was how he coped.",imgs:[A("sg","50% 40%",120)]},
+ {id:7,s:"sg",ep:15,tm:"",k:"scene",x:"Okabe relives the same summer day again and again to save Mayuri.",why:"",imgs:[]},
+ {id:8,s:"frieren",ep:14,tm:"6:30",k:"line",x:"Magic is a world of imagination.",who:"Frieren",why:"",imgs:[]}];
+const PT=(s,pos,z)=>mk({art:s,pos,z,alt:"portrait"});
+let CH=[["himmel","Himmel","frieren","He never took for granted that life is short. He built statues so Frieren would never feel alone after he was gone.","72% 28%",280],
+ ["frierenc","Frieren","frieren","","35% 72%",160],
+ ["erwin","Erwin Smith","aot","The leader who carried the weight of deception to charge into the unknown, giving purpose to every soldier's sacrifice.","50% 40%",150],
+ ["okabe","Rintaro Okabe","sg","Willing to endure countless cycles of trauma to protect the worldline where everyone he loves survives.","30% 30%",170],
+ ["kurisu","Kurisu Makise","sg","Brilliant intellect combined with genuine emotional vulnerability and selflessness.","75% 80%",200],
+ ["thors","Thors Snorresson","vs","A true warrior needs no sword. The courage to choose peace over senseless violence.","62% 35%",190]
+].map(([id,n,s,why,pos,z])=>{const p=PT(s,pos,z);return {id,n,s,why,p,gal:[p]}});
+const nmMatch=(c,w)=>{w=String(w||"").trim().toLowerCase();if(!w)return false;const n=c.n.toLowerCase();return n===w||n.split(" ").includes(w)};
+const mentions=(c,t)=>c.n.split(" ").filter(w=>w.length>2).some(w=>new RegExp("\\b"+w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b","i").test(t||""));
+const chMs=c=>M.filter(m=>m.s===c.s&&(nmMatch(c,m.who)||(m.k==="scene"&&mentions(c,m.x))));
+const nick=c=>{const m=M.find(m=>m.s===c.s&&m.who&&nmMatch(c,m.who));return m?m.who.trim():c.n.split(" ")[0]};
+const charOf=m=>CH.find(c=>c.s===m.s&&nmMatch(c,m.who));
+const chImgs=c=>[...new Set([...c.gal,...chMs(c).flatMap(m=>m.imgs)])];
+const LS={};let lsn=0;const reg=a=>{const k="L"+ ++lsn;LS[k]=a;return k};
+let N=[{d:"2026-12-06",s:"frieren",ep:14,x:"Slower episode, but Fern and Stark arguing felt like real siblings."},{d:"2026-11-28",s:"frieren",ep:8,x:"A chilling demonstration of patience over centuries."},{d:"2026-11-20",s:"vs",ep:0,x:"Revenge gave Thorfinn a reason to live and nothing to live for."},{d:"2026-11-02",s:"frieren",ep:1,x:"Ten years of adventuring was a drop in an elf's life, yet it anchors the rest of it."}];
+const R={anime:["sg","vs","frieren","aot","ds"],scene:[1,5],line:[4,2],char:[3,6],chars:["himmel","okabe","erwin","kurisu"]};
+let C=[{id:"c1",n:"Comfort shows",k:"anime",items:["frieren"]},{id:"c2",n:"Made me cry",k:"scene",items:[1,5,7]},{id:"c3",n:"Leaders",k:"char",items:[6]},{id:"c4",n:"Leaders",k:"chars",items:["erwin","himmel"]}];
+const RC=()=>cur==="characters"?{k:"chars",c:chr.c}:fav,setC=v=>{if(cur==="characters")chr.c=v;else fav.c=v};
+const KN={anime:"Anime",scene:"Scenes",line:"Lines",char:"Character moments"},KS={scene:"Scene",line:"Line",char:"Character"};
+const ICO={scene:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.5" y="3.5" width="13" height="9" rx="1"/><path d="M5 3.5v9M11 3.5v9"/></svg>',line:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 3h11v7.5h-6l-3 2.5v-2.5h-2z"/></svg>',char:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="5.5" r="2.7"/><path d="M2.5 14c.8-3 3-4.2 5.5-4.2s4.7 1.2 5.5 4.2"/></svg>'};
+
+let chr={c:"all",v:"rank"},chf="all",cho="rank",gsrc="all",cur,sess=null,lib={f:"all",o:"rank"},mf="all",fav={k:"anime",c:"all"},place=null,pickAdd=false,dragId=null,mid=100,cid=10,wrap=null,dlg=null,upTo=null;
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const show=id=>S.find(s=>s.id===id);
+const pid=v=>/^\d+$/.test(v)?+v:v;
+const fmt=n=>`${Math.floor(n/60)}:${String(Math.floor(n%60)).padStart(2,"0")}`;
+const el=()=>sess?sess.acc+(sess.run?(Date.now()-sess.t0)/1000:0):0;
+const toast=t=>{const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove("on"),3200)};
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+const sImgs=id=>{const s=show(id);return [...new Set([...s.gal,...M.filter(m=>m.s===id).flatMap(m=>m.imgs),...CH.filter(c=>c.s===id).flatMap(c=>c.gal)])]};
+const allImgs=()=>[...new Set(S.flatMap(s=>sImgs(s.id)))];
+function ownerOf(i){for(const m of M)if(m.imgs.includes(i))return {s:m.s,m,label:`${m.k==="char"?"Character moment":KS[m.k]} · episode ${m.ep}`};for(const c of CH)if(c.gal.includes(i))return {s:c.s,ch:c,label:c.n};const s=S.find(s=>s.gal.includes(i));return {s:s?s.id:S[0].id,label:"Series image"}}
+const rankNo=id=>R.anime.indexOf(id)+1;
+
+/* ---------- moment cards: three distinct shapes ---------- */
+function card(m,ctx){
+ const s=show(m.s),i0=m.imgs[0],n=m.imgs.length,where=ctx?`<small>${esc(s.t)} · episode ${m.ep}</small>`:`<small>Episode ${m.ep}${m.tm?" · "+esc(m.tm):""}</small>`;
+ const more=n>1?`<span class="more">+${n-1}</span>`:"";
+ if(m.k==="line")return `<button class="mc line" data-a="openM" data-id="${m.id}" aria-label="${KS[m.k]}: ${esc(m.who?m.who+", ":"")}${esc(m.x)}"><div class="fr w">${i0?im(i0):`<div class="noimg"></div>`}<div class="sub">${esc(m.x)}</div>${more}</div><div class="cap"><span class="kt line">${ICO.line}Line · ${esc(m.who)}</span>${where}</div></button>`;
+ if(m.k==="char")return `<button class="mc char" data-a="openM" data-id="${m.id}" aria-label="${KS[m.k]}: ${esc(m.who?m.who+", ":"")}${esc(m.x)}"><div class="fr pt">${im(i0)}<div class="np"><b>${esc(m.who)}</b><span>${esc(s.t)}</span></div>${more}</div><div class="cap"><span class="kt char">${ICO.char}Character moment</span><p>${esc(m.x)}</p>${where}</div></button>`;
+ return `<button class="mc scene" data-a="openM" data-id="${m.id}" aria-label="${KS[m.k]}: ${esc(m.who?m.who+", ":"")}${esc(m.x)}"><div class="fr w">${im(i0)}${m.tm?`<span class="tc">${esc(m.tm)}</span>`:""}${more}</div><div class="cap"><span class="kt scene">${ICO.scene}Scene</span><p>${esc(m.x)}</p>${where}</div></button>`}
+const mgrid=(ms,ctx)=>ms.length?`<div class="mgrid">${ms.map(m=>card(m,ctx)).join("")}</div>`:`<p class="empty">Nothing saved here yet.</p>`;
+const addBtns=(s,ep,keys)=>`<div class="adds">${["scene","line","char"].map(k=>`<button class="add ${k}" data-a="new" data-k="${k}" data-s="${s}" data-ep="${ep}">${ICO[k]}Add ${k==="char"?"character moment":KS[k].toLowerCase()}${keys?` <kbd>${k[0].toUpperCase()}</kbd>`:""}</button>`).join("")}</div>`;
+
+/* ---------- views ---------- */
+function vWatching(){
+ const w=S.filter(s=>s.st==="watching"),d=new Date();
+ return `<div class="eyebrow">${d.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"})}</div><h1>Continue watching</h1>
+ <div class="cont">${w.map(s=>`<article class="cw">${im(s.cover)}<span class="jp" lang="ja">${esc(s.jp)}</span><div class="ov"><h3>${esc(s.t)}</h3><div style="opacity:.85">Episode ${s.ep+1} of ${s.tot}</div><div class="pg"><i style="width:${s.ep/s.tot*100}%"></i></div><div class="acts"><button class="b r" data-a="start" data-s="${s.id}">Watch episode ${s.ep+1}</button><a class="b" href="#show-${s.id}">Open</a></div></div></article>`).join("")}</div>
+ <h2>Saved lately <a href="#favorites">Favorites</a></h2>${mgrid([...M].sort((a,b)=>b.id-a.id).slice(0,6),true)}`}
+
+function vLibrary(){
+ let ls=S.filter({all:()=>true,watching:s=>s.st==="watching",done:s=>s.st==="done"}[lib.f]);
+ ls.sort(lib.o==="rank"?(a,b)=>(rankNo(a.id)||99)-(rankNo(b.id)||99):lib.o==="score"?(a,b)=>(b.score||0)-(a.score||0):(a,b)=>a.t.localeCompare(b.t));
+ return `<h1>Library</h1><div class="bar"><div class="seg">${[["all","All "+S.length],["watching","Watching"],["done","Finished"]].map(([k,n])=>`<button aria-pressed="${lib.f===k}" data-a="libf" data-k="${k}">${n}</button>`).join("")}</div>
+ <select class="s" id="libo" aria-label="Sort"><option value="rank" ${lib.o==="rank"?"selected":""}>Sort by my rank</option><option value="score" ${lib.o==="score"?"selected":""}>Sort by score</option><option value="az" ${lib.o==="az"?"selected":""}>Sort A–Z</option></select></div>
+ <div class="wall">${ls.map(s=>{const r=rankNo(s.id),mc=M.filter(m=>m.s===s.id).length,w=s.st==="watching";return `<a class="lc" href="#show-${s.id}"><div class="im" style="${bg(s.cover)}" role="img" aria-label="${esc(s.t)} cover">
+ <div class="hov"><div class="hs">${s.score?`<span><b>${s.score}</b>score</span>`:""}${r?`<span><b>#${r}</b>all-time</span>`:""}</div><div class="hg">${esc(s.g.join(" · "))}</div><div>${mc?`${mc} moment${mc>1?"s":""} saved`:"No moments yet"} · ${w?"Watching":"Finished"}</div>${w?`<div class="pgh"><i style="width:${s.ep/s.tot*100}%"></i></div>`:""}</div></div>
+ <b>${esc(s.t)}</b><span class="ss">${SS[s.id]>1?`${SS[s.id]} seasons`:"Season 1"} · ${w?`Ep ${s.ep} of ${s.tot}`:`${s.tot} episodes`}</span></a>`}).join("")}</div>`}
+
+function vShow(id,tab){
+ const s=show(id);if(!s)return vLibrary();
+ const r=rankNo(id),g=s.g.map(x=>({x,n:R.anime.filter(y=>show(y).g.includes(x)).indexOf(id)+1})).filter(o=>o.n).sort((a,b)=>a.n-b.n)[0];
+ const ms=M.filter(m=>m.s===id),imgs=sImgs(id),T=tab||"overview";
+ const tabs=[["overview","Overview"],["episodes","Episodes",s.tot],["moments","Moments",ms.length],["gallery","Gallery",imgs.length]].map(([k,n,c])=>`<a href="#show-${id}${k==="overview"?"":"-"+k}" ${T===k?'aria-current="page"':""}>${n}${c!==undefined?`<span class="dim">${c}</span>`:""}</a>`).join("");
+ let body="";
+ if(T==="overview"){
+  const best=[...ms].sort((a,b)=>{const ra=R[a.k].indexOf(a.id),rb=R[b.k].indexOf(b.id);return (ra<0?99:ra)-(rb<0?99:rb)}).slice(0,3);
+  body=`${s.lesson?`<h2>What it left me with</h2><p class="quote">${esc(s.lesson)}</p>`:""}
+  <h2>Moments ${ms.length>3?`<a href="#show-${id}-moments">All ${ms.length}</a>`:""}</h2>${mgrid(best)}
+  ${(chs=>chs.length?`<h2>Characters <a href="#characters" data-a="chfset" data-s="${id}">All characters</a></h2><div class="chrow">${chs.map(c=>`<a class="chs" href="#char-${c.id}">${c.p?`<div class="im" style="${bg(c.p)}"></div>`:`<div class="hold">No portrait</div>`}<span>${esc(c.n)}</span></a>`).join("")}</div>`:"")(CH.filter(c=>c.s===id))}
+  <h2>Gallery <a href="#gallery-${id}">All ${imgs.length} images</a></h2><div class="gal">${imgs.slice(0,5).map(i=>`<button class="gt" data-a="lbs" data-s="${id}" data-i="${i}">${im(i)}${i===s.cover?`<span class="badge">Cover</span>`:""}</button>`).join("")}<button class="gt" data-a="upGal" data-s="${id}"><div class="hold">+ Add images</div></button></div>`}
+ else if(T==="episodes"){
+  body=`<div class="eps">${Array.from({length:s.tot},(_,i)=>{const e=i+1,em=ms.filter(m=>m.ep===e),pic=em.flatMap(m=>m.imgs)[0];return `<button class="tile ${e>s.ep?"un":""}" data-a="ep" data-s="${id}" data-ep="${e}" aria-label="Episode ${e}${em.length?", "+em.length+" moments":""}"><div class="fr">${pic?im(pic):""}<span class="n">${e}</span>${em.length?`<span class="c">${em.length}</span>`:""}</div></button>`}).join("")}</div>`}
+ else if(T==="moments"){
+  const f=ms.filter(m=>mf==="all"||m.k===mf);
+  body=`<div class="bar"><div class="seg">${[["all","All"],["scene","Scenes"],["line","Lines"],["char","Characters"]].map(([k,n])=>`<button aria-pressed="${mf===k}" data-a="mf" data-k="${k}">${n} ${k==="all"?ms.length:ms.filter(m=>m.k===k).length}</button>`).join("")}</div></div>${mgrid(f)}`}
+ else body=`<div class="drop" data-drop="gal" data-s="${id}" data-a="upGal">Drop images here, paste, or click to choose. They're saved to ${esc(s.t)}.</div><div class="gal">${imgs.map(i=>`<button class="gt" data-a="lbs" data-s="${id}" data-i="${i}">${im(i)}${i===s.cover?`<span class="badge">Cover</span>`:""}</button>`).join("")}</div>`;
+ return `<section class="hero"><div class="cvw">${im(s.cover)}</div><div>
+ <div class="eyebrow mi" lang="ja">${esc(s.jp)}</div><h1>${esc(s.t)}</h1><div class="dim" style="margin-top:8px">${esc(s.g.join(" · "))}</div>
+ <div class="stats"><div><b>${s.score??"—"}</b>Score</div><div><b>${r?"#"+r:"—"}</b>All-time</div>${g?`<div><b>#${g.n}</b>${esc(g.x)}</div>`:""}<div><b>${s.st==="done"?s.tot:s.ep+"/"+s.tot}</b>Episodes</div></div>
+ <div class="acts">${s.st==="watching"?`<button class="b r" data-a="start" data-s="${id}">Watch episode ${s.ep+1}</button>`:""}<button class="b" data-a="cover" data-s="${id}">Change cover</button></div></div></section>
+ <nav class="stabs" aria-label="Show sections">${tabs}</nav>${body}`}
+
+function vSession(){
+ if(!sess)return vWatching();
+ const s=show(sess.s);if(wrap)return vWrap(s);
+ const ms=M.filter(m=>m.s===s.id&&m.ep===sess.ep);
+ return `<section class="sess">${im(s.cover)}<div><div class="eyebrow">${esc(s.t)}</div><h1>Episode ${sess.ep}</h1></div><div><div class="clock" id="clock">${fmt(el())}</div><div class="acts" style="justify-content:flex-end;margin-top:10px"><button class="b q" data-a="pause">${sess.run?"Pause":"Resume"}</button>${sess.fin?"":`<button class="b r" data-a="finish">Finish episode</button>`}</div></div></section>
+ ${sess.fin?`<section class="panel"><b style="font:800 22px 'Shippori Mincho B1'">Episode ${sess.ep} done. How was it?</b><div class="rate" role="group" aria-label="Episode score">${Array.from({length:10},(_,i)=>`<button aria-pressed="${sess.rate===i+1}" data-a="rate" data-n="${i+1}">${i+1}</button>`).join("")}</div><textarea class="f" id="thought" rows="2" placeholder="One thought about this episode (optional)"></textarea><div class="acts" style="margin-top:14px"><button class="b p" data-a="saveEp">Save episode ${sess.ep}</button><button class="b q" data-a="backEp">Keep watching</button></div></section>`:addBtns(s.id,sess.ep,true)}
+ ${mgrid(ms)}<p class="dim" style="font-size:14px">The clock stamps each moment. Pause it with the video, or change the time when you save.</p>`}
+
+function vWrap(s){
+ const others=R.anime.filter(x=>x!==s.id),ms=M.filter(m=>m.s===s.id);
+ return `<div class="eyebrow mi" lang="ja">${esc(s.jp)}</div><h1>You finished ${esc(s.t)}</h1>
+ <h2>Pick the image that represents it</h2><div class="gal">${sImgs(s.id).map(i=>`<button class="gt" data-a="wcover" data-i="${i}" aria-pressed="${s.cover===i}" style="${s.cover===i?"outline:3px solid var(--red);outline-offset:2px":""}">${im(i)}${s.cover===i?`<span class="badge">Cover</span>`:""}</button>`).join("")}<button class="gt" data-a="upGal" data-s="${s.id}"><div class="hold">+ Add images</div></button></div>
+ <h2>What will you keep from it?</h2><textarea class="f" id="wLesson" rows="3" placeholder="The lesson, in your own words">${esc(wrap.lesson??s.lesson)}</textarea>
+ <h2>Score</h2><div class="rate" role="group" aria-label="Show score">${Array.from({length:10},(_,i)=>`<button aria-pressed="${wrap.score===i+1}" data-a="wscore" data-n="${i+1}">${i+1}</button>`).join("")}</div>
+ <h2>Where does it sit all-time?</h2>${others.map((id,i)=>`<button class="slot ${wrap.pos===i?"on":""}" data-a="wpos" data-n="${i}">${wrap.pos===i?esc(s.t):"Put it here"}</button><div class="cr" style="grid-template-columns:auto 56px minmax(0,1fr)"><span class="big">${i+1+(wrap.pos!==null&&wrap.pos<=i?1:0)}</span><div class="im thp" style="${bg(show(id).cover)}"></div><div class="ci"><b>${esc(show(id).t)}</b></div></div>`).join("")}<button class="slot ${wrap.pos===others.length?"on":""}" data-a="wpos" data-n="${others.length}">${wrap.pos===others.length?esc(s.t):"Put it here"}</button>
+ <h2>Your lists</h2>${C.filter(c=>c.k==="anime").map(c=>`<label style="display:flex;gap:10px;align-items:center;min-height:40px"><input type="checkbox" data-wc="${c.id}" ${c.items.includes(s.id)?"checked":""}> ${esc(c.n)}</label>`).join("")}
+ ${ms.length?`<h2>Moments from this show</h2>${mgrid(ms)}`:""}
+ <div class="acts" style="margin-top:30px"><button class="b r" data-a="wdone">Done</button></div>`}
+
+/* favorites */
+const chById=id=>CH.find(c=>c.id===id);
+const kItems=k=>k==="chars"?CH.map(c=>c.id):k==="anime"?S.map(s=>s.id):M.filter(m=>m.k===k).map(m=>m.id);
+const gen=(k,id)=>k==="chars"?show(chById(id).s).g:k==="anime"?show(id).g:show(M.find(m=>m.id===id).s).g;
+function inCat(k,c,id){if(c==="all")return true;if(c.startsWith("s:")){const x=c.slice(2);return k==="chars"?chById(id).s===x:k==="anime"?id===x:M.find(m=>m.id===id).s===x}if(c.startsWith("g:"))return gen(k,id).includes(c.slice(2));const x=C.find(x=>x.id===c);return !!x&&x.items.includes(id)}
+const thumb=(k,id)=>k==="chars"?(c=>c.p?`<div class="im thc" style="${bg(c.p)}"></div>`:`<div class="hold thc" style="font-size:11px">no portrait</div>`)(chById(id)):k==="anime"?`<div class="im thp" style="${bg(show(id).cover)}"></div>`:(m=>m.imgs[0]?`<div class="im thw" style="${bg(m.imgs[0])}"></div>`:`<div class="hold thw" style="font-size:11px">no image</div>`)(M.find(m=>m.id===id));
+const label=(k,id)=>{if(k==="chars")return `<a class="nl" href="#char-${id}">${esc(chById(id).n)}</a>`;if(k==="anime")return esc(show(id).t);const m=M.find(m=>m.id===id);return k==="line"?`<span class="mi">“${esc(m.x)}”</span>`:k==="char"?`${esc(m.who)} · ${esc(m.x)}`:esc(m.x)};
+const sub=(k,id)=>{if(k==="chars"){const c=chById(id),ms=chMs(c);return `${esc(show(c.s).t)} · ${ms.length} moment${ms.length===1?"":"s"}${c.why?`<span class="why">${esc(c.why)}</span>`:""}`}if(k==="anime")return esc(show(id).g.join(" · "));const m=M.find(m=>m.id===id);return `${esc(show(m.s).t)} · episode ${m.ep}${m.k==="line"?" · "+esc(m.who):""}`};
+function rankUI(k,c){
+ const slice=R[k].filter(id=>inCat(k,c,id)),un=kItems(k).filter(id=>inCat(k,c,id)&&!R[k].includes(id));
+ const genres=[...new Set(kItems(k).flatMap(id=>gen(k,id)))].sort(),cust=C.filter(x=>x.k===k),cc=cust.find(x=>x.id===c);
+ const shows=k==="chars"?S.filter(s=>CH.some(x=>x.s===s.id)):[];
+ const title=c==="all"?"All-time":c.startsWith("g:")?c.slice(2):c.startsWith("s:")?show(c.slice(2)).t:cc?cc.n:"";
+ const slot=i=>place!==null?`<button class="slot" data-a="put" data-n="${i}">Place here</button>`:"";
+ const notIn=cc?kItems(k).filter(id=>!cc.items.includes(id)):[];
+ return `<div class="fav"><nav class="cats" aria-label="Lists"><button aria-pressed="${c==="all"}" data-a="cat" data-c="all">All-time <span>${R[k].length}</span></button>
+ ${shows.length?`<h3>By show</h3>${shows.map(s=>`<button aria-pressed="${c==="s:"+s.id}" data-a="cat" data-c="s:${s.id}">${esc(s.t)} <span>${R[k].filter(id=>inCat(k,"s:"+s.id,id)).length}</span></button>`).join("")}`:""}<h3>By genre</h3>${genres.map(g=>`<button aria-pressed="${c==="g:"+g}" data-a="cat" data-c="g:${esc(g)}">${esc(g)} <span>${R[k].filter(id=>inCat(k,"g:"+g,id)).length}</span></button>`).join("")}
+ <h3>Your lists</h3>${cust.map(x=>`<button aria-pressed="${c===x.id}" data-a="cat" data-c="${x.id}">${esc(x.n)} <span>${x.items.length}</span></button>`).join("")}<input id="newCat" placeholder="+ New list" aria-label="New list name"></nav>
+ <section class="rk-${k}"><h2 style="margin-top:0">${esc(title)}${c==="all"?"":`<span class="dim" style="font:500 14px 'Zen Kaku Gothic New'">${/^[gs]:/.test(c)?"Follows your all-time order":"Your list, in all-time order"}</span>`}</h2>
+ ${place!==null?`<p style="color:var(--red)">Placing ${label(k,place)} <button class="b q" data-a="unplace">Cancel</button></p>`:""}
+ ${slice.length?slice.map((id,i)=>`${slot(i)}<div class="cr" draggable="true" data-id="${id}"><span class="hdl" aria-hidden="true">⋮⋮</span><span class="big">${i+1}</span>${thumb(k,id)}<div class="ci"><b>${label(k,id)}</b><span class="dim">${sub(k,id)}</span></div><div class="mv"><button aria-label="Move up" data-a="mv" data-d="-1" data-id="${id}" ${i?"":"disabled"}>↑</button><button aria-label="Move down" data-a="mv" data-d="1" data-id="${id}" ${i<slice.length-1?"":"disabled"}>↓</button>${cc?`<button aria-label="Remove from ${esc(cc.n)}" data-a="rm" data-id="${id}">×</button>`:""}</div></div>`).join("")+slot(slice.length):`<p class="empty">Nothing ranked here yet.</p>${slot(0)}`}
+ ${un.length?`<h2>Not ranked yet</h2>${un.map(id=>`<div class="ur"><div class="l">${thumb(k,id)}<div><b>${label(k,id)}</b><div class="dim">${sub(k,id)}</div></div></div><button class="b" data-a="place" data-id="${id}">Place</button></div>`).join("")}`:""}
+ ${cc?`<h2><button data-a="pick">${pickAdd?"Hide":"Add to "+esc(cc.n)}</button></h2>${pickAdd?notIn.map(id=>`<div class="ur"><div class="l">${thumb(k,id)}<div><b>${label(k,id)}</b><div class="dim">${sub(k,id)}</div></div></div><button class="b" data-a="addc" data-id="${id}">Add</button></div>`).join("")||`<p class="empty">Everything is already in this list.</p>`:""}`:""}</section></div>`}
+function vFav(){const {k,c}=fav;return `<h1>Favorites</h1><div class="kinds" role="group" aria-label="What to rank">${Object.keys(KN).map(x=>`<button aria-pressed="${k===x}" data-a="kind" data-k="${x}">${KN[x]}</button>`).join("")}</div>${rankUI(k,c)}`}
+
+const vNotes=()=>`<h1>Notes</h1>${[...N].sort((a,b)=>b.d.localeCompare(a.d)).map(n=>`<div class="nt"><span class="dim">${new Date(n.d+"T12:00").toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})}</span><a href="#show-${n.s}" aria-label="${esc(show(n.s).t)}">${im(show(n.s).cover)}</a><div><b>${esc(show(n.s).t)}</b> <span class="dim">· ${n.ep?"episode "+n.ep:"lesson"}</span><p style="margin:6px 0 0;font:600 18px/1.65 'Shippori Mincho B1'">${esc(n.x)}</p></div></div>`).join("")}`;
+
+/* ---------- characters, gallery, search ---------- */
+const lsub=v=>`<nav class="stabs lsub" aria-label="Library sections">${[["library","Shows",S.length],["characters","Characters",CH.length],["gallery","Gallery",allImgs().length]].map(([k,n,c])=>`<a href="#${k}" ${v===k?'aria-current="page"':""}>${n}<span class="dim">${c}</span></a>`).join("")}</nav>`;
+const gtile=(i,k,badge)=>`<button class="gt" data-a="lbx" data-l="${k}" data-i="${i}">${im(i)}${badge?`<span class="badge">${badge}</span>`:""}</button>`;
+function vChars(){
+ const rk=id=>{const i=R.chars.indexOf(id);return i<0?999:i},ls=CH.filter(c=>chf==="all"||c.s===chf).sort(cho==="az"?(a,b)=>a.n.localeCompare(b.n):cho==="rank"?(a,b)=>rk(a.id)-rk(b.id):(a,b)=>chMs(b).length-chMs(a).length);
+ const head=`<h1>Characters</h1><div class="bar"><div class="seg" role="group" aria-label="View"><button aria-pressed="${chr.v==="rank"}" data-a="chv" data-v="rank">My ranking <span class="dim">${R.chars.length}</span></button><button aria-pressed="${chr.v==="wall"}" data-a="chv" data-v="wall">All characters <span class="dim">${CH.length}</span></button></div><button class="b" data-a="newch">+ Add character</button></div>`;
+ if(chr.v==="rank")return head+rankUI("chars",chr.c);
+ return `${head}<div class="bar" style="margin-top:0"><select class="s" id="chf" aria-label="Series"><option value="all">All series</option>${S.map(s=>`<option value="${s.id}" ${chf===s.id?"selected":""}>${esc(s.t)}</option>`).join("")}</select><select class="s" id="cho" aria-label="Sort"><option value="rank" ${cho==="rank"?"selected":""}>Sort by my ranking</option><option value="most" ${cho==="most"?"selected":""}>Sort by most moments</option><option value="az" ${cho==="az"?"selected":""}>Sort A–Z</option></select></div>
+ <div class="wall chw">${ls.map(c=>{const ms=chMs(c),ln=ms.filter(m=>m.k==="line").length,mo=ms.length-ln,ni=chImgs(c).length;return `<a class="lc" href="#char-${c.id}"><div class="im" style="${c.p?bg(c.p):""}" role="img" aria-label="${esc(c.n)}">${c.p?"":`<div class="hold" style="position:absolute;inset:0">No portrait yet</div>`}<div class="hov">${c.why?`<div class="hq">${esc(c.why)}</div>`:""}<div>${mo} moment${mo===1?"":"s"} · ${ln} line${ln===1?"":"s"} · ${ni} image${ni===1?"":"s"}</div></div></div><b>${esc(c.n)}</b><span class="ss">${esc(show(c.s).t)}</span></a>`}).join("")}<button class="lc addc" data-a="newch"><div class="hold">+ Add character</div></button></div>`}
+function vChar(id,tab){
+ const c=CH.find(c=>c.id===id);if(!c)return vChars();
+ const s=show(c.s),ms=chMs(c),imgs=chImgs(c),T=tab||"overview",k=reg(imgs),first=esc(nick(c));
+ const tabs=[["overview","Overview"],["moments","Moments",ms.length],["gallery","Gallery",imgs.length]].map(([x,n,v])=>`<a href="#char-${id}${x==="overview"?"":"-"+x}" ${T===x?'aria-current="page"':""}>${n}${v!==undefined?`<span class="dim">${v}</span>`:""}</a>`).join("");
+ const adds=`<div class="adds"><button class="add line" data-a="newC" data-k="line" data-c="${id}">${ICO.line}Add a line by ${first}</button><button class="add char" data-a="newC" data-k="char" data-c="${id}">${ICO.char}Add a moment for ${first}</button></div>`;
+ let body;
+ if(T==="overview")body=`${c.why?`<h2>Why they matter</h2><p class="quote">${esc(c.why)}</p>`:""}<h2>Moments ${ms.length>3?`<a href="#char-${id}-moments">All ${ms.length}</a>`:""}</h2>${mgrid(ms.slice(0,3))}${adds}<h2>Gallery ${imgs.length>5?`<a href="#char-${id}-gallery">All ${imgs.length} images</a>`:""}</h2><div class="gal">${imgs.slice(0,5).map(i=>gtile(i,k,c.p===i?"Portrait":"")).join("")}<button class="gt" data-a="upCh" data-c="${id}"><div class="hold">+ Add images</div></button></div>`;
+ else if(T==="moments")body=`${adds}${mgrid(ms)}`;
+ else body=`<div class="drop" data-drop="cgal" data-c="${id}" data-a="upCh" style="margin-top:24px">Drop images here, paste, or click to choose. They're saved to ${esc(c.n)}.</div><div class="gal">${imgs.map(i=>gtile(i,k,c.p===i?"Portrait":"")).join("")}</div>`;
+ return `<section class="hero"><div class="cvw">${c.p?`<div class="im" style="${bg(c.p)};aspect-ratio:3/4" role="img" aria-label="${esc(c.n)} portrait"></div>`:`<button class="hold" style="aspect-ratio:3/4;width:100%" data-a="upCh" data-c="${id}">+ Add a portrait</button>`}</div><div>
+ <div class="eyebrow"><a href="#show-${s.id}">${esc(s.t)}</a></div><h1>${esc(c.n)}</h1>
+ <div class="stats"><div><b>${(r=>r?"#"+r:"—")(R.chars.indexOf(id)+1)}</b>My ranking</div><div><b>${ms.filter(m=>m.k==="char").length}</b>Moments</div><div><b>${ms.filter(m=>m.k==="line").length}</b>Lines</div><div><b>${imgs.length}</b>Images</div></div>
+ <div class="acts"><button class="b" data-a="portrait" data-c="${id}">Change portrait</button><a class="b q" href="#characters">All characters</a></div></div></section>
+ <nav class="stabs" aria-label="Character sections">${tabs}</nav>${body}`}
+function vGallery(sid){
+ if(sid&&!show(sid))sid=null;
+ const base=sid?sImgs(sid):allImgs(),src=i=>{const o=ownerOf(i);return o.m?o.m.k:o.ch?"char":"series"};
+ const L=base.filter(i=>gsrc==="all"||src(i)===gsrc),k=reg(L),cnt=x=>base.filter(i=>src(i)===x).length;
+ return `<div class="gh"><h1>Gallery</h1><button class="b p" data-a="gup">+ Add images</button></div>
+ <div class="pick" role="group" aria-label="Choose a series"><button class="pk" data-a="gpick" data-s="" aria-pressed="${!sid}"><div class="all">All</div><span>All series</span></button>${S.map(s=>`<button class="pk" data-a="gpick" data-s="${s.id}" aria-pressed="${sid===s.id}"><div class="im" style="${bg(s.cover)}"></div><span>${esc(s.t)}</span></button>`).join("")}</div>
+ <div class="bar"><div class="seg">${[["all","All",base.length],["series","Series art",cnt("series")],["scene","Scenes",cnt("scene")],["line","Lines",cnt("line")],["char","Characters",cnt("char")]].map(([x,n,c])=>`<button aria-pressed="${gsrc===x}" data-a="gsrc" data-k="${x}">${n} <span class="dim">${c}</span></button>`).join("")}</div>${sid?`<a class="b" href="#show-${sid}">Open show</a>`:""}</div>
+ <div class="drop" data-drop="ask" data-a="gup" style="margin-bottom:16px">Drop or paste screenshots here, or click to choose. Next you pick the show${sid?` (${esc(show(sid).t)} is already selected)`:""} and, if you like, a character.</div>
+ ${L.length?`<div class="mas">${L.map(i=>{const o=ownerOf(i),x=src(i);return `<button class="gi" data-a="lbx" data-l="${k}" data-i="${i}" aria-label="${esc(o.label)}, ${esc(show(o.s).t)}">${IM[i]&&IM[i].src?`<img class="im" src="${IM[i].src}" alt="">`:`<div class="im" style="${bg(i)};aspect-ratio:${x==="scene"||x==="line"?"16/9":"3/4"}"></div>`}<span class="lab">${esc(o.label)}${sid?"":" · "+esc(show(o.s).t)}</span>${show(o.s).cover===i?`<span class="badge" style="top:8px;bottom:auto">Cover</span>`:""}</button>`}).join("")}</div>`:`<p class="empty">No images here yet.</p>`}`}
+function snip(t,q,n=84){t=String(t||"");const i=t.toLowerCase().indexOf(q);if(i<0)return esc(t.length>n?t.slice(0,n)+"…":t);const a=Math.max(0,i-30),seg=t.slice(a,a+n),j=i-a;return (a?"…":"")+esc(seg.slice(0,j))+"<mark>"+esc(seg.slice(j,j+q.length))+"</mark>"+esc(seg.slice(j+q.length))+(a+n<t.length?"…":"")}
+function search(raw){
+ const q=raw.trim().toLowerCase(),box=$("#sres");if(!q){box.hidden=true;return}
+ const has=(...xs)=>xs.some(x=>String(x||"").toLowerCase().includes(q));
+ const shows=S.filter(s=>has(s.t,s.jp,s.g.join(" "))).slice(0,5),chars=CH.filter(c=>has(c.n,c.why)).slice(0,5),ms=M.filter(m=>has(m.x,m.who,m.why)).slice(0,6),ns=N.filter(n=>has(n.x)).slice(0,4);
+ const g=(t,it)=>it.length?`<h4>${t}</h4>${it.join("")}`:"";
+ box.innerHTML=(shows.length+chars.length+ms.length+ns.length)?
+  g("Shows",shows.map(s=>`<a class="sr" href="#show-${s.id}"><span class="im t" style="${bg(s.cover)}"></span><span><b>${snip(s.t,q)}</b><small>${snip(s.jp+" · "+s.g.join(" · "),q)}</small></span></a>`))+
+  g("Characters",chars.map(c=>`<a class="sr" href="#char-${c.id}"><span class="${c.p?"im":"hold"} t pt" style="${c.p?bg(c.p):""}"></span><span><b>${snip(c.n,q)}</b><small>${has(c.n)?esc(show(c.s).t):snip(c.why,q)}</small></span></a>`))+
+  g("Moments",ms.map(m=>`<button class="sr" data-a="openM" data-id="${m.id}"><span class="${m.imgs[0]?"im":"noim"} t ${m.k==="char"?"pt":"w"}" style="${m.imgs[0]?bg(m.imgs[0]):""}"></span><span><span class="kt ${m.k}">${ICO[m.k]}${m.k==="char"?"Character":KS[m.k]}${m.who?" · "+esc(m.who):""}</span><b style="font-weight:500">${snip(m.x,q)}</b><small>${esc(show(m.s).t)} · episode ${m.ep}</small></span></button>`))+
+  g("Notes",ns.map(n=>`<a class="sr" href="#show-${n.s}"><span class="im t" style="${bg(show(n.s).cover)}"></span><span><b style="font-weight:500">${snip(n.x,q)}</b><small>${esc(show(n.s).t)} · ${n.ep?"episode "+n.ep:"lesson"}</small></span></a>`))
+  :`<p class="dim" style="padding:10px 16px;margin:0">Nothing matches “${esc(raw.trim())}”.</p>`;
+ box.hidden=false}
+{const q=$("#q"),box=$("#sres");
+ q.addEventListener("input",()=>search(q.value));
+ q.addEventListener("focus",()=>q.value.trim()&&search(q.value));
+ q.addEventListener("keydown",e=>{if(e.key==="Escape"){q.value="";search("");q.blur()}else if(e.key==="ArrowDown"){e.preventDefault();box.querySelector(".sr")?.focus()}else if(e.key==="Enter"){e.preventDefault();box.querySelector(".sr")?.click()}});
+ box.addEventListener("keydown",e=>{const it=[...box.querySelectorAll(".sr")],i=it.indexOf(document.activeElement);if(e.key==="ArrowDown"){e.preventDefault();it[Math.min(it.length-1,i+1)]?.focus()}else if(e.key==="ArrowUp"){e.preventDefault();i<=0?q.focus():it[i-1].focus()}else if(e.key==="Escape"){q.focus();box.hidden=true}});
+ document.addEventListener("click",e=>{if(e.target.closest(".sr"))setTimeout(()=>{q.value="";box.hidden=true},0);else if(!e.target.closest(".srch"))box.hidden=true})}
+
+/* ---------- dialogs ---------- */
+function openDlg(d){dlg=d;drawDlg();const e=$("#dlg");if(!e.open)e.showModal();if(d.t==="edit")(d.d.k==="char"&&!d.d.who?e.querySelector("#dW"):e.querySelector("#dX"))?.focus();if(d.t==="newch")e.querySelector("#cN")?.focus()}
+function closeDlg(){dlg=null;$("#dlg").close()}
+$("#dlg").addEventListener("close",()=>{dlg=null});
+function drawDlg(){
+ if(!dlg)return;const e=$("#dlg");let h="";
+ if(dlg.t==="edit"){const d=dlg.d,s=show(d.s),k=d.k,pv=pvOf(d);
+  h=`<div class="dh"><b id="dlgT">${dlg.edit?"Edit":"New"} ${k==="char"?"character moment":KS[k].toLowerCase()} · ${esc(s.t)}</b><button class="x" data-a="close" aria-label="Close">×</button></div><div class="db ed"><div>
+  <div class="kinds3" role="group" aria-label="Kind">${["scene","line","char"].map(x=>`<button class="${x}" aria-pressed="${k===x}" data-a="dk" data-k="${x}">${ICO[x]}${x==="char"?"Character":KS[x]}</button>`).join("")}</div>
+  ${k==="line"?`<label class="lbl" for="dX">The line</label><textarea class="f mi" id="dX" rows="2" style="font-size:19px">${esc(d.x)}</textarea><label class="lbl" for="dW">Who said it</label><input class="f" id="dW" value="${esc(d.who)}" list="who">`
+  :k==="char"?`<label class="lbl" for="dW">Who</label><input class="f" id="dW" value="${esc(d.who)}" list="who" style="font:800 22px 'Shippori Mincho B1'"><label class="lbl" for="dX">What they did</label><textarea class="f" id="dX" rows="2">${esc(d.x)}</textarea>`
+  :`<label class="lbl" for="dX">What happens</label><textarea class="f" id="dX" rows="3">${esc(d.x)}</textarea>`}
+  <datalist id="who">${[...new Set(M.filter(m=>m.s===d.s&&m.who).map(m=>m.who))].map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
+  <div style="display:grid;grid-template-columns:110px 110px minmax(0,1fr);gap:16px"><div><label class="lbl" for="dE">Episode</label><input class="f" id="dE" type="number" min="1" max="${s.tot}" value="${d.ep}"></div><div><label class="lbl" for="dT">Time</label><input class="f" id="dT" value="${esc(d.tm)}" placeholder="0:00"></div><div><label class="lbl" for="dY">Why it matters</label><input class="f" id="dY" value="${esc(d.why)}" placeholder="Optional"></div></div>
+  <label class="lbl">Images · ${d.imgs.length} · the first one is shown on the card</label>
+  <div class="drop" data-drop="draft" data-a="upDraft" style="margin-top:8px">Drop, paste or click to add as many as you like</div>
+  <div class="thumbs">${d.imgs.map((i,n)=>`<div class="th ${n?"":"main"}"><button class="im" style="${bg(i)};border:0;width:100%;height:100%" data-a="mainImg" data-n="${n}" aria-label="Show this image first"></button>${n?"":`<span class="mn">Shown first</span>`}<button class="rm" data-a="rmImg" data-n="${n}" aria-label="Remove image">×</button></div>`).join("")}</div>
+  <div class="acts" style="margin-top:22px"><button class="b p" data-a="saveM">Save</button><button class="b q" data-a="close">Cancel</button>${dlg.edit?`<button class="b q" data-a="delM" style="margin-left:auto;color:var(--red)">Delete</button>`:""}</div></div>
+  <div><span class="lbl" style="margin:0 0 10px">Preview</span><div id="pv" style="pointer-events:none">${card(pv)}</div></div></div>`}
+ else if(dlg.t==="lb"){const L=dlg.list,i=L[dlg.n],own=ownerOf(i),m=own.m,ch=own.ch,s=show(own.s),pc=ch||(m&&charOf(m));
+  h=`<div class="dh"><b id="dlgT">${m?`${m.k==="char"?"Character moment":KS[m.k]} · episode ${m.ep}`:ch?esc(ch.n):esc(s.t)}</b><button class="x" data-a="close" aria-label="Close">×</button></div><div class="db lb"><div><div class="stage">${im(i)}${L.length>1?`<button class="nav2" style="left:10px" data-a="lbn" data-d="-1" aria-label="Previous image">‹</button><button class="nav2" style="right:10px" data-a="lbn" data-d="1" aria-label="Next image">›</button>`:""}</div>
+  ${L.length>1?`<div class="thumbs">${L.map((x,n)=>`<button class="th ${n===dlg.n?"main":""}" data-a="lbg" data-n="${n}" aria-label="Image ${n+1}"><span class="im" style="${bg(x)}"></span></button>`).join("")}</div>`:""}</div>
+  <div>${m?`<span class="kt ${m.k}">${ICO[m.k]}${m.k==="char"?"Character moment":KS[m.k]}${m.tm?" · "+esc(m.tm):""}</span>${m.k==="line"?`<p class="mi" style="font-size:24px;line-height:1.5;margin:10px 0 4px">“${esc(m.x)}”</p><div class="dim">— ${esc(m.who)}</div>`:m.k==="char"?`<p style="font:800 28px 'Shippori Mincho B1';margin:10px 0 2px">${esc(m.who)}</p><p style="margin:0">${esc(m.x)}</p>`:`<p style="font-size:19px;margin:10px 0">${esc(m.x)}</p>`}${m.why?`<p class="quote" style="font-size:17px;margin-top:18px">${esc(m.why)}</p>`:""}<p class="dim" style="font-size:14px;margin-top:18px">${esc(s.t)} · episode ${m.ep} · image ${dlg.n+1} of ${L.length}</p>`:`<p style="font:800 26px 'Shippori Mincho B1';margin:0 0 6px">${esc(ch?ch.n:s.t)}</p><p class="dim">${ch?"Character image · "+esc(s.t):"Series image"} · image ${dlg.n+1} of ${L.length}</p>`}${pc?`<p style="margin-top:12px"><a href="#char-${pc.id}" data-a="close">Open ${esc(pc.n)}</a></p>`:""}
+  <div class="acts" style="margin-top:16px">${pc&&i&&pc.p!==i?`<button class="b" data-a="setPortrait" data-c="${pc.id}" data-i="${i}">Use as ${esc(nick(pc))}'s portrait</button>`:""}${i?(s.cover===i?`<span class="dim">This is the cover</span>`:`<button class="b" data-a="setCover" data-i="${i}">Use as cover</button>`):""}${m?`<button class="b p" data-a="editM" data-id="${m.id}">Edit</button>`:""}</div></div></div>`}
+ else if(dlg.t==="ep"){const s=show(dlg.s),ms=M.filter(m=>m.s===s.id&&m.ep===dlg.ep),nt=N.find(n=>n.s===s.id&&n.ep===dlg.ep);
+  h=`<div class="dh"><b id="dlgT">${esc(s.t)} · Episode ${dlg.ep}</b><button class="x" data-a="close" aria-label="Close">×</button></div><div class="db">${nt?`<p class="quote" style="font-size:18px">${esc(nt.x)}</p>`:""}${addBtns(s.id,dlg.ep,false)}${mgrid(ms)}</div>`}
+ else if(dlg.t==="portrait"){const c=CH.find(c=>c.id===dlg.c),ims=chImgs(c);
+  h=`<div class="dh"><b id="dlgT">Choose a portrait for ${esc(c.n)}</b><button class="x" data-a="close" aria-label="Close">×</button></div><div class="db"><p class="dim" style="margin-top:0">Any image saved to ${esc(c.n)} or to one of their moments.</p><div class="gal">${ims.map(i=>`<button class="gt" data-a="setPortrait" data-c="${c.id}" data-i="${i}" style="${c.p===i?"outline:3px solid var(--ochre);outline-offset:2px":""}">${im(i)}${c.p===i?`<span class="badge">Portrait</span>`:""}</button>`).join("")}<button class="gt" data-a="upCh" data-c="${c.id}"><div class="hold">+ Add images</div></button></div></div>`}
+ else if(dlg.t==="newch"){const d=dlg.d;
+  h=`<div class="dh"><b id="dlgT">New character</b><button class="x" data-a="close" aria-label="Close">×</button></div><div class="db ed"><div>
+  <label class="lbl" for="cN">Name</label><input class="f" id="cN" value="${esc(d.n)}" style="font:800 22px 'Shippori Mincho B1'">
+  <label class="lbl" for="cS">Series</label><select class="f" id="cS">${S.map(s=>`<option value="${s.id}" ${d.s===s.id?"selected":""}>${esc(s.t)}</option>`).join("")}</select>
+  <label class="lbl" for="cY">Why they matter</label><textarea class="f" id="cY" rows="3">${esc(d.why)}</textarea>
+  <label class="lbl">Images · ${d.imgs.length} · the first one is the portrait</label><div class="drop" data-drop="draft" data-a="upDraft" style="margin-top:8px">Drop, paste or click to add images</div>
+  <div class="thumbs">${d.imgs.map((i,n)=>`<div class="th ${n?"":"main"}"><button class="im" style="${bg(i)};border:0;width:100%;height:100%" data-a="mainImg" data-n="${n}" aria-label="Use this image as the portrait"></button>${n?"":`<span class="mn">Portrait</span>`}<button class="rm" data-a="rmImg" data-n="${n}" aria-label="Remove image">×</button></div>`).join("")}</div>
+  <div class="acts" style="margin-top:22px"><button class="b p" data-a="saveCh">Save</button><button class="b q" data-a="close">Cancel</button></div></div>
+  <div><span class="lbl" style="margin:0 0 10px">Preview</span><div class="lc" id="chpv" style="pointer-events:none"><div class="im" style="aspect-ratio:3/4;${d.imgs[0]?bg(d.imgs[0]):""}"></div><b>${esc(d.n||"Name")}</b><span class="ss">${esc(show(d.s).t)}</span></div></div></div>`}
+ else if(dlg.t==="sort"){const d=dlg.d,chs=d.s?CH.filter(c=>c.s===d.s):[],tgt=d.c?chById(d.c).n:d.s?show(d.s).t:"";
+  h=`<div class="dh"><b id="dlgT">Save ${d.imgs.length} image${d.imgs.length===1?"":"s"}</b><button class="x" data-a="close" aria-label="Close">×</button></div><div class="db">
+  <div class="thumbs" style="margin-top:0">${d.imgs.map((i,n)=>`<div class="th"><div class="im" style="${bg(i)};width:100%;height:100%"></div><button class="rm" data-a="srm" data-n="${n}" aria-label="Remove image">×</button></div>`).join("")}<button class="th hold" data-a="gup" style="font-size:13px">+ More</button></div>
+  <span class="lbl">Which show are they from?</span>
+  <div class="pick" role="group" aria-label="Show" style="margin:8px 0 0">${S.map(s=>`<button class="pk" data-a="ss" data-s="${s.id}" aria-pressed="${d.s===s.id}"><div class="im" style="${bg(s.cover)}"></div><span>${esc(s.t)}</span></button>`).join("")}</div>
+  ${d.s?`<span class="lbl">Of one character? <span class="dim">Optional</span></span><div class="chips" role="group" aria-label="Character">${[["","Just the show"],...chs.map(c=>[c.id,c.n])].map(([id,n])=>{const c=id&&chById(id);return `<button class="chip ${c?"":"nopic"}" aria-pressed="${d.c===id}" data-a="sc" data-c="${id}">${c?(c.p?`<span class="im" style="${bg(c.p)}"></span>`:`<span class="hold"></span>`):""}${esc(n)}</button>`}).join("")}</div>`:""}
+  <div class="acts" style="margin-top:24px"><button class="b p" data-a="ssave" ${d.s?"":"disabled"}>${d.s?`Save to ${esc(tgt)}`:"Pick a show first"}</button><button class="b q" data-a="close">Cancel</button></div></div>`}
+ else if(dlg.t==="cover"){const s=show(dlg.s);
+  h=`<div class="dh"><b id="dlgT">Choose the cover for ${esc(s.t)}</b><button class="x" data-a="close" aria-label="Close">×</button></div><div class="db"><p class="dim" style="margin-top:0">Any image saved to this show or to one of its moments can be the cover.</p><div class="gal">${sImgs(s.id).map(i=>`<button class="gt" data-a="setCover" data-i="${i}" style="${s.cover===i?"outline:3px solid var(--red);outline-offset:2px":""}">${im(i)}${s.cover===i?`<span class="badge">Cover</span>`:""}</button>`).join("")}<button class="gt" data-a="upGal" data-s="${s.id}"><div class="hold">+ Add images</div></button></div></div>`}
+ e.innerHTML=h}
+const pvOf=d=>({...d,id:0,x:d.x||(d.k==="line"?"The line appears like a subtitle":d.k==="char"?"What they did":"What happens"),who:d.who||"Name"});
+$("#dlg").addEventListener("input",()=>{if(dlg&&dlg.t==="newch"){grabCh();const p=$("#chpv");if(p){p.querySelector("b").textContent=dlg.d.n||"Name";p.querySelector(".ss").textContent=show(dlg.d.s).t}}if(dlg&&dlg.t==="edit"){grab();const p=$("#pv");if(p)p.innerHTML=card(pvOf(dlg.d))}});
+function grabCh(){const e=$("#dlg"),d=dlg.d;d.n=e.querySelector("#cN")?.value??d.n;d.s=e.querySelector("#cS")?.value??d.s;d.why=e.querySelector("#cY")?.value??d.why}
+function grab(){const d=dlg.d,v=id=>e.querySelector(id),e=$("#dlg");if(v("#dX"))d.x=v("#dX").value;if(v("#dW"))d.who=v("#dW").value;if(v("#dE"))d.ep=Math.max(1,+v("#dE").value||1);if(v("#dT"))d.tm=v("#dT").value.trim();if(v("#dY"))d.why=v("#dY").value}
+function newMoment(s,ep,k,who=""){openDlg({t:"edit",d:{s,ep,k,x:"",who,why:"",tm:sess&&sess.s===s&&sess.ep===ep?fmt(el()):"",imgs:[]}})}
+
+/* ---------- images in ---------- */
+function addFiles(files,to){[...files].filter(f=>f.type.startsWith("image/")).forEach(f=>{const r=new FileReader();r.onload=()=>{const id=mk({src:r.result,alt:f.name});
+ if(to.t==="ask"){if(dlg&&dlg.t==="sort"){dlg.d.imgs.push(id);drawDlg()}else openDlg({t:"sort",d:{imgs:[id],s:(cur.match(/^gallery-([a-z]+)$/)||[])[1]||"",c:""}})}else if(to.t==="draft"&&dlg&&(dlg.t==="edit"||dlg.t==="newch")){dlg.t==="edit"?grab():grabCh();dlg.d.imgs.push(id);drawDlg()}else if(to.t==="cgal"){const c=CH.find(c=>c.id===to.c);c.gal.push(id);if(!c.p)c.p=id;if(dlg)drawDlg();render();toast("Image saved to "+c.n)}else if(to.t==="gal"){show(to.s).gal.push(id);if(dlg)drawDlg();render();toast("Image saved to "+show(to.s).t)}};r.readAsDataURL(f)})}
+$("#file").addEventListener("change",e=>{if(upTo)addFiles(e.target.files,upTo);e.target.value=""});
+document.addEventListener("paste",e=>{const f=[...(e.clipboardData?.files||[])];if(!f.length)return;if(dlg&&dlg.t==="sort"||!dlg&&/^gallery/.test(cur)){e.preventDefault();addFiles(f,{t:"ask"})}else if(dlg&&dlg.t==="edit"){e.preventDefault();addFiles(f,{t:"draft"})}else{const m=cur.match(/^show-([a-z]+)/),c=cur.match(/^char-([a-z0-9]+?)(?:-\w+)?$/);if(c){e.preventDefault();addFiles(f,{t:"cgal",c:c[1]})}else if(m){e.preventDefault();addFiles(f,{t:"gal",s:m[1]})}}});
+document.addEventListener("dragover",e=>{const z=e.target.closest("[data-drop]");if(z){e.preventDefault();z.classList.add("over")}});
+document.addEventListener("dragleave",e=>{const z=e.target.closest("[data-drop]");z&&z.classList.remove("over")});
+document.addEventListener("drop",e=>{const z=e.target.closest("[data-drop]");if(!z)return;e.preventDefault();z.classList.remove("over");addFiles(e.dataTransfer.files,z.dataset.drop==="ask"?{t:"ask"}:z.dataset.drop==="draft"?{t:"draft"}:z.dataset.drop==="cgal"?{t:"cgal",c:z.dataset.c}:{t:"gal",s:z.dataset.s})});
+
+/* ---------- render + routing ---------- */
+const fromHash=()=>location.hash.slice(1)||"watching";cur=fromHash();
+function go(v){cur=v;place=null;$("#sres").hidden=true;try{if(location.hash.slice(1)!==v)location.hash=v}catch(e){}render();window.scrollTo(0,0)}
+window.addEventListener("hashchange",()=>{if(fromHash()!==cur)go(fromHash())});
+function render(){
+ const h=cur,sm=h.match(/^show-([a-z]+)(?:-(\w+))?$/),cm=h.match(/^char-([a-z0-9]+?)(?:-(moments|gallery))?$/),gm=h.match(/^gallery(?:-([a-z]+))?$/);
+ $("#main").innerHTML=(sm?vShow(sm[1],sm[2]):cm?vChar(cm[1],cm[2]):gm?vGallery(gm[1]):({watching:vWatching,session:vSession,library:vLibrary,characters:vChars,favorites:vFav,notes:vNotes}[h]||vWatching)())+`<p class="foot">Sample data from your journal. The pictures are drawn placeholders; add your own screenshots anywhere you see “Add image”. Nothing here is saved.</p>`;
+ const tab=sm||h==="library"?"library":cm||h==="characters"?"characters":gm?"gallery":h==="session"?"watching":h;
+ $$(".tabs a").forEach(a=>a.setAttribute("aria-current",a.dataset.v===tab?"page":"false"));
+ $("#live").classList.toggle("on",!!sess&&h!=="session");if(sess)$("#liveT").textContent=`${show(sess.s).t.split(":")[0]} · ep ${sess.ep}`;
+ $("#chf")?.addEventListener("change",e=>{chf=e.target.value;render()});$("#cho")?.addEventListener("change",e=>{cho=e.target.value;render()});
+ $("#libo")?.addEventListener("change",e=>{lib.o=e.target.value;render()});
+ const nc=$("#newCat");nc&&nc.addEventListener("keydown",e=>{if(e.key==="Enter"&&nc.value.trim()){const id="c"+ ++cid;C.push({id,n:nc.value.trim(),k:RC().k,items:[]});setC(id);pickAdd=true;render()}});
+ $$(".cr[draggable]").forEach(r=>{r.addEventListener("dragstart",()=>{dragId=pid(r.dataset.id);r.classList.add("drag")});r.addEventListener("dragend",()=>r.classList.remove("drag"));r.addEventListener("dragover",e=>{e.preventDefault();r.classList.add("over")});r.addEventListener("dragleave",()=>r.classList.remove("over"));r.addEventListener("drop",e=>{e.preventDefault();if(dragId!==null){moveTo(dragId,pid(r.dataset.id));dragId=null;render()}})});
+ $$("[data-wc]").forEach(b=>b.addEventListener("change",()=>{const c=C.find(c=>c.id===b.dataset.wc);c.items=b.checked?[...c.items,sess.s]:c.items.filter(x=>x!==sess.s)}))}
+function moveTo(a,b){const {k,c}=RC(),l=R[k],sl=l.filter(id=>inCat(k,c,id));if(a===b)return;const down=sl.indexOf(a)<sl.indexOf(b);l.splice(l.indexOf(a),1);l.splice(l.indexOf(b)+(down?1:0),0,a)}
+
+document.addEventListener("click",e=>{
+ const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,s=b.dataset.s;
+ if(a==="start"){sess={s,ep:show(s).ep+1,t0:Date.now(),acc:0,run:true,fin:false,rate:null};wrap=null;go("session")}
+ else if(a==="pause"){sess.run?(sess.acc=el(),sess.run=false):(sess.t0=Date.now(),sess.run=true);render()}
+ else if(a==="new"){newMoment(s,+b.dataset.ep,b.dataset.k)}
+ else if(a==="finish"){sess.fin=true;sess.acc=el();sess.run=false;render()}
+ else if(a==="backEp"){sess.fin=false;sess.t0=Date.now();sess.run=true;render()}
+ else if(a==="rate"){sess.rate=+b.dataset.n;$$("[data-a=rate]").forEach(x=>x.setAttribute("aria-pressed",x===b))}
+ else if(a==="saveEp"){const sh=show(sess.s),t=$("#thought").value.trim();sh.ep=sess.ep;if(t)N.push({d:today(),s:sh.id,ep:sess.ep,x:t});const n=M.filter(m=>m.s===sh.id&&m.ep===sess.ep).length;
+  if(sh.ep>=sh.tot){wrap={score:sh.score,pos:null};render();window.scrollTo(0,0)}else{toast(`Episode ${sess.ep} saved${n?` with ${n} moment${n>1?"s":""}`:""}`);sess=null;go("watching")}}
+ else if(a==="wscore"){wrap.score=+b.dataset.n;$$("[data-a=wscore]").forEach(x=>x.setAttribute("aria-pressed",x===b))}
+ else if(a==="wpos"){wrap.lesson=$("#wLesson").value;wrap.pos=+b.dataset.n;render()}
+ else if(a==="wcover"){wrap.lesson=$("#wLesson").value;show(sess.s).cover=b.dataset.i;render()}
+ else if(a==="wdone"){const sh=show(sess.s);sh.st="done";sh.score=wrap.score;sh.lesson=$("#wLesson").value.trim();if(sh.lesson)N.push({d:today(),s:sh.id,ep:0,x:sh.lesson});if(wrap.pos!==null){R.anime=R.anime.filter(x=>x!==sh.id);R.anime.splice(wrap.pos,0,sh.id)}const id=sh.id;sess=null;wrap=null;toast(`${sh.t} is in your finished shows`);go("show-"+id)}
+ else if(a==="libf"){lib.f=b.dataset.k;render()}
+ else if(a==="mf"){mf=b.dataset.k;render()}
+ else if(a==="ep")openDlg({t:"ep",s,ep:+b.dataset.ep});
+ else if(a==="cover")openDlg({t:"cover",s});
+ else if(a==="setCover"){const sid=dlg.t==="lb"?ownerOf(dlg.list[dlg.n]).s:dlg.s;show(sid).cover=b.dataset.i;drawDlg();render();toast("Cover changed")}
+ else if(a==="lbs"){const L=sImgs(s);openDlg({t:"lb",list:L,n:Math.max(0,L.indexOf(b.dataset.i))})}
+ else if(a==="openM"){const m=M.find(m=>m.id===+b.dataset.id);if(!m.imgs.length){openDlg({t:"edit",edit:m.id,d:{...m,imgs:[...m.imgs]}});return}openDlg({t:"lb",list:m.imgs,n:0})}
+ else if(a==="lbn"){dlg.n=(dlg.n+ +b.dataset.d+dlg.list.length)%dlg.list.length;drawDlg()}
+ else if(a==="lbg"){dlg.n=+b.dataset.n;drawDlg()}
+ else if(a==="editM"){const m=M.find(m=>m.id===+b.dataset.id);openDlg({t:"edit",edit:m.id,d:{...m,imgs:[...m.imgs]}})}
+ else if(a==="dk"){grab();dlg.d.k=b.dataset.k;drawDlg()}
+ else if(a==="upDraft"){upTo={t:"draft"};$("#file").click()}
+ else if(a==="upGal"){upTo={t:"gal",s};$("#file").click()}
+ else if(a==="mainImg"){(dlg.t==="newch"?grabCh:grab)();const l=dlg.d.imgs,[x]=l.splice(+b.dataset.n,1);l.unshift(x);drawDlg()}
+ else if(a==="rmImg"){(dlg.t==="newch"?grabCh:grab)();dlg.d.imgs.splice(+b.dataset.n,1);drawDlg()}
+ else if(a==="saveM"){grab();const d=dlg.d;if(!d.x.trim()||(d.k!=="scene"&&!d.who.trim())){toast(d.k==="scene"?"Write what happens first.":"Fill in the text and who.");return}
+  d.ep=Math.min(show(d.s).tot,d.ep);if(dlg.edit){Object.assign(M.find(m=>m.id===dlg.edit),d)}else M.push({...d,id:++mid});if(d.who&&d.who.trim()&&!CH.some(c=>c.s===d.s&&nmMatch(c,d.who))){CH.push({id:"n"+ ++cid,n:d.who.trim(),s:d.s,why:"",p:d.imgs[0]||null,gal:[]});setTimeout(()=>toast(d.who.trim()+" added to Characters"),1600)}toast(`${KS[d.k]} saved to episode ${d.ep}${d.imgs.length?` with ${d.imgs.length} image${d.imgs.length>1?"s":""}`:""}`);closeDlg();render()}
+ else if(a==="delM"){M=M.filter(m=>m.id!==dlg.edit);for(const k in R)R[k]=R[k].filter(x=>x!==dlg.edit);closeDlg();render();toast("Moment deleted")}
+ else if(a==="close")closeDlg();
+ else if(a==="kind"){fav={k:b.dataset.k,c:"all"};place=null;pickAdd=false;render()}
+ else if(a==="cat"){setC(b.dataset.c);pickAdd=false;render()}
+ else if(a==="mv"){const {k,c}=RC(),id=pid(b.dataset.id),sl=R[k].filter(x=>inCat(k,c,x)),o=sl[sl.indexOf(id)+ +b.dataset.d];if(o!==undefined)moveTo(id,o);render();$(`[data-a=mv][data-id="${id}"][data-d="${b.dataset.d}"]`)?.focus()}
+ else if(a==="place"){place=pid(b.dataset.id);render();window.scrollTo({top:0,behavior:"smooth"})}
+ else if(a==="unplace"){place=null;render()}
+ else if(a==="put"){const {k,c}=RC(),l=R[k],sl=l.filter(x=>inCat(k,c,x)),i=+b.dataset.n;if(i<sl.length)l.splice(l.indexOf(sl[i]),0,place);else if(sl.length)l.splice(l.indexOf(sl[sl.length-1])+1,0,place);else l.push(place);toast(`Placed at #${i+1}`);place=null;render()}
+ else if(a==="rm"){const c=C.find(c=>c.id===RC().c);c.items=c.items.filter(x=>x!==pid(b.dataset.id));render()}
+ else if(a==="pick"){pickAdd=!pickAdd;render()}
+ else if(a==="lbx"){const L=LS[b.dataset.l];openDlg({t:"lb",list:L,n:Math.max(0,L.indexOf(b.dataset.i))})}
+ else if(a==="setPortrait"){const c=CH.find(c=>c.id===b.dataset.c);c.p=b.dataset.i;if(dlg)drawDlg();render();toast("Portrait changed")}
+ else if(a==="portrait")openDlg({t:"portrait",c:b.dataset.c});
+ else if(a==="upCh"){upTo={t:"cgal",c:b.dataset.c};$("#file").click()}
+ else if(a==="newch")openDlg({t:"newch",d:{n:"",s:chf!=="all"?chf:S[0].id,why:"",imgs:[]}});
+ else if(a==="saveCh"){grabCh();const d=dlg.d;if(!d.n.trim()){toast("Give the character a name.");return}const id="n"+ ++cid;CH.push({id,n:d.n.trim(),s:d.s,why:d.why.trim(),p:d.imgs[0]||null,gal:[...d.imgs]});closeDlg();toast(d.n.trim()+" added");go("char-"+id)}
+ else if(a==="newC"){const c=CH.find(c=>c.id===b.dataset.c);newMoment(c.s,Math.max(1,show(c.s).ep),b.dataset.k,c.n)}
+ else if(a==="gpick"){gsrc="all";go(b.dataset.s?"gallery-"+b.dataset.s:"gallery")}
+ else if(a==="gsrc"){gsrc=b.dataset.k;render()}
+ else if(a==="chfset"){chf=s;chr={c:"s:"+s,v:"rank"}}
+ else if(a==="gup"){upTo={t:"ask"};$("#file").click()}
+ else if(a==="ss"){dlg.d.s=b.dataset.s;dlg.d.c="";drawDlg()}
+ else if(a==="sc"){dlg.d.c=b.dataset.c;drawDlg()}
+ else if(a==="srm"){dlg.d.imgs.splice(+b.dataset.n,1);dlg.d.imgs.length?drawDlg():closeDlg()}
+ else if(a==="ssave"){const d=dlg.d,n=d.imgs.length;if(d.c){const c=chById(d.c);c.gal.push(...d.imgs);if(!c.p)c.p=d.imgs[0]}else show(d.s).gal.push(...d.imgs);const t=d.c?chById(d.c).n:show(d.s).t;closeDlg();gsrc="all";go("gallery-"+d.s);toast(`${n} image${n===1?"":"s"} saved to ${t}`)}
+ else if(a==="chv"){chr.v=b.dataset.v;place=null;render()}
+ else if(a==="addc"){C.find(c=>c.id===RC().c).items.push(pid(b.dataset.id));render()}
+});
+document.addEventListener("keydown",e=>{
+ if(!dlg&&((e.key==="/"&&!e.target.closest("input,textarea,select"))||((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"))){e.preventDefault();$("#q").focus();$("#q").select();return}
+ if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)&&dlg&&dlg.t==="edit"){e.preventDefault();$("[data-a=saveM]").click();return}
+ if(dlg&&dlg.t==="lb"&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){dlg.n=(dlg.n+(e.key==="ArrowLeft"?-1:1)+dlg.list.length)%dlg.list.length;drawDlg();return}
+ if(dlg||e.target.closest("input,textarea,select")||e.metaKey||e.ctrlKey||e.altKey)return;
+ const k={s:"scene",l:"line",c:"char"}[e.key.toLowerCase()];
+ if(k&&cur==="session"&&sess&&!sess.fin&&!wrap){e.preventDefault();newMoment(sess.s,sess.ep,k)}});
+setInterval(()=>{const c=$("#clock");if(c&&sess)c.textContent=fmt(el())},500);
+render();
+}
+</script>
+</body>
+</html>
