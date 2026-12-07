@@ -17,8 +17,8 @@ Last updated: 2026-12-07. Full plan: [README.md](./README.md). Design spec: [DES
 | 2 | Backend: the data | ✅ Done | Old data in the new shape in the admin |
 | 3 | Backend: the API | ✅ Done | Save a moment or start a session from the API |
 | 4 | Front-end foundation | ✅ Done | New shell on real data |
-| 5 | Screens | Next | Use each screen with your collection |
-| 6 | Migration and cleanup | | Nothing lost; books backed up before removal |
+| 5 | Screens | ✅ Done | Use each screen with your collection |
+| 6 | Migration and cleanup | Next | Nothing lost; books backed up before removal |
 | 7 | Polish and release | | Ready to merge |
 | 8 | After launch | | Watching logs itself |
 
@@ -72,11 +72,31 @@ Last updated: 2026-12-07. Full plan: [README.md](./README.md). Design spec: [DES
 - [x] Checked in the browser on a copy of your database at desktop and phone sizes, light and dark: uploaded and viewed images, created moments, placed, moved and dragged rankings
 - [x] Tests: 223 frontend tests passing (198 before, 25 new); typecheck, lint and build clean
 
-## Notes for Stage 5
+## Stage 5 checklist
 
-- Build each screen from the blocks in `Frontend/src/redesign/ui/` and replace its placeholder in `routes.tsx`. Then take its demo off the Components page, or remove the page once all are real.
-- The moment editor, the episode dialog, "change cover", "finish episode" and "you finished…" dialogs are Stage 5. Each one uses `Dialog`.
-- Clicking a moment with no images should open the editor. On the Components page it shows a toast for now.
-- Search sends moments to `/show/:id/moments?moment=:id`. The show page should open that moment in the image viewer (or the editor if it has no images).
+- [x] **Watching:** a cover card per season in progress with *Watch episode N* (or *Back to episode N* while it runs), then the moments saved lately
+- [x] **Watch session** (`/watch/:id`): the clock, Pause / Resume, `S` / `L` / `C` add a moment stamped with the clock, *Close without saving* (asked once)
+- [x] **Finish episode:** score 1–10 and one thought; progress goes up and the toast offers the next episode
+- [x] **You finished …** after the last episode: pick the cover from the gallery, the lesson, the score, a place in the all-time order, your lists as checkboxes, every moment from the show
+- [x] **Moment editor:** kind, text, who (with the show's characters suggested), episode, time, why, any number of images (drop, paste, pick; first is shown on the card), live card preview, ⌘Enter saves, Delete asks once
+- [x] Opening a moment shows the image viewer (*Use as cover*, *Use as X's portrait*, *Edit*), or the editor when it has no images
+- [x] **Library:** the wall with hover details, filter and sort kept in the URL
+- [x] **Show page:** hero with four numbers, *Watch episode N*, *Change cover*; Overview, Episodes (tile per episode, dialog with thought, moments and add buttons), Moments (by kind, `?moment=` from search), Gallery (drop or paste; any image can be the cover)
+- [x] **Characters:** your ranking (by show, by genre, your lists) or the wall (filter and sort), *+ Add character* with portrait
+- [x] **Character page:** portrait, rank and counts, *Add a line by …* / *Add a moment for …*, best moments, gallery, *Change portrait*
+- [x] **Gallery:** cover strip, source filters with counts, masonry; drop or paste anywhere, then pick the show and, if you like, a character
+- [x] **Favorites:** anime, scenes, lines and character moments; All-time, by genre, your lists (+ New list, Rename, Delete, Add to …, × to take off)
+- [x] **Notes:** every episode thought and lesson, newest first; level, XP and streak only here (D1)
+- [x] The Components page is gone; every place in the top bar is a real screen
+- [x] Checked in the browser on a copy of your database at desktop and phone sizes, light and dark: watched, finished and closed episodes, finished a season, saved and edited moments, changed covers and portraits, uploaded images to a show and a character, ranked shows and characters, made a list
+- [x] Tests: 242 frontend tests passing (223 before, 19 new); typecheck, lint and build clean
+
+## Notes for Stage 6
+
+- The old app still answers at `/`. Stage 6 makes the new shell the app, redirects the old URLs (`/journal`, `/me`, show and character pages) and removes Home, Journal, Me and the Keyframe styles.
+- Notes reuses `src/lib/progression` for level, XP, streak and achievements. Some achievements still count books and the old "Foil" cards; trim them when books leave (D5).
+- A show's score is the average of its rated seasons and movies; there is no score on the series itself.
+- A moment saved without a season counts toward the show's only season when it has just one (`inSeason` in `pages/show/ShowEpisodes.tsx`).
+- Left for Stage 7: *Undo* in the toast after deleting, ranking by touch beyond ↑/↓, thumbnails sized to each slot, end-to-end and visual tests.
 - Test images live only in the database copy and the scratchpad: the preview backend saves uploads locally instead of to Cloudinary.
 - There are 4 books in the current data. They stay until Stage 6 (D5).

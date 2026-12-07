@@ -9,7 +9,9 @@ The redesign (plan: `docs/plans/moments-redesign/`) is built as a second app ins
 - **Where:** `src/redesign/`, served under `/new` (`basePath.ts`). `src/main.tsx` loads either it or the old app (`legacyMain.tsx`) by path, so each loads only its own CSS. Don't import Keyframe styles or `src/components` into the redesign, or the reverse.
 - **Design:** follow `docs/plans/moments-redesign/DESIGN.md`. Tokens are in `src/redesign/styles/tokens.css` (keep in step with `design/tokens.css`). Use the tokens, never a raw colour or size that has one.
 - **Data:** call the API only through `api/endpoints.ts`. Read with `useApi(paths.x())`: GETs are cached and shared by path. After a write, call `invalidate('/prefix/')`, or `setData(path, response)` when the server returns the new state (rankings do: use `data/rankings.ts`). Render reads through `<Async>` for loading, error and empty states.
-- **Building blocks** (`ui/`): `Dialog`, `ImageViewer`, `Dropzone`, `Toast` (`useToast`), `MomentCard` / `MomentGrid`, `RankingList` / `UnrankedList`, `KindLabel`, icons, and `format.ts`. The Components page (`/new/kit`) shows each one on real data.
+- **Building blocks** (`ui/`): `Dialog`, `ImageViewer`, `Dropzone`, `Toast` (`useToast`), `MomentCard` / `MomentGrid`, `RankingList` / `UnrankedList`, `KindLabel`, icons, and `format.ts`.
+- **Features:** `moments/` (the editor, `useMomentOpener` for viewer-or-editor, `AddButtons`, and the pure `draft.ts`), `gallery/` (`useGalleryViewer` with Use as cover / portrait, `useUpload`, `CoverPicker`, `AddImagesDialog`, the Gallery tab), `rankings/RankingBoard` (a ranking with its sidebar of views; Characters and Favorites use it). Render each hook's `element` once in the page.
+- **Pages** (`pages/`): one file or folder per place, wired in `routes.tsx`. Keep logic that needs no React in `data/` (`library.ts`, `notes.ts`, `sessions.ts`) with a test beside it.
 - **Shell** (`shell/`): top bar, the six places in `nav.ts`, search, the live-session pill, and the theme switch (`theme.ts`; `index.html` applies the saved theme before first paint).
 
 ## Intended stack (locked)

@@ -1,6 +1,6 @@
 # AnimeLog redesign: watch, keep, rank
 
-Status: **Stage 4 (front-end foundation) done** (2026-12-07). The new shell runs at `/new` beside the old app. Design spec: [DESIGN.md](./DESIGN.md). v1 (capture bar + inbox + compare questions) was rejected as confusing and generic. v2 introduced watch sessions and rankings. v3 makes everything image-first: covers you choose, a gallery per series, several images per moment, three distinct moment cards, and a show page that starts with an overview. v3.2 adds search, a Gallery page and character pages. v3.3 gives Characters (with their own ranking) and Gallery their own tabs.
+Status: **Stage 5 (screens) done** (2026-12-07). Every screen runs at `/new` beside the old app. Design spec: [DESIGN.md](./DESIGN.md). v1 (capture bar + inbox + compare questions) was rejected as confusing and generic. v2 introduced watch sessions and rankings. v3 makes everything image-first: covers you choose, a gallery per series, several images per moment, three distinct moment cards, and a show page that starts with an overview. v3.2 adds search, a Gallery page and character pages. v3.3 gives Characters (with their own ranking) and Gallery their own tabs.
 
 Clickable prototype: [prototype.html](./prototype.html), also published at https://claude.ai/artifact/WFpJ9JBbfLdjRZmtw1b4Pb. Uses sample data; nothing is saved.
 
