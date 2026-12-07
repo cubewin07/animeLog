@@ -1,0 +1,65 @@
+/* "You finished …" (README §4). */
+
+.pick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.pick-grid:empty {
+  display: none;
+}
+
+.pick-tile {
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+
+.pick-tile[aria-pressed='true'] {
+  outline: 3px solid var(--red);
+  outline-offset: 2px;
+}
+
+.pick-badge {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 1px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--scrim-soft);
+  color: var(--on-image);
+  font-size: var(--text-xs);
+}
+
+.finished h2 label {
+  font: inherit;
+}
+
+.finished-lesson {
+  max-width: 60ch;
+  font: 600 var(--text-quote) / var(--leading) var(--font-display);
+}
+
+.checks {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--target);
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--ink);
+}
+
+.finished-done {
+  margin-top: var(--space-7);
+}
