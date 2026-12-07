@@ -122,6 +122,8 @@ class AnimeSeries(models.Model):
         help_text="Images saved straight to the show. Moment and character images join them in the gallery",
     )
     rewatches = GenericRelation("Rewatch", related_query_name="anime_series")
+    rank_entries = GenericRelation("RankEntry", related_query_name="anime_series")
+    rank_list_items = GenericRelation("RankListItem", related_query_name="anime_series")
 
     class Meta:
         verbose_name = "Anime Series"
@@ -171,6 +173,8 @@ class AnimeSeason(models.Model):
 
     studios = models.ManyToManyField(Studio, blank=True, related_name="anime_seasons")
     rewatches = GenericRelation("Rewatch", related_query_name="anime_season")
+    rank_entries = GenericRelation("RankEntry", related_query_name="anime_season")
+    rank_list_items = GenericRelation("RankListItem", related_query_name="anime_season")
 
     class Meta:
         verbose_name = "Anime Season"
@@ -261,6 +265,8 @@ class AnimeMovie(models.Model):
 
     studios = models.ManyToManyField(Studio, blank=True, related_name="anime_movies")
     rewatches = GenericRelation("Rewatch", related_query_name="anime_movie")
+    rank_entries = GenericRelation("RankEntry", related_query_name="anime_movie")
+    rank_list_items = GenericRelation("RankListItem", related_query_name="anime_movie")
 
     class Meta:
         verbose_name = "Anime Movie"
@@ -474,6 +480,8 @@ class FavoriteCharacter(models.Model):
         blank=True,
         related_name="favorite_characters",
     )
+    rank_entries = GenericRelation("RankEntry", related_query_name="favorite_character")
+    rank_list_items = GenericRelation("RankListItem", related_query_name="favorite_character")
 
     class Meta:
         verbose_name = "Favorite Character"
@@ -643,6 +651,8 @@ class Moment(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    rank_entries = GenericRelation("RankEntry", related_query_name="moment")
+    rank_list_items = GenericRelation("RankListItem", related_query_name="moment")
 
     class Meta:
         verbose_name = "Moment"
@@ -833,3 +843,140 @@ class WatchSession(models.Model):
     def __str__(self):
         target = self.movie.title if self.movie_id else f"{self.season} ep {self.episode_number}"
         return f"Watching {target}"
+
+
+class RankKind(models.TextChoices):
+    ANIME = "ANIME", "Anime"
+    SCENE = "SCENE", "Scenes"
+    LINE = "LINE", "Lines"
+    CHARACTER_MOMENT = "CHARACTER_MOMENT", "Character moments"
+    CHARACTER = "CHARACTER", "Characters"
+
+
+# Which models each ranking may hold. Moments must also match the kind (MOMENT_KIND_FOR_RANK).
+RANK_TARGET_MODELS = {
+    RankKind.ANIME: {"animeseries", "animeseason", "animemovie"},
+    RankKind.SCENE: {"moment"},
+    RankKind.LINE: {"moment"},
+    RankKind.CHARACTER_MOMENT: {"moment"},
+    RankKind.CHARACTER: {"favoritecharacter"},
+}
+MOMENT_KIND_FOR_RANK = {
+    RankKind.SCENE: MomentKind.SCENE,
+    RankKind.LINE: MomentKind.LINE,
+    RankKind.CHARACTER_MOMENT: MomentKind.CHARACTER,
+}
+RANK_TARGET_LIMIT = models.Q(
+    app_label="animeLog",
+    model__in=["animeseries", "animeseason", "animemovie", "moment", "favoritecharacter"],
+)
+
+
+def validate_rank_target(kind, content_type, obj):
+    """Raise ValidationError unless `obj` may sit in a `kind` ranking."""
+    allowed = RANK_TARGET_MODELS.get(kind, set())
+    if content_type is None or content_type.model not in allowed:
+        raise ValidationError(f"{RankKind(kind).label} rankings can't hold this item.")
+    expected = MOMENT_KIND_FOR_RANK.get(kind)
+    if expected and obj is not None and obj.kind != expected:
+        raise ValidationError(f"Only {MomentKind(expected).label.lower()}s go in this ranking.")
+
+
+class RankEntry(models.Model):
+    """One item's place in the all-time order for its kind.
+
+    There is exactly one order per kind. Genre, show and custom-list views are
+    filters over it, so they can never contradict each other. Use
+    animeLog.services.rankings to change positions.
+    """
+
+    kind = models.CharField(max_length=20, choices=RankKind.choices)
+    content_type = models.ForeignKey(
+        ContentType,
+        on_delete=models.CASCADE,
+        limit_choices_to=RANK_TARGET_LIMIT,
+    )
+    object_id = models.PositiveIntegerField()
+    content_object = GenericForeignKey("content_type", "object_id")
+    position = models.PositiveIntegerField(help_text="0 is the top of the all-time order")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Rank entry"
+        verbose_name_plural = "Rank entries"
+        ordering = ["kind", "position", "id"]
+        indexes = [models.Index(fields=["kind", "position"])]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["kind", "content_type", "object_id"],
+                name="unique_rank_entry_per_kind",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        validate_rank_target(
+            self.kind,
+            self.content_type if self.content_type_id else None,
+            self.content_object,
+        )
+
+    def __str__(self):
+        return f"#{self.position + 1} {self.get_kind_display()}: {self.content_object}"
+
+
+class RankList(models.Model):
+    """A list you make yourself ("Comfort shows", "Leaders"). Shown in all-time order."""
+
+    uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    name = models.CharField(max_length=100)
+    kind = models.CharField(max_length=20, choices=RankKind.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Rank list"
+        verbose_name_plural = "Rank lists"
+        ordering = ["kind", "name"]
+        constraints = [
+            models.UniqueConstraint(fields=["kind", "name"], name="unique_rank_list_name_per_kind"),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.get_kind_display()})"
+
+
+class RankListItem(models.Model):
+    """Membership in a RankList. The order always comes from RankEntry."""
+
+    rank_list = models.ForeignKey(RankList, on_delete=models.CASCADE, related_name="items")
+    content_type = models.ForeignKey(
+        ContentType,
+        on_delete=models.CASCADE,
+        limit_choices_to=RANK_TARGET_LIMIT,
+    )
+    object_id = models.PositiveIntegerField()
+    content_object = GenericForeignKey("content_type", "object_id")
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Rank list item"
+        verbose_name_plural = "Rank list items"
+        ordering = ["added_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["rank_list", "content_type", "object_id"],
+                name="unique_rank_list_item",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.rank_list_id:
+            validate_rank_target(
+                self.rank_list.kind,
+                self.content_type if self.content_type_id else None,
+                self.content_object,
+            )
+
+    def __str__(self):
+        return f"{self.content_object} in {self.rank_list}"
