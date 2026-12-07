@@ -15,8 +15,8 @@ Last updated: 2026-12-07. Full plan: [README.md](./README.md). Design spec: [DES
 |---|-------|--------|-----------|
 | 1 | Lock the design | ✅ Done | Read DESIGN.md and click through the prototype: "build exactly this" |
 | 2 | Backend: the data | ✅ Done | Old data in the new shape in the admin |
-| 3 | Backend: the API | Next | Save a moment or start a session from the API |
-| 4 | Front-end foundation | | New shell on real data |
+| 3 | Backend: the API | ✅ Done | Save a moment or start a session from the API |
+| 4 | Front-end foundation | Next | New shell on real data |
 | 5 | Screens | | Use each screen with your collection |
 | 6 | Migration and cleanup | | Nothing lost; books backed up before removal |
 | 7 | Polish and release | | Ready to merge |
@@ -44,10 +44,25 @@ Last updated: 2026-12-07. Full plan: [README.md](./README.md). Design spec: [DES
 
 **Data to move:** none. Your database has no images, and nothing in it maps to moments or rankings yet. All 6 shows and 5 characters start under "Not ranked yet".
 
-## Notes for Stage 3
+## Stage 3 checklist
 
-- `Moment` kind changes must drop the moment's old `RankEntry` (a scene can't stay in the Lines ranking). Do it in the serializer or a small service.
-- Finishing a `WatchSession` should write progress the same way as `/seasons/{id}/progress/`, save the thought as an `EpisodeNote` and record an `ActivityEvent`.
-- Typing a new character name on a moment creates the `FavoriteCharacter`.
-- Gallery endpoints combine `gallery_images`, moment images, character images and existing season/movie/episode-note covers.
+- [x] `/api/moments/`: characters by id or by name (new names create the character), ordered images, rank shown on each moment; a kind change drops the old rank entry
+- [x] Progress rule moved into `services/progress.py` so the progress buttons and finishing a session share it
+- [x] `/api/sessions/`: start (409 with the open session), current, pause, resume, finish, discard. Finishing moves progress, keeps the score and thought as that episode's note, records activity and says when the season or movie was just completed
+- [x] `/api/rankings/{kind}/` with genre, show and list slices: place, move, remove. `/api/rank-lists/` with items
+- [x] `/api/gallery/`, `/api/series/{id}/gallery/` and `/images/`: every image once, with its source and a count per source; uploads to a show or a character
+- [x] `/api/characters/{id}/` overview (rank, counts, best moments, first images), `/moments/` and `/gallery/`
+- [x] `/api/search/?q=`: shows, characters, moments and notes
+- [x] MCP tools for moments, the episode clock and rankings (`animeLog/mcp/moment_tools.py`)
+- [x] Query counts pinned in tests for moments, rankings, gallery and search
+- [x] Tests: 183 passing (127 after the moments API, 56 new)
+- [x] Checked on a fresh copy of your database: every new GET answers, a session started and finished moved Frieren from 14 to 15 episodes, and placing a show in the ranking works
+
+## Notes for Stage 4
+
+- The full endpoint list is in README §7. Ranking items are `{type, id}`; ranking kinds in URLs are `anime`, `scene`, `line`, `character-moment`, `character`.
+- Every image comes back as `{id, url, thumb_url, title, alt_text}`. `thumb_url` is a resized Cloudinary URL (480px; 240px for portraits and search).
+- `GET /api/sessions/current/` drives the red "watching" dot in the top bar.
+- Finishing a session returns `completed_release: true` when it finished the season or movie: that's the cue for the "You finished…" screen.
+- A score with no thought and no existing note stays on the session only: an episode note needs words.
 - There are 4 books in the current data. They stay until Stage 6 (D5).

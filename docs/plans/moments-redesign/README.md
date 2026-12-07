@@ -1,6 +1,6 @@
 # AnimeLog redesign: watch, keep, rank
 
-Status: **Stage 2 (backend data) done** (2026-12-07). Design spec: [DESIGN.md](./DESIGN.md). v1 (capture bar + inbox + compare questions) was rejected as confusing and generic. v2 introduced watch sessions and rankings. v3 makes everything image-first: covers you choose, a gallery per series, several images per moment, three distinct moment cards, and a show page that starts with an overview. v3.2 adds search, a Gallery page and character pages. v3.3 gives Characters (with their own ranking) and Gallery their own tabs.
+Status: **Stage 3 (API) done** (2026-12-07). Design spec: [DESIGN.md](./DESIGN.md). v1 (capture bar + inbox + compare questions) was rejected as confusing and generic. v2 introduced watch sessions and rankings. v3 makes everything image-first: covers you choose, a gallery per series, several images per moment, three distinct moment cards, and a show page that starts with an overview. v3.2 adds search, a Gallery page and character pages. v3.3 gives Characters (with their own ranking) and Gallery their own tabs.
 
 Clickable prototype: [prototype.html](./prototype.html), also published at https://claude.ai/artifact/WFpJ9JBbfLdjRZmtw1b4Pb. Uses sample data; nothing is saved.
 
@@ -178,21 +178,31 @@ Reordering rewrites `position` inside one transaction (`select_for_update` + `bu
 
 ## 7. API
 
+As shipped in Stage 3. Items in rankings and lists are `{"type": "series|season|movie|moment|character", "id": n}`; ranking kinds in URLs are `anime`, `scene`, `line`, `character-moment` and `character`.
+
 ```
-GET/POST        /api/moments/                ?kind=&series=&season=&episode=&character=&q=
+GET/POST        /api/moments/                  ?kind=&series=&season=&movie=&episode=&character=&q=   POST is idempotent on client_id
 GET/PATCH/DEL   /api/moments/{id}/
-POST            /api/sessions/               {season|movie, episode_number}          start
-GET             /api/sessions/current/
-POST            /api/sessions/{id}/pause | resume
-POST            /api/sessions/{id}/finish/   {episode_score?, thought?}             → progress + activity
-GET             /api/rankings/{kind}/        ?genre=&list=                           ordered entries + unranked
-POST            /api/rankings/{kind}/place/  {target, before?|after?}               insert or move
-DELETE          /api/rankings/{kind}/{entry}/
-GET/POST        /api/rank-lists/             PATCH/DELETE /api/rank-lists/{id}/
-POST/DELETE     /api/rank-lists/{id}/items/
+POST            /api/sessions/                 {season|movie, episode_number?, client_id?}   start; 409 + open_session if one is open
+GET             /api/sessions/current/         the open session or null
+POST            /api/sessions/{id}/pause/ | resume/
+POST            /api/sessions/{id}/finish/     {episode_score?, thought?, advance_progress?}  progress + episode note + activity
+GET/DEL         /api/sessions/ | /api/sessions/{id}/   ?season=&movie=&open=           DELETE discards a session
+GET             /api/rankings/                 every kind with ranked/unranked counts
+GET             /api/rankings/{kind}/          ?genre=&series=&list=                  entries (all-time rank) + unranked + lists
+POST            /api/rankings/{kind}/place/    {target, before?|after?|index?, genre?|series?|list?}   insert or move
+POST            /api/rankings/{kind}/move/     {target, step: -1|1, slice}            the up/down buttons
+POST            /api/rankings/{kind}/remove/   {target}
+GET/POST        /api/rank-lists/               ?kind=      PATCH/DELETE /api/rank-lists/{id}/
+POST/DELETE     /api/rank-lists/{id}/items/    {target}
+GET/POST        /api/gallery/                  ?series=&source=&limit=   POST: multipart files + series + character?
+GET             /api/series/{id}/gallery/      POST /api/series/{id}/images/ (multipart)
+GET             /api/characters/{id}/          adds rank, counts, best_moments, gallery_preview
+GET             /api/characters/{id}/moments/ | gallery/
+GET             /api/search/?q=
 ```
 
-The extension and other apps use the same endpoints with a `ClientToken`: `sessions` to start and finish, `moments` to capture. MCP gets `start_session`, `finish_session`, `add_moment`, `place_in_ranking`.
+The extension and other apps will use the same endpoints with a `ClientToken`: `sessions` to start and finish, `moments` to capture. MCP has `add_moment`, `list_moments`, `start_watch_session`, `get_current_watch_session`, `finish_watch_session`, `get_ranking`, `place_in_ranking` and `remove_from_ranking`.
 
 ## 8. The browser extension
 

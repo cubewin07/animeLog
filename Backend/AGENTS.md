@@ -21,11 +21,11 @@ Admin: http://127.0.0.1:8000/admin/
 
 Shipped:
 - Domain models (`AnimeSeries`, `AnimeSeason`, `AnimeMovie`, `EpisodeNote`, `Book`, `Rewatch`, `FavoriteCharacter`, `Genre`, `Studio`, `Folder`, `Image`, `ActivityEvent`).
-- Moments redesign, Stage 2 (models + admin, no API yet): `Moment` + `MomentImage`, `AnimeSeries.gallery_images`, `WatchSession`, `RankEntry` / `RankList` / `RankListItem`, and the ranking service `animeLog/services/rankings.py`. Plan: `docs/plans/moments-redesign/`.
+- Moments redesign, Stages 2–3: `Moment` + `MomentImage`, `AnimeSeries.gallery_images`, `WatchSession`, `RankEntry` / `RankList` / `RankListItem`, and their API: `/api/moments/`, `/api/sessions/`, `/api/rankings/`, `/api/rank-lists/`, `/api/gallery/`, `/api/search/`, plus gallery and character-page actions on `/api/series/` and `/api/characters/`. Views live in `animeLog/views_moments.py`, serializers in `animeLog/serializers_moments.py`, rules in `animeLog/services/` (`moments`, `sessions`, `rankings`, `progress`, `gallery`, `search`, `images`). Full list: `docs/plans/moments-redesign/README.md` §7.
 - DRF ViewSets & REST API under `/api/` (series, seasons, movies, books — including atomic `/seasons/{id}/progress/`, `/movies/{id}/progress/`, and `/api/books/{id}/progress/` — rewatches, characters, episode-notes, images, folders, activity, stats, lookup, export, import).
-- Streamable HTTP MCP Server (`Backend/animeLog/mcp/`) with 24 tools, 5 resources, 5 prompts.
+- Streamable HTTP MCP Server (`Backend/animeLog/mcp/`) with 35 tools (8 for moments, sessions and rankings in `moment_tools.py`), 5 resources, 5 prompts.
 - Cloudinary media integration & local image fallback.
-- Full automated test suite (117 passing tests under `python manage.py test animeLog`). New-model tests live in `test_moments.py`, `test_sessions.py` and `test_rankings.py`.
+- Full automated test suite (183 passing tests under `python manage.py test animeLog`). Redesign tests live in `test_moments*.py`, `test_sessions*.py`, `test_rankings*.py`, `test_gallery_api.py`, `test_search_api.py` and `test_mcp_moments.py`.
 
 ## Domain rules
 
@@ -38,7 +38,8 @@ Shipped:
 - Prefer `select_related` / `prefetch_related` on list endpoints (anime → genres, studios, characters, rewatches).
 - Rankings: never write `RankEntry.position` directly. Use `services.rankings` (`place`, `move_in_slice`, `place_in_slice`, `remove`). Genre, show and list views are slices of one all-time order per kind.
 - A moment's images are ordered by `MomentImage.position`; the lowest is shown on its card.
-- Only one `WatchSession` may be open (`finished_at` empty). The database enforces it.
+- Only one `WatchSession` may be open (`finished_at` empty). The database enforces it. Start, pause and finish through `services.sessions`; finishing moves progress with `services.progress.apply_progress_delta`, the same rule as the progress endpoints.
+- New endpoints return images through `services.images.image_ref` / `thumb_url`, never raw file URLs in full size for lists.
 - A SQL CHECK passes when a column is NULL. Constraints that need a value must say `field__isnull=False` too.
 - Verify migrations against a copy of `db.sqlite3` (a scratch settings module pointing at the copy), never the real file.
 
