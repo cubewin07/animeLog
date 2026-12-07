@@ -55,7 +55,8 @@ function ItemActions({ item }: { item: GalleryItem }) {
 
   const series = item.series;
   const person = item.character;
-  const isPortrait = item.role === 'portrait';
+  const portraitId = show.data?.favorite_characters.find((c) => c.id === person?.id)?.cover_image;
+  const isPortrait = show.data ? portraitId === item.id : item.role === 'portrait';
   const isCover = show.data?.cover_image === item.id;
 
   return (

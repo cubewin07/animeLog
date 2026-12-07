@@ -23,6 +23,7 @@ function MomentImageActions({ moment, image, onEdit }: { moment: Moment; image: 
   const [busy, setBusy] = useState(false);
   const person = moment.characters[0];
   const isCover = show.data?.cover_image === image.id;
+  const isPortrait = show.data?.favorite_characters.find((c) => c.id === person?.id)?.cover_image === image.id;
 
   const run = async (change: () => Promise<unknown>, done: string) => {
     setBusy(true);
@@ -39,7 +40,8 @@ function MomentImageActions({ moment, image, onEdit }: { moment: Moment; image: 
 
   return (
     <>
-      {person && (
+      {person && isPortrait && <span className="dim">{person.name}'s portrait</span>}
+      {person && !isPortrait && (
         <button
           type="button"
           className="btn"
