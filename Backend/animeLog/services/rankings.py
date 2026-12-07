@@ -233,3 +233,14 @@ def add_to_list(rank_list: RankList, obj):
 def remove_from_list(rank_list: RankList, obj):
     ct_id, pk = _key(obj)
     rank_list.items.filter(content_type_id=ct_id, object_id=pk).delete()
+
+
+def moment_ranks():
+    """{moment id: all-time rank} across the scene, line and character-moment rankings, in one query."""
+    ct = ContentType.objects.get_for_model(Moment)
+    ranks, counters = {}, {}
+    rows = RankEntry.objects.filter(content_type=ct).order_by("kind", "position", "id").values_list("kind", "object_id")
+    for kind, object_id in rows:
+        counters[kind] = counters.get(kind, 0) + 1
+        ranks[object_id] = counters[kind]
+    return ranks
