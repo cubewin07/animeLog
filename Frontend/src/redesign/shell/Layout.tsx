@@ -51,9 +51,14 @@ export function Layout({ search }: { search?: ReactNode }) {
       </div>
       <footer className="footer">
         <ThemeSwitch />
-        <a href="/" className="dim">
-          Open the current app
-        </a>
+        <span className="footer-links">
+          <Link to="/kit" className="dim">
+            Components
+          </Link>
+          <a href="/" className="dim">
+            Open the current app
+          </a>
+        </span>
       </footer>
     </>
   );

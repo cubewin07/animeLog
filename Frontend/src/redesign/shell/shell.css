@@ -136,6 +136,11 @@
   font-size: var(--text-sm);
 }
 
+.footer-links {
+  display: flex;
+  gap: var(--space-4);
+}
+
 .theme-switch {
   display: flex;
   align-items: center;

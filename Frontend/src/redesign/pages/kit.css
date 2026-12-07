@@ -1,0 +1,41 @@
+.kit-masonry {
+  columns: 4 210px;
+  column-gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.kit-tile {
+  display: block;
+  width: 100%;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--hold);
+  break-inside: avoid;
+}
+
+.kit-tile img {
+  width: 100%;
+}
+
+.kit-shows {
+  gap: var(--space-2) 18px;
+}
+
+.kit-error {
+  color: var(--red);
+  margin-top: var(--space-4);
+}
+
+.kit-section-note {
+  margin-top: calc(var(--space-4) * -0.5);
+}
+
+@media (max-width: 820px) {
+  .kit-masonry {
+    columns: 2;
+    column-gap: var(--space-2);
+  }
+}
