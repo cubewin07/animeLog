@@ -10,6 +10,7 @@ import { AddButtons } from '../moments/AddButtons';
 import type { NewMomentContext } from '../moments/draft';
 import { useMomentOpener } from '../moments/useMomentOpener';
 import { formatTimestamp } from '../ui/format';
+import { isTyping } from '../ui/keys';
 import { MomentCard, MomentGrid } from '../ui/MomentCard';
 import { Async, ErrorState, Loading } from '../ui/states';
 import { useToast } from '../ui/Toast';
@@ -18,13 +19,6 @@ import { NotFound } from './PlacePage';
 import './watching.css';
 
 const KEYS: Record<string, MomentKind> = { s: 'SCENE', l: 'LINE', c: 'CHARACTER' };
-
-function isTyping(target: EventTarget | null) {
-  const el = target as HTMLElement | null;
-  return (
-    !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
-  );
-}
 
 function EpisodeMoments({ session, onOpen }: { session: WatchSession; onOpen: (moment: Moment) => void }) {
   const moments = useApi<Moment[]>(

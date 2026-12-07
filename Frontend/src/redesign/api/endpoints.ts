@@ -72,13 +72,18 @@ export const paths = {
   search: (q: string) => withQuery('/search/', { q }),
 };
 
+/** A delete answers with a token that puts it all back for the next hour (POST /undo/{token}/). */
+export interface Undoable {
+  undo?: string;
+}
+
 export const api = {
   get: <T>(path: string, signal?: AbortSignal) => http.get<T>(path, undefined, signal),
 
   moments: {
     create: (input: MomentInput) => http.post<Moment>('/moments/', input),
     update: (id: number, input: Partial<MomentInput>) => http.patch<Moment>(`/moments/${id}/`, input),
-    remove: (id: number) => http.delete(`/moments/${id}/`),
+    remove: (id: number) => http.delete<Undoable>(`/moments/${id}/`),
   },
 
   sessions: {
@@ -107,9 +112,10 @@ export const api = {
   rankLists: {
     create: (name: string, kind: RankKindSlug) => http.post<RankList>('/rank-lists/', { name, kind }),
     rename: (id: number, name: string) => http.patch<RankList>(`/rank-lists/${id}/`, { name }),
-    remove: (id: number) => http.delete(`/rank-lists/${id}/`),
+    remove: (id: number) => http.delete<Undoable>(`/rank-lists/${id}/`),
     addItem: (id: number, target: TargetKey) => http.post<RankList>(`/rank-lists/${id}/items/`, { target }),
-    removeItem: (id: number, target: TargetKey) => http.delete<RankList>(`/rank-lists/${id}/items/`, { target }),
+    removeItem: (id: number, target: TargetKey) =>
+      http.delete<RankList & Undoable>(`/rank-lists/${id}/items/`, { target }),
   },
 
   gallery: {
@@ -157,15 +163,18 @@ export const api = {
     update: (type: 'season' | 'movie', id: number, input: Partial<ReleaseBody>) =>
       http.patch<Season | Movie>(`/${type === 'season' ? 'seasons' : 'movies'}/${id}/`, input),
     remove: (type: 'season' | 'movie', id: number) =>
-      http.delete(`/${type === 'season' ? 'seasons' : 'movies'}/${id}/`),
+      http.delete<Undoable>(`/${type === 'season' ? 'seasons' : 'movies'}/${id}/`),
   },
 
   series: {
     create: (input: SeriesBody & { initial_season?: ReleaseBody }) => http.post<Series>('/series/', input),
     update: (id: number, input: Partial<SeriesBody>) => http.patch<Series>(`/series/${id}/`, input),
-    remove: (id: number) => http.delete(`/series/${id}/`),
+    remove: (id: number) => http.delete<Undoable>(`/series/${id}/`),
     setCover: (id: number, imageId: number | null) => http.patch<Series>(`/series/${id}/`, { cover_image: imageId }),
   },
+
+  /** Puts back what a delete removed. 404 once it's too late, 409 if it can't come back. */
+  undo: (token: string) => http.post<{ restored: string }>(`/undo/${token}/`),
 
   characters: {
     create: (input: { series: number; name: string; why?: string }) => http.post<Character>('/characters/', input),

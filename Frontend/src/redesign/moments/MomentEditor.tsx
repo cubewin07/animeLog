@@ -3,6 +3,7 @@ import { api, paths } from '../api/endpoints';
 import { describeError } from '../api/http';
 import type { Character, Moment, MomentKind } from '../api/types';
 import { invalidate } from '../data/store';
+import { useDeletedToast } from '../data/useUndo';
 import { useApi } from '../data/useApi';
 import { Dialog } from '../ui/Dialog';
 import { Dropzone } from '../ui/Dropzone';
@@ -34,6 +35,7 @@ interface MomentEditorProps {
 /** New or edit: kind, text, who, episode, time, why, images; the real card as a live preview (DESIGN §6). */
 export function MomentEditor({ initial, onClose, onSaved }: MomentEditorProps) {
   const toast = useToast();
+  const deleted = useDeletedToast();
   const ids = useId();
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<DraftErrors>({});
@@ -91,9 +93,10 @@ export function MomentEditor({ initial, onClose, onSaved }: MomentEditorProps) {
     if (!editing) return;
     setSaving(true);
     try {
-      await api.moments.remove(draft.id!);
+      const { undo } = await api.moments.remove(draft.id!);
       void refreshAfterMoment();
-      toast(`${KIND_INFO[draft.kind].word} deleted`);
+      const word = KIND_INFO[draft.kind].word;
+      deleted({ text: `${word} deleted`, token: undo, back: `${word} is back` });
       onClose();
     } catch (error) {
       setFailure(describeError(error));

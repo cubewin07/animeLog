@@ -5,6 +5,7 @@ import { describeError } from '../api/http';
 import type { Series } from '../api/types';
 import { Dialog } from '../ui/Dialog';
 import { useToast } from '../ui/Toast';
+import { useDeletedToast } from '../data/useUndo';
 import { GenrePicker } from './fields';
 import { idsForNames, refreshTitles } from './save';
 import '../moments/editor.css';
@@ -14,6 +15,7 @@ import './titles.css';
 export function ShowDetailsDialog({ series, onClose }: { series: Series; onClose: () => void }) {
   const navigate = useNavigate();
   const toast = useToast();
+  const deleted = useDeletedToast();
   const [title, setTitle] = useState(series.title);
   const [japanese, setJapanese] = useState(series.japanese_title ?? '');
   const [genres, setGenres] = useState(series.genres.map((g) => g.name));
@@ -45,10 +47,15 @@ export function ShowDetailsDialog({ series, onClose }: { series: Series; onClose
   const remove = async () => {
     setSaving(true);
     try {
-      await api.series.remove(series.id);
+      const { undo } = await api.series.remove(series.id);
       navigate('/library', { replace: true });
       await refreshTitles();
-      toast(`${series.title} deleted`);
+      deleted({
+        text: `${series.title} deleted`,
+        token: undo,
+        back: `${series.title} is back`,
+        then: () => navigate(`/show/${series.id}`),
+      });
     } catch (error) {
       setErrors({ save: describeError(error) });
       setSaving(false);

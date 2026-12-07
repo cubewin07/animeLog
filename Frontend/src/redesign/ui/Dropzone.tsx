@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { imageFiles } from './files';
+import { isTyping } from './keys';
 import './dropzone.css';
 
 interface DropzoneProps {
@@ -10,11 +11,6 @@ interface DropzoneProps {
   /** Take ⌘V pastes from anywhere on the page while this is mounted (not while typing). */
   catchPaste?: boolean;
   disabled?: boolean;
-}
-
-function isTyping(target: EventTarget | null) {
-  const el = target as HTMLElement | null;
-  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
 }
 
 /** File picker, drag and drop, and paste in one box (DESIGN §6 Dropzone). */

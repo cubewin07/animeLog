@@ -5,6 +5,7 @@ import type { Series } from '../api/types';
 import type { Release } from '../data/library';
 import { Dialog } from '../ui/Dialog';
 import { useToast } from '../ui/Toast';
+import { useDeletedToast } from '../data/useUndo';
 import { ReleaseFields } from './fields';
 import { MalSearch } from './MalSearch';
 import { idsForNames, refreshTitles } from './save';
@@ -35,6 +36,7 @@ export function ReleaseDialog({
   onClose: () => void;
 }) {
   const toast = useToast();
+  const deleted = useDeletedToast();
   const editing = release !== undefined;
   const [draft, setDraft] = useState<ReleaseDraft>(() => {
     if (release?.type === 'season') return releaseFromSeason(release.season);
@@ -74,9 +76,10 @@ export function ReleaseDialog({
     if (id === null) return;
     setSaving(true);
     try {
-      await api.releases.remove(draft.type, id);
+      const { undo } = await api.releases.remove(draft.type, id);
       await refreshTitles();
-      toast(`${draft.title.trim()} deleted`);
+      const title = draft.title.trim();
+      deleted({ text: `${title} deleted`, token: undo, back: `${title} is back` });
       onClose();
     } catch (error) {
       setErrors({ save: describeError(error) });

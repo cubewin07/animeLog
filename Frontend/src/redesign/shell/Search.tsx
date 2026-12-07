@@ -7,6 +7,7 @@ import { SearchIcon } from '../ui/icons';
 import { KindLabel } from '../ui/kinds';
 import { ErrorState } from '../ui/states';
 import { highlight, toOptions, type SearchOption } from './searchModel';
+import { isTyping } from '../ui/keys';
 import './search.css';
 
 function useDebounced(value: string, delay: number) {
@@ -26,10 +27,6 @@ function Marked({ text, query }: { text: string; query: string }) {
   );
 }
 
-function isTyping(target: EventTarget | null) {
-  const el = target as HTMLElement | null;
-  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
-}
 
 /** Top-bar search (DESIGN §6 Search). `/` or ⌘K focuses it from anywhere. */
 export function Search() {

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Dialog } from './Dialog';
 import { ChevronLeftIcon, ChevronRightIcon } from './icons';
+import { isTyping } from './keys';
 import './imageViewer.css';
 
 export interface ViewerImage {
@@ -30,8 +31,7 @@ export function ImageViewer({ images, startIndex = 0, onClose, title = 'Image', 
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
-      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') return;
+      if (isTyping(event.target)) return;
       if (event.key === 'ArrowLeft') setIndex((i) => (i - 1 + count) % count);
       if (event.key === 'ArrowRight') setIndex((i) => (i + 1) % count);
     };

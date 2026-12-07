@@ -5,6 +5,7 @@ import { describeError } from '../api/http';
 import type { Genre, RankKindSlug, RankList, RankSlice, RankTarget, Ranking, Series } from '../api/types';
 import { useRanking } from '../data/rankings';
 import { invalidate } from '../data/store';
+import { useDeletedToast } from '../data/useUndo';
 import { useApi } from '../data/useApi';
 import { Dialog } from '../ui/Dialog';
 import { keyOf, RankingList, UnrankedList } from '../ui/RankingList';
@@ -97,16 +98,17 @@ function NewListDialog({ kind, onClose }: { kind: RankKindSlug; onClose: () => v
 
 function ListActions({ list, onDeleted }: { list: RankList; onDeleted: () => void }) {
   const toast = useToast();
+  const deleted = useDeletedToast();
   const [mode, setMode] = useState<'idle' | 'rename' | 'delete'>('idle');
   const [name, setName] = useState(list.name);
   const [busy, setBusy] = useState(false);
 
-  const run = async (change: () => Promise<unknown>, after: () => void) => {
+  const run = async <T,>(change: () => Promise<T>, after: (result: T) => void) => {
     setBusy(true);
     try {
-      await change();
+      const result = await change();
       await invalidate('/rank-lists/', '/rankings/');
-      after();
+      after(result);
     } catch (error) {
       toast(describeError(error));
     } finally {
@@ -151,8 +153,8 @@ function ListActions({ list, onDeleted }: { list: RankList; onDeleted: () => voi
           onClick={() =>
             void run(
               () => api.rankLists.remove(list.id),
-              () => {
-                toast(`${list.name} deleted`);
+              ({ undo }) => {
+                deleted({ text: `${list.name} deleted`, token: undo, back: `${list.name} is back` });
                 onDeleted();
               }
             )
@@ -262,6 +264,7 @@ export function RankingBoard({ kind, bySeries = false, detail }: RankingBoardPro
   const [placing, setPlacing] = useState<RankTarget | null>(null);
   const [newList, setNewList] = useState(false);
   const toast = useToast();
+  const deleted = useDeletedToast();
 
   const usedGenres = new Set((shows.data ?? []).flatMap((s) => s.genres.map((g) => g.id)));
   const genreList = (genres.data ?? []).filter((g) => usedGenres.has(g.id));
@@ -297,8 +300,10 @@ export function RankingBoard({ kind, bySeries = false, detail }: RankingBoardPro
   const removeFromList = async (target: RankTarget) => {
     if (!slice.list) return;
     try {
-      await api.rankLists.removeItem(slice.list, { type: target.type, id: target.id });
+      const { undo } = await api.rankLists.removeItem(slice.list, { type: target.type, id: target.id });
       await invalidate('/rank-lists/', '/rankings/');
+      const from = list ? ` ${list.name}` : ' the list';
+      deleted({ text: `${target.title} taken off${from}`, token: undo, back: `${target.title} is back on${from}` });
     } catch (error) {
       toast(describeError(error));
     }
