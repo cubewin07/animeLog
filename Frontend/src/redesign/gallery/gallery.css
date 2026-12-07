@@ -65,3 +65,7 @@
   font-size: var(--text-xs);
   font-weight: 700;
 }
+
+.pick-grid.is-portraits .pick-tile {
+  aspect-ratio: var(--ratio-portrait);
+}

@@ -202,3 +202,13 @@
     gap: var(--space-5);
   }
 }
+
+/* A character's hero: a 3:4 portrait instead of a 2:3 cover. */
+.show-hero-cover.is-portrait {
+  aspect-ratio: var(--ratio-portrait);
+}
+
+button.show-hero-cover {
+  width: 100%;
+  font-weight: 700;
+}

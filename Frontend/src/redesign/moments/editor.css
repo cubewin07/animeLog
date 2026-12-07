@@ -175,3 +175,13 @@
 .viewer-why {
   font-size: 17px;
 }
+
+/* Portrait thumbnails in the new-character dialog. */
+.editor-thumbs.is-portraits li {
+  width: 84px;
+  aspect-ratio: var(--ratio-portrait);
+}
+
+.new-character-select {
+  width: 100%;
+}

@@ -225,6 +225,8 @@ export interface Character {
   series_title: string;
   name: string;
   why: string | null;
+  cover_image: number | null;
+  images: { id: number; url: string | null }[];
   image_url: string | null;
 }
 
