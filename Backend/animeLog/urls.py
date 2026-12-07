@@ -1,7 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from .views_moments import GalleryView, MomentViewSet, RankingViewSet, RankListViewSet, WatchSessionViewSet
+from .views_moments import GalleryView, MomentViewSet, SearchView, RankingViewSet, RankListViewSet, WatchSessionViewSet
 
 from .views import (
     ActivityListView,
@@ -48,5 +48,6 @@ urlpatterns = [
     path("import/mal/", MALImportView.as_view(), name="mal-import"),
     path("import/json/", JournalImportView.as_view(), name="journal-import"),
     path("gallery/", GalleryView.as_view(), name="gallery"),
+    path("search/", SearchView.as_view(), name="search"),
     path("", include(router.urls)),
 ]

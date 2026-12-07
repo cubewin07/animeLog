@@ -29,6 +29,7 @@ from .serializers_moments import (
 )
 from .services import gallery as gallery_service
 from .services import rankings
+from .services.search import search
 from .services.moments import character_moments
 from .services.rankings import moment_ranks
 from .services import sessions as session_service
@@ -424,3 +425,10 @@ class CharacterPageActions:
     @action(detail=True, methods=["get"])
     def gallery(self, request, pk=None):
         return _gallery_response(request, character=self.get_object())
+
+
+class SearchView(APIView):
+    """GET /search/?q= : up to 5 shows, 5 characters, 6 moments and 4 notes, each with a picture."""
+
+    def get(self, request):
+        return Response(search(request.query_params.get("q", "")))
