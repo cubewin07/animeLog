@@ -247,6 +247,12 @@ mark {
   box-shadow: 0 1px 0 var(--blue);
 }
 
+.field-error {
+  margin: var(--space-1) 0 0;
+  color: var(--red);
+  font-size: var(--text-md);
+}
+
 .label {
   display: block;
   margin-top: var(--space-4);

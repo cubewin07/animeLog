@@ -31,7 +31,7 @@ interface AsyncProps<T> {
   resource: ApiResource<T>;
   children: (data: T) => ReactNode;
   loading?: ReactNode;
-  /** Shown instead of children when `isEmpty(data)` is true. */
+  /** Shown instead of children when `isEmpty(data)` is true; null shows nothing. */
   empty?: ReactNode;
   isEmpty?: (data: T) => boolean;
 }
@@ -47,7 +47,7 @@ export function Async<T>({ resource, children, loading, empty, isEmpty }: AsyncP
   return (
     <>
       {error !== undefined && <ErrorState error={error} onRetry={() => void reload()} />}
-      {empty !== undefined && isEmpty?.(data) ? <p className="empty">{empty}</p> : children(data)}
+      {empty !== undefined && isEmpty?.(data) ? (empty === null ? null : <p className="empty">{empty}</p>) : children(data)}
     </>
   );
 }

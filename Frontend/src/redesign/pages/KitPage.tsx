@@ -9,6 +9,7 @@ import { Dialog } from '../ui/Dialog';
 import { Dropzone } from '../ui/Dropzone';
 import { countImages } from '../ui/files';
 import { ImageViewer, type ViewerImage } from '../ui/ImageViewer';
+import { useMomentOpener } from '../moments/useMomentOpener';
 import { MomentCard, MomentGrid } from '../ui/MomentCard';
 import { RankingList, UnrankedList } from '../ui/RankingList';
 import { Async, ErrorState } from '../ui/states';
@@ -129,9 +130,8 @@ function GallerySection() {
 }
 
 function MomentsSection() {
-  const toast = useToast();
   const moments = useApi<Moment[]>(paths.moments());
-  const [viewing, setViewing] = useState<Moment | null>(null);
+  const opener = useMomentOpener();
 
   return (
     <section>
@@ -144,28 +144,12 @@ function MomentsSection() {
         {(list) => (
           <MomentGrid>
             {list.map((moment) => (
-              <MomentCard
-                key={moment.id}
-                moment={moment}
-                onOpen={(m) => (m.images.length ? setViewing(m) : toast('The moment editor comes in Stage 5'))}
-              />
+              <MomentCard key={moment.id} moment={moment} onOpen={opener.open} />
             ))}
           </MomentGrid>
         )}
       </Async>
-      {viewing && (
-        <ImageViewer
-          title={viewing.text}
-          images={viewing.images.map((image) => ({
-            id: image.id,
-            url: image.url,
-            thumbUrl: image.thumb_url,
-            alt: image.alt_text || viewing.text,
-            owner: { label: viewing.series_title, href: `/show/${viewing.series}` },
-          }))}
-          onClose={() => setViewing(null)}
-        />
-      )}
+      {opener.element}
     </section>
   );
 }
