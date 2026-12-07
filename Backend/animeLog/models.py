@@ -1,3 +1,5 @@
+import uuid
+
 from django.contrib.contenttypes.fields import GenericForeignKey, GenericRelation
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
@@ -557,3 +559,149 @@ class ActivityEvent(models.Model):
 
     def __str__(self):
         return f"{self.get_kind_display()}: {self.title}"
+
+
+class MomentKind(models.TextChoices):
+    SCENE = "SCENE", "Scene"
+    LINE = "LINE", "Line"
+    CHARACTER = "CHARACTER", "Character moment"
+
+
+class CaptureSource(models.TextChoices):
+    MANUAL = "MANUAL", "Manual"
+    EXTENSION = "EXTENSION", "Browser extension"
+    MCP = "MCP", "MCP"
+    IMPORT = "IMPORT", "Import"
+
+
+class Moment(models.Model):
+    """A scene, line or character moment saved from an episode or movie."""
+
+    uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    kind = models.CharField(max_length=16, choices=MomentKind.choices)
+    series = models.ForeignKey(
+        AnimeSeries,
+        on_delete=models.CASCADE,
+        related_name="moments",
+    )
+    season = models.ForeignKey(
+        AnimeSeason,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="moments",
+    )
+    movie = models.ForeignKey(
+        AnimeMovie,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="moments",
+    )
+    episode_number = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+    )
+    timestamp_seconds = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="Position in the episode or movie, in seconds",
+    )
+    text = models.TextField(help_text="What happens, the line itself, or what the character did")
+    why = models.TextField(blank=True, default="", help_text="Why it matters")
+    characters = models.ManyToManyField(
+        FavoriteCharacter,
+        blank=True,
+        related_name="moments",
+        help_text="For a line: who said it. For a character moment: who it is about",
+    )
+    images = models.ManyToManyField(
+        Image,
+        through="MomentImage",
+        blank=True,
+        related_name="moments",
+    )
+    source = models.CharField(
+        max_length=16,
+        choices=CaptureSource.choices,
+        default=CaptureSource.MANUAL,
+    )
+    source_meta = models.JSONField(default=dict, blank=True)
+    client_id = models.CharField(
+        max_length=64,
+        null=True,
+        blank=True,
+        unique=True,
+        help_text="Idempotency key sent by the extension or another app",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Moment"
+        verbose_name_plural = "Moments"
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(fields=["series", "kind"]),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(season__isnull=True) | models.Q(movie__isnull=True),
+                name="moment_season_or_movie",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(episode_number__isnull=True) | models.Q(episode_number__gte=1),
+                name="moment_episode_number_positive",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if not (self.text or "").strip():
+            errors["text"] = "Write what happens, the line, or what the character did."
+        if self.season_id and self.movie_id:
+            errors["movie"] = "A moment belongs to a season or a movie, not both."
+        if self.season_id and self.series_id and self.season.series_id != self.series_id:
+            errors["season"] = "This season belongs to a different series."
+        if self.movie_id and self.series_id and self.movie.series_id != self.series_id:
+            errors["movie"] = "This movie belongs to a different series."
+        if (
+            self.season_id
+            and self.episode_number is not None
+            and self.season.total_episodes is not None
+            and self.episode_number > self.season.total_episodes
+        ):
+            errors["episode_number"] = (
+                f"Episode number ({self.episode_number}) cannot exceed season total episodes ({self.season.total_episodes})."
+            )
+        if errors:
+            raise ValidationError(errors)
+
+    @property
+    def ordered_images(self):
+        return [link.image for link in self.image_links.select_related("image").order_by("position", "id")]
+
+    def __str__(self):
+        preview = (self.text or "")[:40]
+        return f"{self.get_kind_display()}: {preview}"
+
+
+class MomentImage(models.Model):
+    """Links an image to a moment. The lowest position is shown on the card."""
+
+    moment = models.ForeignKey(Moment, on_delete=models.CASCADE, related_name="image_links")
+    image = models.ForeignKey(Image, on_delete=models.CASCADE, related_name="moment_links")
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "Moment image"
+        verbose_name_plural = "Moment images"
+        ordering = ["position", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["moment", "image"], name="unique_moment_image"),
+        ]
+
+    def __str__(self):
+        return f"{self.moment} #{self.position}"
