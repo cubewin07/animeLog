@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useState, type PointerEvent, type ReactNode } from 'react';
 import type { RankTarget, TargetKey } from '../api/types';
 import { ordinal } from './format';
 import { ArrowDownIcon, ArrowUpIcon, CloseIcon, GripIcon } from './icons';
@@ -31,6 +31,34 @@ interface RankingListProps {
 }
 
 export const keyOf = (target: TargetKey) => `${target.type}-${target.id}`;
+
+type Half = 'top' | 'bottom';
+
+/** Which half of a row a pointer is over: the top half drops before it, the bottom half after. */
+export function halfOf(clientY: number, box: { top: number; height: number }): Half {
+  return clientY < box.top + box.height / 2 ? 'top' : 'bottom';
+}
+
+/** The ranking row under a finger, if any. */
+function rowAt(x: number, y: number): { key: string; half: Half } | null {
+  const row = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-rank-key]');
+  if (!row?.dataset.rankKey) return null;
+  return { key: row.dataset.rankKey, half: halfOf(y, row.getBoundingClientRect()) };
+}
+
+/** While a finger drags near the top or bottom of the screen, the page scrolls with it. */
+function scrollNearEdge(y: number) {
+  const edge = 72;
+  if (y < edge) window.scrollBy(0, -14);
+  else if (y > window.innerHeight - edge) window.scrollBy(0, 14);
+}
+
+/** Touch and pen drag with the handle; the mouse uses native drag and drop. */
+const isMouse = (event: PointerEvent) => event.pointerType === 'mouse';
+
+/** Native drag only where the main pointer is a mouse; on touch it would fight the finger drag. */
+const nativeDrag = () =>
+  typeof window === 'undefined' || !window.matchMedia || window.matchMedia('(pointer: fine)').matches;
 
 function Thumb({ target, large }: { target: RankTarget; large: boolean }) {
   const [ref, style] = useLazyBackground<HTMLSpanElement>(sized(target.image_url, SLOT.thumb));
@@ -69,8 +97,17 @@ export function RankingList({
   isSlice = false,
 }: RankingListProps) {
   const [dragging, setDragging] = useState<string | null>(null);
-  const [over, setOver] = useState<{ key: string; half: 'top' | 'bottom' } | null>(null);
+  const [over, setOver] = useState<{ key: string; half: Half } | null>(null);
   const draggedTarget = entries.find((entry) => keyOf(entry.target) === dragging)?.target;
+
+  const drop = (key: string) => {
+    const onto = entries.find((entry) => keyOf(entry.target) === over?.key)?.target;
+    if (draggedTarget && onto && over && over.key !== key) {
+      onDrop?.(draggedTarget, over.half === 'top' ? { before: onto } : { after: onto });
+    }
+    setDragging(null);
+    setOver(null);
+  };
 
   return (
     <ol className={`ranking${variant === 'characters' ? ' is-characters' : ''}`} aria-busy={busy}>
@@ -83,29 +120,25 @@ export function RankingList({
         return (
           <Fragment key={key}>
             <li
+              data-rank-key={key}
               className={`rank-row${dragging === key ? ' is-dragging' : ''}${dropClass}${large ? ' is-top' : ''}`}
               onDragOver={(event) => {
                 if (!dragging || dragging === key) return;
                 event.preventDefault();
-                const box = event.currentTarget.getBoundingClientRect();
-                setOver({ key, half: event.clientY < box.top + box.height / 2 ? 'top' : 'bottom' });
+                setOver({ key, half: halfOf(event.clientY, event.currentTarget.getBoundingClientRect()) });
               }}
               onDragLeave={(event) => {
                 if (!event.currentTarget.contains(event.relatedTarget as Node)) setOver(null);
               }}
               onDrop={(event) => {
                 event.preventDefault();
-                if (draggedTarget && over && dragging !== key) {
-                  onDrop?.(draggedTarget, over.half === 'top' ? { before: entry.target } : { after: entry.target });
-                }
-                setDragging(null);
-                setOver(null);
+                if (dragging) drop(dragging);
               }}
             >
               {onDrop ? (
                 <span
                   className="rank-handle"
-                  draggable={!busy}
+                  draggable={!busy && nativeDrag()}
                   aria-hidden="true"
                   title="Drag to reorder"
                   onDragStart={(event) => {
@@ -116,6 +149,28 @@ export function RankingList({
                     setDragging(key);
                   }}
                   onDragEnd={() => {
+                    setDragging(null);
+                    setOver(null);
+                  }}
+                  onPointerDown={(event) => {
+                    if (isMouse(event) || busy) return;
+                    try {
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                    } catch {
+                      // The pointer is already gone; moves still reach the handle while the finger is on it.
+                    }
+                    setDragging(key);
+                  }}
+                  onPointerMove={(event) => {
+                    if (isMouse(event) || dragging !== key) return;
+                    const hit = rowAt(event.clientX, event.clientY);
+                    setOver(hit && hit.key !== key ? hit : null);
+                    scrollNearEdge(event.clientY);
+                  }}
+                  onPointerUp={(event) => {
+                    if (!isMouse(event) && dragging === key) drop(key);
+                  }}
+                  onPointerCancel={() => {
                     setDragging(null);
                     setOver(null);
                   }}
