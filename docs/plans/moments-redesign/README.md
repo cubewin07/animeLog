@@ -1,6 +1,6 @@
 # AnimeLog redesign: watch, keep, rank
 
-Status: **Stage 1 (lock the design) done** (2026-12-07). Design spec: [DESIGN.md](./DESIGN.md). v1 (capture bar + inbox + compare questions) was rejected as confusing and generic. v2 introduced watch sessions and rankings. v3 makes everything image-first: covers you choose, a gallery per series, several images per moment, three distinct moment cards, and a show page that starts with an overview. v3.2 adds search, a Gallery page and character pages. v3.3 gives Characters (with their own ranking) and Gallery their own tabs.
+Status: **Stage 2 (backend data) done** (2026-12-07). Design spec: [DESIGN.md](./DESIGN.md). v1 (capture bar + inbox + compare questions) was rejected as confusing and generic. v2 introduced watch sessions and rankings. v3 makes everything image-first: covers you choose, a gallery per series, several images per moment, three distinct moment cards, and a show page that starts with an overview. v3.2 adds search, a Gallery page and character pages. v3.3 gives Characters (with their own ranking) and Gallery their own tabs.
 
 Clickable prototype: [prototype.html](./prototype.html), also published at https://claude.ai/artifact/WFpJ9JBbfLdjRZmtw1b4Pb. Uses sample data; nothing is saved.
 
@@ -135,7 +135,7 @@ If you would rather rank each genre independently, the model below supports it b
 
 | Change | Notes |
 |--------|-------|
-| `AnimeSeries.images` | M2M to `Image` through `SeriesImage` (`position`, `added_at`): the series gallery. The existing `cover_image` FK stays and can point at any image in the gallery or on one of the series' moments |
+| `AnimeSeries.gallery_images` | Plain M2M to `Image`: the series gallery, newest first (by `Image.created_at`), so no position is stored. The existing `cover_image` FK stays and can point at any image in the gallery or on one of the series' moments |
 | `GET /api/series/{id}/gallery/` | Series images plus moment images, newest first, each with its source (series, or moment kind and episode) |
 | `POST /api/series/{id}/images/` | Multipart upload (several files). `PATCH /api/series/{id}/` with `cover_image` sets the cover |
 | `GET /api/gallery/` | `?series=&source=` (series, scene, line or character): every image with its owner, for the Gallery page |
@@ -145,7 +145,7 @@ If you would rather rank each genre independently, the model below supports it b
 
 ### Characters
 
-The existing `FavoriteCharacter` gets `portrait` (FK `Image`, nullable) and `images` (M2M through `CharacterImage`, `position`). Character ranking reuses `RankEntry` with a new kind `CHARACTER_PERSON`, which points at `FavoriteCharacter` (the existing `CHARACTER` kind ranks character moments). "By show" is a query like "by genre", and custom lists are `RankList` with that kind. A character's moments are `Moment.characters` plus scenes that name them, so no new link table is needed. `GET /api/characters/{id}/` returns counts and the first moments. `GET /api/characters/{id}/moments/` and `/gallery/` back the tabs.
+`FavoriteCharacter` needed no schema change: its existing `cover_image` is the portrait and its existing `images` M2M is the character's gallery. Character ranking is `RankEntry` kind `CHARACTER`, pointing at `FavoriteCharacter`; character moments rank under `CHARACTER_MOMENT`. "By show" is a query like "by genre", and custom lists are `RankList` with that kind. A character's moments are `Moment.characters` plus scenes that name them, so no new link table is needed. `GET /api/characters/{id}/` returns counts and the first moments. `GET /api/characters/{id}/moments/` and `/gallery/` back the tabs.
 
 ### Search
 
@@ -156,9 +156,9 @@ The existing `FavoriteCharacter` gets `portrait` (FK `Image`, nullable) and `ima
 | Field | Notes |
 |-------|-------|
 | `season` / `movie`, `episode_number` | |
-| `started_at`, `finished_at`, `elapsed_seconds` | `finished_at` null while running. At most one open session (constraint) |
+| `started_at`, `running_since`, `elapsed_seconds`, `finished_at` | `elapsed_seconds` is banked time; `running_since` marks the current run and is empty while paused. `finished_at` is empty while open. At most one open session: a partial unique index on a constant, `WHERE finished_at IS NULL` |
 | `episode_score`, `thought` | Saved on finish. The thought becomes the `EpisodeNote`; the score is `EpisodeNote.rating` |
-| `source`, `client_id` | `APP` or `EXTENSION` |
+| `source`, `client_id` | Same `CaptureSource` choices as moments (`MANUAL` = in the app). `client_id` is unique for retries |
 
 Finishing a session writes the progress through the same rule as `_update_release_progress` and records an `ActivityEvent`, so Notes, streaks and stats keep working.
 
@@ -166,11 +166,11 @@ Finishing a session writes the progress through the same rule as `_update_releas
 
 | Model | Fields |
 |-------|--------|
-| `RankEntry` | `kind` (`ANIME` / `SCENE` / `LINE` / `CHARACTER`), generic target (`content_type`, `object_id`), `position`. Unique on (`kind`, target). This **is** the all-time order. Anime entries point at an `AnimeSeries` by default; a season or movie can also be added (D3) |
+| `RankEntry` | `kind` (`ANIME` / `SCENE` / `LINE` / `CHARACTER_MOMENT` / `CHARACTER`), generic target (`content_type`, `object_id`), `position`. Unique on (`kind`, target). This **is** the all-time order. Anime entries point at an `AnimeSeries` by default; a season or movie can also be added (D3) |
 | `RankList` | `name`, `kind`, `uuid`. A list you make yourself. Genre lists aren't stored: they're a query over `RankEntry` joined to the show's genres |
 | `RankListItem` | `rank_list`, generic target. Membership only, so the order always comes from `RankEntry` |
 
-Reordering rewrites `position` inside one transaction (`select_for_update` + `bulk_update`). One endpoint handles every view: "move X just before / after Y".
+Reordering rewrites `position` inside one transaction (`select_for_update` + `bulk_update`). One endpoint handles every view: "move X just before / after Y". Built in Stage 2 as `animeLog/services/rankings.py`: `place`, `ranked` (with `genre` / `series` / `rank_list` slices), `move_in_slice`, `place_in_slice`, `remove`, `unranked`, `position_of`, `add_to_list`, `remove_from_list`. Deleting a ranked item removes its entries through `GenericRelation`.
 
 ### Integration (later phase)
 
