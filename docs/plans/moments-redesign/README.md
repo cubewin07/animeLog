@@ -121,7 +121,7 @@ If you would rather rank each genre independently, the model below supports it b
 |-------|-------|
 | `uuid` | Stable id for the extension and other apps |
 | `kind` | `SCENE` / `LINE` / `CHARACTER`, chosen with the button. Never guessed |
-| `series` *or* `book` | Exactly one (`CheckConstraint`). Optional `season` / `movie` that must belong to `series` |
+| `series` | Required. Optional `season` / `movie` that must belong to `series` (books are dropped, D5) |
 | `episode_number` | |
 | `timestamp_seconds` | From the watch clock, editable |
 | `text` | What happens, the line, or what the character did |
@@ -231,10 +231,13 @@ The XP, levels and achievements layer is set aside in Phase 5 unless you want it
 
 ## 11. Decisions
 
-| # | Question | Proposed |
+Settled 2026-12-07 unless marked *proposed*.
+
+| # | Question | Decision |
 |---|----------|----------|
-| D1 | XP, levels and achievements | Drop them from the UI; keep `ActivityEvent` for stats |
-| D2 | Genre lists | Follow the all-time order (§5), not ranked separately |
-| D3 | Anime rankings | Whole series by default; seasons and movies can be added |
-| D4 | First site for the extension | Crunchyroll |
-| D5 | Books | Keep them, with the same cards and gallery (page number instead of time) |
+| D1 | XP, levels and achievements | **Keep, but quiet.** They appear only on the Notes tab: one line under the title (level, XP, streak) and a *Progress* section at the bottom with the XP bar and achievements. No XP toasts, celebrations or badges anywhere else. `ActivityEvent` keeps feeding them |
+| D2 | Genre lists | **Follow the all-time order** (§5), not ranked separately. The same goes for "by show" views and your own lists |
+| D3 | Anime rankings | Whole series by default; seasons and movies can be added. *Proposed* |
+| D4 | First site for the extension | Crunchyroll. *Proposed*, revisited at Stage 8 |
+| D5 | Books | **Removed.** AnimeLog becomes anime-only. Your 4 existing books are exported to a JSON backup before the `Book` model is dropped in Stage 6, and nothing is deleted until you confirm the backup |
+| D6 | Theme | **Light and dark.** Follows the system by default, with a System / Light / Dark choice in Settings, saved on the device |
