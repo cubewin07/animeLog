@@ -17,8 +17,6 @@ from .models import (
     AnimeSeason,
     AnimeSeries,
     AnimeStatus,
-    Book,
-    BookStatus,
     EpisodeNote,
     FavoriteCharacter,
     Folder,
@@ -217,12 +215,6 @@ class MediaModelTests(TestCase):
             note="Ep 1 note",
             cover_image=img,
         )
-        book = Book.objects.create(
-            title="Meditations",
-            cover_image=img,
-            notes="Book notes",
-        )
-
         char = FavoriteCharacter.objects.create(
             series=series,
             name="Himmel",
@@ -236,7 +228,6 @@ class MediaModelTests(TestCase):
         self.assertEqual(season.cover_image, img)
         self.assertEqual(movie.cover_image, img)
         self.assertEqual(ep.cover_image, img)
-        self.assertEqual(book.cover_image, img)
         self.assertEqual(char.cover_image, img)
         self.assertEqual(list(char.images.all()), [img])
 
@@ -247,7 +238,6 @@ class MediaModelTests(TestCase):
         season.refresh_from_db()
         movie.refresh_from_db()
         ep.refresh_from_db()
-        book.refresh_from_db()
         char.refresh_from_db()
 
         self.assertIsNone(series.cover_image)
@@ -257,8 +247,6 @@ class MediaModelTests(TestCase):
         self.assertEqual(movie.notes, "Film notes")
         self.assertIsNone(ep.cover_image)
         self.assertEqual(ep.note, "Ep 1 note")
-        self.assertIsNone(book.cover_image)
-        self.assertEqual(book.notes, "Book notes")
         self.assertIsNone(char.cover_image)
         self.assertEqual(char.images.count(), 0)
         self.assertEqual(char.why, "Kindness")
@@ -332,18 +320,6 @@ class JournalAPIFixtureMixin:
             cover_image=self.image_frieren,
         )
         self.character.images.add(self.image_frieren)
-
-        self.book = Book.objects.create(
-            title="Meditations",
-            author="Marcus Aurelius",
-            cover_image=self.image_frieren,
-            status=BookStatus.READING,
-            rating=9,
-            progress=120,
-            total_pages=254,
-            notes="Focus on what is within your control.",
-        )
-        self.book.genres.add(self.genre_fantasy)
 
 
 class AnimeLogAPITests(JournalAPIFixtureMixin, APITestCase):
@@ -806,11 +782,11 @@ class AnimeLogAPITests(JournalAPIFixtureMixin, APITestCase):
         response = self.client.get("/api/stats/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["activeWatching"], 0)
-        self.assertEqual(response.data["activeReading"], 1)
-        self.assertEqual(response.data["totalCompleted"], 1)  # 1 season + 0 movies + 0 books
+        self.assertNotIn("activeReading", response.data)
+        self.assertEqual(response.data["totalCompleted"], 1)  # 1 season + 0 movies
         self.assertEqual(
-            response.data["totalLessons"], 4
-        )  # 1 season note + 1 episode note + 1 rewatch note + 1 book note
+            response.data["totalLessons"], 3
+        )  # 1 season note + 1 episode note + 1 rewatch note
         self.assertEqual(response.data["rewatchesCount"], 1)
         self.assertEqual(response.data["charactersCount"], 1)
 
@@ -907,31 +883,9 @@ class MetadataLookupAndExportAPITests(JournalAPIFixtureMixin, APITestCase):
         self.assertEqual(item["genres"], ["Adventure", "Fantasy"])
         self.assertEqual(item["cover_url"], "https://example.com/frieren.jpg")
 
-    @patch("animeLog.services.metadata_lookup.requests.get")
-    def test_lookup_book_metadata(self, mock_get):
-        mock_get.return_value.status_code = 200
-        mock_get.return_value.json.return_value = {
-            "docs": [
-                {
-                    "key": "/works/OL123W",
-                    "title": "Man's Search for Meaning",
-                    "author_name": ["Viktor E. Frankl"],
-                    "number_of_pages_median": 165,
-                    "subject": ["Psychology", "Philosophy"],
-                    "first_publish_year": 1946,
-                    "cover_i": 98765,
-                }
-            ]
-        }
-
+    def test_lookup_rejects_books(self):
         res = self.client.get("/api/lookup/?type=book&q=Frankl")
-        self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(res.data["results"]), 1)
-        item = res.data["results"][0]
-        self.assertEqual(item["title"], "Man's Search for Meaning")
-        self.assertEqual(item["author"], "Viktor E. Frankl")
-        self.assertEqual(item["total_pages"], 165)
-        self.assertIn("covers.openlibrary.org", item["cover_url"])
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
 
     @patch("animeLog.services.metadata_lookup.requests.get")
     def test_import_image_from_url(self, mock_get):
@@ -975,7 +929,7 @@ class MetadataLookupAndExportAPITests(JournalAPIFixtureMixin, APITestCase):
         res_json = self.client.get("/api/export/?export_format=json")
         self.assertEqual(res_json.status_code, status.HTTP_200_OK)
         self.assertIn("series", res_json.data)
-        self.assertIn("books", res_json.data)
+        self.assertNotIn("books", res_json.data)
         self.assertIn("rewatches", res_json.data)
         self.assertIn("characters", res_json.data)
 
@@ -984,7 +938,7 @@ class MetadataLookupAndExportAPITests(JournalAPIFixtureMixin, APITestCase):
         self.assertIn("content", res_md.data)
         content = res_md.data["content"]
         self.assertIn("[[Frieren: Beyond Journey's End]]", content)
-        self.assertIn("[[Meditations]]", content)
+        self.assertNotIn("Books", content)
         self.assertIn("Himmel", content)
         self.assertIn("obsidian_compat: true", content)
 
@@ -1037,10 +991,11 @@ class MetadataLookupAndExportAPITests(JournalAPIFixtureMixin, APITestCase):
         res = self.client.post("/api/import/json/", payload, format="json")
         self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
         self.assertEqual(res.data["imported"]["series"], 1)
-        self.assertEqual(res.data["imported"]["books"], 1)
+        # Books in an older backup are skipped and counted (D5)
+        self.assertNotIn("books", res.data["imported"])
+        self.assertEqual(res.data["imported"]["skipped_books"], 1)
 
         self.assertTrue(AnimeSeries.objects.filter(title="Neon Genesis Evangelion").exists())
-        self.assertTrue(Book.objects.filter(title="Thus Spoke Zarathustra").exists())
 
     @patch("animeLog.services.importer.requests.get")
     def test_mal_user_import_updates_existing_series_and_season(self, mock_get):
@@ -1229,7 +1184,7 @@ class ActivityEventAPITests(JournalAPIFixtureMixin, APITestCase):
         self.assertIn((ActivityKind.MOVIE_PROGRESS, 100), movie_kinds)
         self.assertIn((ActivityKind.COMPLETED, 1), movie_kinds)
 
-    def test_notes_and_book_updates_record_activity(self):
+    def test_notes_record_activity(self):
         # Season note written on PATCH
         s_res = self.client.patch(
             f"/api/seasons/{self.season.id}/",
@@ -1241,47 +1196,6 @@ class ActivityEventAPITests(JournalAPIFixtureMixin, APITestCase):
             ActivityEvent.objects.filter(
                 kind=ActivityKind.NOTE_WRITTEN, target_type="season", target_id=self.season.id
             ).exists()
-        )
-
-        # Book create with initial progress and note
-        b_create = self.client.post(
-            "/api/books/",
-            {
-                "title": "The Enchiridion",
-                "author": "Epictetus",
-                "status": BookStatus.READING,
-                "progress": 15,
-                "total_pages": 60,
-                "notes": "Some things are up to us.",
-            },
-            format="json",
-        )
-        self.assertEqual(b_create.status_code, status.HTTP_201_CREATED)
-        book_id = b_create.data["id"]
-        created_kinds = set(
-            ActivityEvent.objects.filter(target_type="book", target_id=book_id).values_list("kind", flat=True)
-        )
-        self.assertEqual(created_kinds, {ActivityKind.BOOK_PROGRESS, ActivityKind.NOTE_WRITTEN})
-
-        # Book update progress + complete
-        b_patch = self.client.patch(
-            f"/api/books/{book_id}/",
-            {"progress": 60, "status": BookStatus.COMPLETED},
-            format="json",
-        )
-        self.assertEqual(b_patch.status_code, status.HTTP_200_OK)
-        book_events = list(
-            ActivityEvent.objects.filter(target_type="book", target_id=book_id).values_list("kind", "delta")
-        )
-        self.assertIn((ActivityKind.BOOK_PROGRESS, 45), book_events)
-        self.assertIn((ActivityKind.COMPLETED, 1), book_events)
-
-        # Decreasing book progress does not emit BOOK_PROGRESS
-        before_count = ActivityEvent.objects.filter(target_type="book", target_id=book_id).count()
-        self.client.patch(f"/api/books/{book_id}/", {"progress": 50}, format="json")
-        self.assertEqual(
-            ActivityEvent.objects.filter(target_type="book", target_id=book_id).count(),
-            before_count,
         )
 
     def test_episode_note_rewatch_and_character_record_activity(self):
@@ -1376,8 +1290,8 @@ class ActivityEventAPITests(JournalAPIFixtureMixin, APITestCase):
 
         old_ev = ActivityEvent.objects.create(
             kind=ActivityKind.BOOK_PROGRESS,
-            target_type="book",
-            target_id=self.book.id,
+            target_type="book",  # archived events from before books were removed stay listed
+            target_id=1,
             title="Old Event",
             delta=5,
             created_at=old_dt,
@@ -1543,82 +1457,6 @@ class ActivityEventAPITests(JournalAPIFixtureMixin, APITestCase):
         )
         self.assertIn((ActivityKind.EPISODE_PROGRESS, 20), s3_events)
 
-    def test_book_progress_endpoint_transitions_bounds_and_activity(self):
-        book = Book.objects.create(
-            title="Letters from a Stoic",
-            status=BookStatus.PLAN_TO_READ,
-            progress=0,
-            total_pages=100,
-        )
-        ActivityEvent.objects.all().delete()
-
-        # Invalid / non-integer / boolean deltas rejected
-        for bad_payload in ({}, {"delta": "5"}, {"delta": True}):
-            res_bad = self.client.patch(f"/api/books/{book.id}/progress/", bad_payload, format="json")
-            self.assertEqual(res_bad.status_code, status.HTTP_400_BAD_REQUEST)
-
-        # Negative overrun rejected
-        res_neg = self.client.patch(f"/api/books/{book.id}/progress/", {"delta": -1}, format="json")
-        self.assertEqual(res_neg.status_code, status.HTTP_400_BAD_REQUEST)
-
-        # +15 promotes PLAN_TO_READ -> READING and records BOOK_PROGRESS(+15)
-        res1 = self.client.patch(f"/api/books/{book.id}/progress/", {"delta": 15}, format="json")
-        self.assertEqual(res1.status_code, status.HTTP_200_OK)
-        self.assertEqual(res1.data["progress"], 15)
-        self.assertEqual(res1.data["status"], BookStatus.READING)
-        self.assertIsNone(res1.data["finish_date"])
-        self.assertEqual(
-            list(ActivityEvent.objects.filter(target_type="book", target_id=book.id).values_list("kind", "delta")),
-            [(ActivityKind.BOOK_PROGRESS, 15)],
-        )
-
-        # Overrun past total_pages rejected
-        res_over = self.client.patch(f"/api/books/{book.id}/progress/", {"delta": 90}, format="json")
-        self.assertEqual(res_over.status_code, status.HTTP_400_BAD_REQUEST)
-
-        # +85 reaches total_pages -> COMPLETED, sets finish_date, emits BOOK_PROGRESS(+85) + COMPLETED(+1)
-        res2 = self.client.patch(f"/api/books/{book.id}/progress/", {"delta": 85}, format="json")
-        self.assertEqual(res2.status_code, status.HTTP_200_OK)
-        self.assertEqual(res2.data["progress"], 100)
-        self.assertEqual(res2.data["status"], BookStatus.COMPLETED)
-        self.assertEqual(res2.data["finish_date"], str(date.today()))
-        events_after_complete = list(
-            ActivityEvent.objects.filter(target_type="book", target_id=book.id).values_list("kind", "delta")
-        )
-        self.assertIn((ActivityKind.BOOK_PROGRESS, 85), events_after_complete)
-        self.assertIn((ActivityKind.COMPLETED, 1), events_after_complete)
-
-        # -10 reopens COMPLETED -> READING, clears today's finish_date, emits BOOK_PROGRESS(-10) + COMPLETED(-1)
-        res3 = self.client.patch(f"/api/books/{book.id}/progress/", {"delta": -10}, format="json")
-        self.assertEqual(res3.status_code, status.HTTP_200_OK)
-        self.assertEqual(res3.data["progress"], 90)
-        self.assertEqual(res3.data["status"], BookStatus.READING)
-        self.assertIsNone(res3.data["finish_date"])
-        events_after_reopen = list(
-            ActivityEvent.objects.filter(target_type="book", target_id=book.id).values_list("kind", "delta")
-        )
-        self.assertIn((ActivityKind.BOOK_PROGRESS, -10), events_after_reopen)
-        self.assertIn((ActivityKind.COMPLETED, -1), events_after_reopen)
-
-        # Stepping back from an older historical finish_date keeps that finish_date and still emits COMPLETED(-1)
-        old_book = Book.objects.create(
-            title="Discourses",
-            status=BookStatus.COMPLETED,
-            progress=50,
-            total_pages=50,
-            finish_date=date(2023, 2, 20),
-        )
-        res_hist = self.client.patch(f"/api/books/{old_book.id}/progress/", {"delta": -5}, format="json")
-        self.assertEqual(res_hist.status_code, status.HTTP_200_OK)
-        self.assertEqual(res_hist.data["progress"], 45)
-        self.assertEqual(res_hist.data["status"], BookStatus.READING)
-        self.assertEqual(res_hist.data["finish_date"], "2023-02-20")
-        old_events = list(
-            ActivityEvent.objects.filter(target_type="book", target_id=old_book.id).values_list("kind", "delta")
-        )
-        self.assertIn((ActivityKind.BOOK_PROGRESS, -5), old_events)
-        self.assertIn((ActivityKind.COMPLETED, -1), old_events)
-
     def test_season_and_movie_reopen_emit_completed_negative_delta(self):
         season = AnimeSeason.objects.create(
             series=self.series,
@@ -1741,9 +1579,6 @@ class ActivityEventAPITests(JournalAPIFixtureMixin, APITestCase):
         c_res = await tools.add_favorite_character(series_id=series_id, name="Ginko", why="Curiosity without malice.")
         await tools.update_favorite_character(character_id=c_res["character_id"], why="Quiet empathy.")
 
-        b_res = await tools.log_book(title="Walden", total_pages=300, progress=10)
-        await tools.update_book_progress(b_res["book_id"], progress=300, notes="Simplicity.")
-
         kinds = [
             k
             async for k in ActivityEvent.objects.values_list("kind", flat=True)
@@ -1753,7 +1588,21 @@ class ActivityEventAPITests(JournalAPIFixtureMixin, APITestCase):
         self.assertIn(ActivityKind.NOTE_WRITTEN, kinds)
         self.assertIn(ActivityKind.REWATCH_LOGGED, kinds)
         self.assertIn(ActivityKind.CHARACTER_ADDED, kinds)
-        self.assertIn(ActivityKind.BOOK_PROGRESS, kinds)
+
+
+class _AppsWithoutBooks:
+    """0009 predates D5 and still reads books. The table is gone now, so it gets an empty stand-in."""
+
+    class _NoBooks:
+        class objects:  # noqa: N801 - mimics a manager
+            @staticmethod
+            def all():
+                return []
+
+    def get_model(self, app_label, model_name):
+        if model_name == "Book":
+            return self._NoBooks
+        return apps.get_model(app_label, model_name)
 
 
 class ActivityBackfillMigrationTests(TestCase):
@@ -1795,7 +1644,7 @@ class ActivityBackfillMigrationTests(TestCase):
         )
 
         ActivityEvent.objects.all().delete()
-        migration.backfill_activity_events(apps, None)
+        migration.backfill_activity_events(_AppsWithoutBooks(), None)
 
         series_rw_ev = ActivityEvent.objects.filter(
             kind=ActivityKind.REWATCH_LOGGED,

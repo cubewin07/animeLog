@@ -10,7 +10,7 @@ Generates:
 from datetime import date
 from typing import Optional
 from django.db.models import QuerySet
-from animeLog.models import AnimeSeries, Book, Rewatch, FavoriteCharacter
+from animeLog.models import AnimeSeries, Rewatch, FavoriteCharacter
 
 
 def format_blockquote(text: Optional[str], prefix: str = "> ") -> str:
@@ -38,7 +38,6 @@ def escape_yaml_string(val: Optional[str]) -> str:
 
 def generate_journal_markdown(
     series_qs: Optional[QuerySet] = None,
-    books_qs: Optional[QuerySet] = None,
     rewatches_qs: Optional[QuerySet] = None,
     characters_qs: Optional[QuerySet] = None,
 ) -> str:
@@ -56,13 +55,6 @@ def generate_journal_markdown(
                 "favorite_characters",
                 "rewatches",
             )
-            .all()
-            .order_by("-created_at")
-        )
-    if books_qs is None:
-        books_qs = (
-            Book.objects.select_related("cover_image")
-            .prefetch_related("genres")
             .all()
             .order_by("-created_at")
         )
@@ -125,18 +117,6 @@ def generate_journal_markdown(
                 md_lines.append(f"\n{format_blockquote(movie.notes)}\n")
 
         md_lines.append("")
-
-    md_lines.append("## Literature & Books\n")
-    for b in books_qs:
-        b_score = f" · Rating: {b.rating}/10" if b.rating else ""
-        md_lines.append(
-            f"### [[{b.title}]] by {b.author or 'Unknown'} ({b.status}{b_score})"
-        )
-        md_lines.append(
-            f"- Progress: {b.progress}/{b.total_pages or '?'} pages"
-        )
-        if b.notes:
-            md_lines.append(f"\n{format_blockquote(b.notes)}\n")
 
     md_lines.append("## Rewatches & Return Passes\n")
     for r in rewatches_qs:

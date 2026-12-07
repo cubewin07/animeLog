@@ -20,3 +20,6 @@ Frontend/dist/
 .env.local
 *.swp
 .playwright-mcp/
+
+# Book backups written by migration 0014 (personal data)
+Backend/backups/

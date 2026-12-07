@@ -3,7 +3,8 @@ Import service for AnimeLog personal journal.
 
 Supports:
 1. Direct MyAnimeList profile import via Jikan v4 user animelist API.
-2. JSON backup restoration (series, books, rewatches, characters).
+2. JSON backup restoration (series, rewatches, characters). Books in older
+   backups are skipped and counted, since AnimeLog no longer keeps books (D5).
 """
 
 import logging
@@ -17,8 +18,6 @@ from animeLog.models import (
     AnimeSeries,
     AnimeSeason,
     AnimeStatus,
-    Book,
-    BookStatus,
     FavoriteCharacter,
     Genre,
     Rewatch,
@@ -216,11 +215,13 @@ def import_journal_json(data: dict[str, Any]) -> dict[str, Any]:
     Restore journal entries from an AnimeLog JSON backup or external export.
     """
     series_list = data.get("series", [])
-    books_list = data.get("books", [])
     characters_list = data.get("characters", [])
     rewatches_list = data.get("rewatches", [])
 
-    imported = {"series": 0, "books": 0, "characters": 0, "rewatches": 0}
+    imported = {"series": 0, "characters": 0, "rewatches": 0}
+    books_list = data.get("books") or []
+    if isinstance(books_list, list) and books_list:
+        imported["skipped_books"] = len(books_list)
 
     with transaction.atomic():
         # 1. Series, Seasons & Movies
@@ -269,26 +270,7 @@ def import_journal_json(data: dict[str, Any]) -> dict[str, Any]:
                     },
                 )
 
-        # 2. Books
-        for b in books_list:
-            b_title = b.get("title")
-            if not b_title:
-                continue
-            book, b_created = Book.objects.get_or_create(
-                title=b_title,
-                defaults={
-                    "author": b.get("author"),
-                    "status": b.get("status") or BookStatus.READING,
-                    "rating": b.get("rating"),
-                    "notes": b.get("notes") or "",
-                    "progress": b.get("progress") or 0,
-                    "total_pages": b.get("total_pages"),
-                },
-            )
-            if b_created:
-                imported["books"] += 1
-
-        # 3. Characters
+        # 2. Characters
         for c in characters_list:
             c_name = c.get("name")
             if not c_name:
@@ -311,7 +293,7 @@ def import_journal_json(data: dict[str, Any]) -> dict[str, Any]:
                 if c_created:
                     imported["characters"] += 1
 
-        # 4. Rewatches
+        # 3. Rewatches
         for r in rewatches_list:
             target_obj = _resolve_rewatch_target(r)
             if target_obj:

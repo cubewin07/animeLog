@@ -7,7 +7,6 @@ from .models import (
     AnimeMovie,
     AnimeSeason,
     AnimeSeries,
-    Book,
     EpisodeNote,
     FavoriteCharacter,
     Folder,
@@ -169,25 +168,6 @@ class FavoriteCharacterAdmin(admin.ModelAdmin):
     list_filter = ("series",)
     filter_horizontal = ("images",)
     raw_id_fields = ("cover_image",)
-
-
-@admin.register(Book)
-class BookAdmin(admin.ModelAdmin):
-    list_display = (
-        "id",
-        "title",
-        "author",
-        "cover_image",
-        "status",
-        "rating",
-        "progress",
-        "total_pages",
-        "start_date",
-        "finish_date",
-    )
-    list_filter = ("status", "rating", "genres")
-    search_fields = ("title", "author", "notes")
-    filter_horizontal = ("genres",)
 
 
 @admin.register(ActivityEvent)

@@ -496,57 +496,11 @@ class FavoriteCharacter(models.Model):
         return f"{self.name} ({self.series.title})"
 
 
-class BookStatus(models.TextChoices):
-    READING = "READING", "Reading"
-    COMPLETED = "COMPLETED", "Completed"
-    ON_HOLD = "ON_HOLD", "On Hold"
-    DROPPED = "DROPPED", "Dropped"
-    PLAN_TO_READ = "PLAN_TO_READ", "Plan to Read"
-
-
-class Book(models.Model):
-    title = models.CharField(max_length=255)
-    cover_image = models.ForeignKey(
-        Image,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="books",
-    )
-    status = models.CharField(
-        max_length=20,
-        choices=BookStatus.choices,
-        default=BookStatus.PLAN_TO_READ,
-    )
-    rating = models.PositiveSmallIntegerField(
-        null=True,
-        blank=True,
-        validators=[MinValueValidator(1), MaxValueValidator(10)],
-        help_text="Rating score (1-10)",
-    )
-    progress = models.PositiveIntegerField(default=0, help_text="Current page/chapter progress")
-    start_date = models.DateField(null=True, blank=True)
-    finish_date = models.DateField(null=True, blank=True)
-    notes = models.TextField(null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    total_pages = models.PositiveIntegerField(null=True, blank=True)
-    author = models.CharField(max_length=100, null=True, blank=True)
-
-    genres = models.ManyToManyField(Genre, blank=True, related_name="books")
-
-    class Meta:
-        verbose_name = "Book"
-        verbose_name_plural = "Books"
-        ordering = ["-created_at"]
-
-    def __str__(self):
-        return self.title
-
-
 class ActivityKind(models.TextChoices):
     EPISODE_PROGRESS = "EPISODE_PROGRESS", "Episode progress"
     MOVIE_PROGRESS = "MOVIE_PROGRESS", "Movie progress"
-    BOOK_PROGRESS = "BOOK_PROGRESS", "Book progress"
+    # Books were removed (D5). Their past events stay so XP and streaks keep their history.
+    BOOK_PROGRESS = "BOOK_PROGRESS", "Book progress (archived)"
     NOTE_WRITTEN = "NOTE_WRITTEN", "Note written"
     CHARACTER_ADDED = "CHARACTER_ADDED", "Character note"
     REWATCH_LOGGED = "REWATCH_LOGGED", "Rewatch logged"

@@ -5,7 +5,6 @@ from .views_moments import GalleryView, MomentViewSet, SearchView, RankingViewSe
 
 from .views import (
     ActivityListView,
-    BookViewSet,
     EpisodeNoteViewSet,
     FavoriteCharacterViewSet,
     FolderViewSet,
@@ -34,7 +33,6 @@ router.register(r"movies", MovieViewSet, basename="movie")
 router.register(r"episode-notes", EpisodeNoteViewSet, basename="episode-note")
 router.register(r"rewatches", RewatchViewSet, basename="rewatch")
 router.register(r"characters", FavoriteCharacterViewSet, basename="character")
-router.register(r"books", BookViewSet, basename="book")
 router.register(r"moments", MomentViewSet, basename="moment")
 router.register(r"sessions", WatchSessionViewSet, basename="watch-session")
 router.register(r"rankings", RankingViewSet, basename="ranking")

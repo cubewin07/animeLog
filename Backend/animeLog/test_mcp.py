@@ -4,8 +4,6 @@ from animeLog.models import (
     AnimeSeason,
     AnimeSeries,
     AnimeStatus,
-    Book,
-    BookStatus,
     EpisodeNote,
     FavoriteCharacter,
     Genre,
@@ -143,33 +141,11 @@ class MCPToolsTestCase(TestCase):
         rewatch = await Rewatch.objects.aget(pk=rewatch_res["rewatch_id"])
         self.assertEqual(rewatch.rating, 10)
 
-    async def test_book_logging_and_progress(self):
-        book_res = await tools.log_book(
-            title="Atomic Habits",
-            author="James Clear",
-            total_pages=320,
-            notes="You do not rise to the level of your goals, you fall to the level of your systems.",
-            genres=["Self-Help", "Productivity"],
-        )
-        self.assertTrue(book_res["success"])
-        book_id = book_res["book_id"]
-
-        # Update progress to completed
-        up_res = await tools.update_book_progress(book_id, progress=320, rating=9)
-        self.assertTrue(up_res["success"])
-        self.assertEqual(up_res["status"], BookStatus.COMPLETED)
-
     async def test_search_journal_and_overview(self):
         await tools.log_anime_series(
             title="Steins;Gate",
             initial_season_notes="El Psy Kongroo. The weight of time travel and sacrifice.",
             genres=["Sci-Fi", "Thriller"],
-        )
-        await tools.log_book(
-            title="Klara and the Sun",
-            author="Kazuo Ishiguro",
-            notes="What does it mean to have a human heart?",
-            genres=["Sci-Fi"],
         )
 
         # Search across all
@@ -177,15 +153,14 @@ class MCPToolsTestCase(TestCase):
         self.assertGreaterEqual(len(results), 1)
         self.assertEqual(results[0]["title"], "Steins;Gate")
 
-        # Search book
-        book_results = await tools.search_journal("Ishiguro", media_type="books")
-        self.assertEqual(len(book_results), 1)
-        self.assertEqual(book_results[0]["title"], "Klara and the Sun")
+        # Books are gone (D5): the search no longer knows the type
+        self.assertEqual(await tools.search_journal("Ishiguro", media_type="books"), [])
 
         # Overview stats
         overview = await tools.get_journal_overview()
         self.assertIn("stats", overview)
-        self.assertGreaterEqual(overview["stats"]["total_lessons_count"], 2)
+        self.assertGreaterEqual(overview["stats"]["total_lessons_count"], 1)
+        self.assertNotIn("active_reading_count", overview["stats"])
 
     async def test_mcp_resources_and_prompts(self):
         stats_str = await resources.get_stats_resource()
@@ -293,29 +268,10 @@ class MCPToolsTestCase(TestCase):
         self.assertEqual(rewatch.rating, 10)
         self.assertEqual(rewatch.notes, "Pass 2: Found so much deeper symbolism.")
 
-    async def test_update_book_and_delete_entry(self):
-        b_res = await tools.log_book(
-            title="Siddhartha",
-            author="Hermann Hesse",
-            status="READING",
-            total_pages=152,
-            notes="Wisdom cannot be imparted.",
-        )
-        book_id = b_res["book_id"]
-
-        up_book = await tools.update_book(
-            book_id=book_id,
-            rating=10,
-            notes="Wisdom is not communicable; words cannot capture the whole.",
-        )
-        self.assertTrue(up_book["success"])
-        b = await Book.objects.aget(pk=book_id)
-        self.assertEqual(b.rating, 10)
-
-        # Delete entry
-        del_res = await tools.delete_journal_entry("book", book_id)
-        self.assertTrue(del_res["success"])
-        self.assertFalse(await Book.objects.filter(pk=book_id).aexists())
+    async def test_delete_journal_entry_no_longer_accepts_books(self):
+        res = await tools.delete_journal_entry("book", 1)
+        self.assertFalse(res["success"])
+        self.assertIn("Invalid target_type", res["error"])
 
     from unittest.mock import patch
 

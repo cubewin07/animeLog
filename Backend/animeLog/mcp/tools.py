@@ -4,7 +4,6 @@ MCP Tools for AnimeLog.
 Enables an AI agent to search, log, update, and manage:
 - Anime Series, Seasons, Movies
 - Episode Notes and reflections
-- Books and reading progress
 - Rewatch passes
 - Favorite Characters with life lessons/reasons
 """
@@ -21,8 +20,6 @@ from animeLog.models import (
     AnimeSeason,
     AnimeSeries,
     AnimeStatus,
-    Book,
-    BookStatus,
     EpisodeNote,
     FavoriteCharacter,
     Folder,
@@ -32,7 +29,6 @@ from animeLog.models import (
     Studio,
 )
 from animeLog.services.activity import (
-    record_book_activity,
     record_character_activity,
     record_episode_note_activity,
     record_release_activity,
@@ -71,12 +67,12 @@ def _get_or_create_studios(studio_names: list[str] | None) -> list[Studio]:
 @sync_to_async
 def search_journal(query: str = "", media_type: str = "all") -> list[dict[str, Any]]:
     """
-    Search across all anime series, seasons, movies, books, episode notes, rewatches,
+    Search across all anime series, seasons, movies, episode notes, rewatches,
     and favorite characters by title, notes, character name, or author.
 
     Args:
         query: Keyword to search for in titles, notes, character names, why reasons, etc.
-        media_type: One of 'all', 'anime', 'books', 'characters', 'rewatches'.
+        media_type: One of 'all', 'anime', 'characters', 'rewatches'.
     """
     results: list[dict[str, Any]] = []
     q = query.strip()
@@ -100,26 +96,6 @@ def search_journal(query: str = "", media_type: str = "all") -> list[dict[str, A
                 "seasons_count": s.seasons.count(),
                 "movies_count": s.movies.count(),
                 "genres": [g.name for g in s.genres.all()],
-            })
-
-    # Books
-    if media_type in ("all", "books"):
-        book_qs = Book.objects.all()
-        if q:
-            book_qs = book_qs.filter(
-                Q(title__icontains=q) | Q(author__icontains=q) | Q(notes__icontains=q)
-            ).distinct()
-        for b in book_qs[:20]:
-            results.append({
-                "type": "book",
-                "id": b.id,
-                "title": b.title,
-                "author": b.author,
-                "status": b.status,
-                "progress": b.progress,
-                "total_pages": b.total_pages,
-                "rating": b.rating,
-                "notes": b.notes,
             })
 
     # Favorite Characters
@@ -176,20 +152,17 @@ def search_journal(query: str = "", media_type: str = "all") -> list[dict[str, A
 @sync_to_async
 def get_journal_overview() -> dict[str, Any]:
     """
-    Get high-level summary statistics and currently active anime and books.
+    Get high-level summary statistics and currently active anime.
     """
     active_anime_seasons = AnimeSeason.objects.filter(status=AnimeStatus.WATCHING).select_related("series")
     active_anime_movies = AnimeMovie.objects.filter(status=AnimeStatus.WATCHING).select_related("series")
-    active_books = Book.objects.filter(status=BookStatus.READING)
 
     completed_seasons = AnimeSeason.objects.filter(status=AnimeStatus.COMPLETED).count()
     completed_movies = AnimeMovie.objects.filter(status=AnimeStatus.COMPLETED).count()
-    completed_books = Book.objects.filter(status=BookStatus.COMPLETED).count()
 
     lessons_count = (
         AnimeSeason.objects.exclude(notes__isnull=True).exclude(notes="").count()
         + AnimeMovie.objects.exclude(notes__isnull=True).exclude(notes="").count()
-        + Book.objects.exclude(notes__isnull=True).exclude(notes="").count()
         + Rewatch.objects.exclude(notes__isnull=True).exclude(notes="").count()
         + EpisodeNote.objects.exclude(note="").count()
     )
@@ -197,8 +170,7 @@ def get_journal_overview() -> dict[str, Any]:
     return {
         "stats": {
             "active_watching_count": active_anime_seasons.count() + active_anime_movies.count(),
-            "active_reading_count": active_books.count(),
-            "total_completed": completed_seasons + completed_movies + completed_books,
+            "total_completed": completed_seasons + completed_movies,
             "total_lessons_count": lessons_count,
             "rewatches_count": Rewatch.objects.count(),
             "favorite_characters_count": FavoriteCharacter.objects.count(),
@@ -225,17 +197,6 @@ def get_journal_overview() -> dict[str, Any]:
                 "rating": m.rating,
             }
             for m in active_anime_movies[:10]
-        ],
-        "active_reading": [
-            {
-                "id": b.id,
-                "title": b.title,
-                "author": b.author,
-                "progress": b.progress,
-                "total_pages": b.total_pages,
-                "rating": b.rating,
-            }
-            for b in active_books[:10]
         ],
     }
 
@@ -313,31 +274,6 @@ def get_series_detail(series_id: int) -> dict[str, Any]:
 
 
 @sync_to_async
-def get_book_detail(book_id: int) -> dict[str, Any]:
-    """
-    Get full detail of a book entry by ID.
-    """
-    try:
-        book = Book.objects.prefetch_related("genres").get(pk=book_id)
-    except Book.DoesNotExist:
-        return {"error": f"Book with ID {book_id} not found."}
-
-    return {
-        "id": book.id,
-        "title": book.title,
-        "author": book.author,
-        "status": book.status,
-        "rating": book.rating,
-        "progress": book.progress,
-        "total_pages": book.total_pages,
-        "start_date": str(book.start_date) if book.start_date else None,
-        "finish_date": str(book.finish_date) if book.finish_date else None,
-        "notes": book.notes,
-        "genres": [g.name for g in book.genres.all()],
-    }
-
-
-@sync_to_async
 def list_genres_and_studios() -> dict[str, Any]:
     """
     List all registered genres and anime production studios to help choose standard names.
@@ -351,7 +287,7 @@ def list_genres_and_studios() -> dict[str, Any]:
 @sync_to_async
 def add_genre(name: str) -> dict[str, Any]:
     """
-    Create a new Genre tag for anime and books (or retrieve if it already exists).
+    Create a new Genre tag for anime (or retrieve if it already exists).
 
     Args:
         name: Name of the genre (e.g. 'Cyberpunk', 'Slice of Life', 'Psychological', 'Philosophy')
@@ -1131,212 +1067,14 @@ def update_favorite_character(
 
 
 
-# ---------------------------------------------------------------------------
-# 5. Book Journaling Tools
-# ---------------------------------------------------------------------------
-
-@sync_to_async
-def log_book(
-    title: str,
-    author: str | None = None,
-    status: str = "PLAN_TO_READ",
-    total_pages: int | None = None,
-    progress: int = 0,
-    rating: int | None = None,
-    notes: str | None = None,
-    genres: list[str] | None = None,
-) -> dict[str, Any]:
-    """
-    Log a new book in your reading journal.
-
-    Args:
-        title: Title of the book
-        author: Author of the book
-        status: Status ('READING', 'COMPLETED', 'ON_HOLD', 'DROPPED', 'PLAN_TO_READ')
-        total_pages: Total page count
-        progress: Current page progress
-        rating: Rating 1-10
-        notes: Personal reflections, quotes, or key takeaways
-        genres: Genre tags
-    """
-    status_val = status.upper().strip()
-    if status_val not in BookStatus.values:
-        status_val = BookStatus.PLAN_TO_READ
-
-    with transaction.atomic():
-        book = Book.objects.create(
-            title=title.strip(),
-            author=author.strip() if author else None,
-            status=status_val,
-            total_pages=total_pages,
-            progress=progress,
-            rating=rating,
-            notes=notes.strip() if notes else None,
-            finish_date=date.today() if status_val == BookStatus.COMPLETED else None,
-        )
-        if genres:
-            genre_objs = _get_or_create_genres(genres)
-            book.genres.set(genre_objs)
-
-        record_book_activity(book, prev_progress=0, prev_status="", prev_notes="")
-
-    return {
-        "success": True,
-        "message": f"Logged book '{book.title}' by {book.author or 'Unknown'}.",
-        "book_id": book.id,
-        "status": book.status,
-    }
-
-
-@sync_to_async
-def update_book_progress(
-    book_id: int,
-    progress: int,
-    status: str | None = None,
-    rating: int | None = None,
-    notes: str | None = None,
-) -> dict[str, Any]:
-    """
-    Update reading progress, status, rating, or lesson notes on a book.
-
-    Args:
-        book_id: ID of the Book
-        progress: Current page / chapter progress
-        status: Optional explicit status ('READING', 'COMPLETED', 'ON_HOLD', 'DROPPED', 'PLAN_TO_READ')
-        rating: Optional rating 1-10
-        notes: Optional reflection / notes update
-    """
-    try:
-        book = Book.objects.get(pk=book_id)
-    except Book.DoesNotExist:
-        return {"success": False, "error": f"Book with ID {book_id} not found."}
-
-    prev_progress = book.progress
-    prev_status = book.status
-    prev_notes = book.notes or ""
-
-    book.progress = progress
-    if status:
-        s_val = status.upper().strip()
-        if s_val in BookStatus.values:
-            book.status = s_val
-    else:
-        if book.status == BookStatus.PLAN_TO_READ and progress > 0:
-            book.status = BookStatus.READING
-        if book.total_pages and progress >= book.total_pages and book.status == BookStatus.READING:
-            book.status = BookStatus.COMPLETED
-            if not book.finish_date:
-                book.finish_date = date.today()
-
-    if rating is not None:
-        book.rating = rating
-    if notes is not None:
-        book.notes = notes.strip()
-    book.save()
-    record_book_activity(
-        book,
-        prev_progress=prev_progress,
-        prev_status=prev_status,
-        prev_notes=prev_notes,
-    )
-
-    return {
-        "success": True,
-        "message": f"Updated book '{book.title}' progress to {book.progress}/{book.total_pages or '?'}.",
-        "status": book.status,
-        "progress": book.progress,
-        "rating": book.rating,
-    }
-
-
-@sync_to_async
-def update_book(
-    book_id: int,
-    title: str | None = None,
-    author: str | None = None,
-    status: str | None = None,
-    total_pages: int | None = None,
-    progress: int | None = None,
-    rating: int | None = None,
-    notes: str | None = None,
-    start_date: str | None = None,
-    finish_date: str | None = None,
-    genres: list[str] | None = None,
-) -> dict[str, Any]:
-    """
-    Update details, metadata, status, rating, or reflections on a book.
-
-    Args:
-        book_id: ID of the Book
-        title: Optional new title
-        author: Optional author name
-        status: Status ('READING', 'COMPLETED', 'ON_HOLD', 'DROPPED', 'PLAN_TO_READ')
-        total_pages: Total page count
-        progress: Current page count
-        rating: Rating 1-10
-        notes: Personal reflection or lesson notes
-        start_date: 'YYYY-MM-DD'
-        finish_date: 'YYYY-MM-DD'
-        genres: Genre tags
-    """
-    try:
-        book = Book.objects.get(pk=book_id)
-    except Book.DoesNotExist:
-        return {"success": False, "error": f"Book with ID {book_id} not found."}
-
-    prev_progress = book.progress
-    prev_status = book.status
-    prev_notes = book.notes or ""
-
-    if title is not None:
-        book.title = title.strip()
-    if author is not None:
-        book.author = author.strip() if author else None
-    if total_pages is not None:
-        book.total_pages = total_pages
-    if progress is not None:
-        book.progress = progress
-    if status is not None:
-        s_val = status.upper().strip()
-        if s_val in BookStatus.values:
-            book.status = s_val
-    if rating is not None:
-        book.rating = rating
-    if notes is not None:
-        book.notes = notes.strip() if notes else None
-    if start_date is not None:
-        book.start_date = start_date or None
-    if finish_date is not None:
-        book.finish_date = finish_date or None
-
-    book.save()
-    record_book_activity(
-        book,
-        prev_progress=prev_progress,
-        prev_status=prev_status,
-        prev_notes=prev_notes,
-    )
-
-    if genres is not None:
-        genre_objs = _get_or_create_genres(genres)
-        book.genres.set(genre_objs)
-
-    return {
-        "success": True,
-        "message": f"Updated book '{book.title}'.",
-        "book_id": book.id,
-        "status": book.status,
-    }
-
-
 @sync_to_async
 def delete_journal_entry(target_type: str, target_id: int) -> dict[str, Any]:
     """
     Delete an entry from your journal by type and ID.
-    Supports: series, season, movie, episode_note, rewatch, character, book.
+    Supports: series, season, movie, episode_note, rewatch, character.
 
     Args:
-        target_type: One of 'series', 'season', 'movie', 'episode_note', 'rewatch', 'character', 'book'
+        target_type: One of 'series', 'season', 'movie', 'episode_note', 'rewatch', 'character'
         target_id: ID of the record to delete
     """
     norm_type = target_type.lower().strip()
@@ -1347,7 +1085,6 @@ def delete_journal_entry(target_type: str, target_id: int) -> dict[str, Any]:
         "episode_note": EpisodeNote,
         "rewatch": Rewatch,
         "character": FavoriteCharacter,
-        "book": Book,
     }
     if norm_type not in type_map:
         return {
@@ -1374,15 +1111,14 @@ def delete_journal_entry(target_type: str, target_id: int) -> dict[str, Any]:
 @sync_to_async
 def lookup_external_metadata(query: str, media_type: str = "anime") -> list[dict[str, Any]]:
     """
-    Look up external metadata from MyAnimeList (via Jikan) or OpenLibrary without leaving the agent.
+    Look up external metadata from MyAnimeList (via Jikan) without leaving the agent.
 
     Args:
-        query: Search term (e.g. 'Frieren', 'Steins;Gate', 'Marcus Aurelius')
-        media_type: 'anime', 'character', or 'book'
+        query: Search term (e.g. 'Frieren', 'Steins;Gate', 'Okabe Rintarou')
+        media_type: 'anime' or 'character'
     """
     from animeLog.services.metadata_lookup import (
         search_anime_metadata,
-        search_book_metadata,
         search_character_metadata,
     )
 
@@ -1391,8 +1127,6 @@ def lookup_external_metadata(query: str, media_type: str = "anime") -> list[dict
         return search_anime_metadata(query)
     elif m_norm == "character":
         return search_character_metadata(query)
-    elif m_norm == "book":
-        return search_book_metadata(query)
     return []
 
 
@@ -1498,18 +1232,16 @@ def smart_log_anime(
 def get_taste_and_lessons_synthesis() -> dict[str, Any]:
     """
     Synthesize user's taste profile, studio affinities, top genres, rating distribution,
-    and all philosophical reflection notes across anime and literature.
+    and all philosophical reflection notes across anime.
     """
     from django.db.models import Avg, Count, F
 
     top_genres = list(
         Genre.objects.annotate(
             anime_count=Count("anime_series", distinct=True),
-            book_count=Count("books", distinct=True),
         )
-        .annotate(total_usage=F("anime_count") + F("book_count"))
-        .order_by("-total_usage")[:8]
-        .values("name", "anime_count", "book_count")
+        .order_by("-anime_count")[:8]
+        .values("name", "anime_count")
     )
 
     top_studios = list(
@@ -1523,7 +1255,6 @@ def get_taste_and_lessons_synthesis() -> dict[str, Any]:
     )
 
     avg_season_rating = AnimeSeason.objects.filter(rating__isnull=False).aggregate(Avg("rating"))["rating__avg"]
-    avg_book_rating = Book.objects.filter(rating__isnull=False).aggregate(Avg("rating"))["rating__avg"]
 
     all_lessons = []
     for s in AnimeSeason.objects.exclude(notes__isnull=True).exclude(notes="").select_related("series"):
@@ -1536,8 +1267,6 @@ def get_taste_and_lessons_synthesis() -> dict[str, Any]:
             "rating": en.rating,
             "takeaway": en.note,
         })
-    for b in Book.objects.exclude(notes__isnull=True).exclude(notes=""):
-        all_lessons.append({"source": f"Book: {b.title} by {b.author or 'Unknown'}", "rating": b.rating, "takeaway": b.notes})
     for r in Rewatch.objects.exclude(notes__isnull=True).exclude(notes=""):
         all_lessons.append({"source": f"Rewatch: {r.release_title}", "rating": r.rating, "takeaway": r.notes})
     for c in FavoriteCharacter.objects.exclude(why__isnull=True).exclude(why="").select_related("series"):
@@ -1548,8 +1277,7 @@ def get_taste_and_lessons_synthesis() -> dict[str, Any]:
             "top_genres": top_genres,
             "top_studios": top_studios,
             "average_season_rating": round(avg_season_rating, 2) if avg_season_rating else None,
-            "average_book_rating": round(avg_book_rating, 2) if avg_book_rating else None,
-            "total_titles": AnimeSeries.objects.count() + Book.objects.count(),
+            "total_titles": AnimeSeries.objects.count(),
             "total_rewatch_passes": Rewatch.objects.count(),
             "total_characters_kept": FavoriteCharacter.objects.count(),
         },
