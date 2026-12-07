@@ -12,6 +12,7 @@ import { keyOf, RankingList, UnrankedList } from '../ui/RankingList';
 import { Async, ErrorState } from '../ui/states';
 import { useToast } from '../ui/Toast';
 import './board.css';
+import { SLOT, bg, sized } from '../ui/images';
 
 /** The slice in the URL: ?genre=, ?series= or ?list= (one at a time). */
 export function sliceFrom(params: URLSearchParams): RankSlice {
@@ -219,7 +220,7 @@ function AddToList({ kind, list, members }: { kind: RankKindSlug; list: RankList
                   {target.image_url ? (
                     <span
                       className="board-thumb im"
-                      style={{ backgroundImage: `url(${target.image_url})` }}
+                      style={bg(sized(target.image_url, SLOT.thumb))}
                       aria-hidden="true"
                     />
                   ) : (

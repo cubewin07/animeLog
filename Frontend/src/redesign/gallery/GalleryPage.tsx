@@ -11,6 +11,7 @@ import { Async } from '../ui/states';
 import { AddImagesDialog } from './AddImagesDialog';
 import { altOf, ownerOf, useGalleryViewer } from './useGalleryViewer';
 import './gallery.css';
+import { SLOT, bg, sized } from '../ui/images';
 
 const SOURCES: { key: 'all' | GallerySource; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -102,7 +103,7 @@ export function GalleryPage() {
               aria-current={series === s.id ? 'page' : undefined}
             >
               {cover ? (
-                <span className="picker-cover im" style={{ backgroundImage: `url(${cover})` }} aria-hidden="true" />
+                <span className="picker-cover im" style={bg(sized(cover, SLOT.thumb))} aria-hidden="true" />
               ) : (
                 <span className="picker-cover hold" aria-hidden="true" />
               )}
@@ -156,7 +157,12 @@ export function GalleryPage() {
                         onClick={() => viewer.show(items, i)}
                       >
                         {item.thumb_url ? (
-                          <img src={item.thumb_url} alt="" loading="lazy" />
+                          <img
+                            src={sized(item.thumb_url, SLOT.tile) ?? undefined}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                          />
                         ) : (
                           <span className="masonry-missing hold">No file</span>
                         )}

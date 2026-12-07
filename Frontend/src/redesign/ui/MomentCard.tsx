@@ -3,6 +3,7 @@ import type { Moment } from '../api/types';
 import { formatTimestamp, whereFrom, whoOf } from './format';
 import { KIND_INFO, KindLabel } from './kinds';
 import './momentCard.css';
+import { SLOT, sized, useLazyBackground } from './images';
 
 interface MomentCardProps {
   moment: Moment;
@@ -20,7 +21,12 @@ function Picture({ moment }: { moment: Moment }) {
       </span>
     );
   }
-  return <span className="mc-image im" style={{ backgroundImage: `url(${first.thumb_url})` }} aria-hidden="true" />;
+  return <LazyPicture url={sized(first.thumb_url, SLOT.card)} />;
+}
+
+function LazyPicture({ url }: { url: string | null }) {
+  const [ref, style] = useLazyBackground<HTMLSpanElement>(url);
+  return <span ref={ref} className="mc-image im" style={style} aria-hidden="true" />;
 }
 
 /** The three moment cards: scene, line, character moment (DESIGN §6 Moment cards). */
@@ -35,7 +41,9 @@ export function MomentCard({ moment, onOpen }: MomentCardProps) {
 
   return (
     <button type="button" className={`moment-card ${kindClass}`} aria-label={label} onClick={() => onOpen(moment)}>
-      <span className={`mc-frame ${moment.kind === 'CHARACTER' ? 'ratio-portrait' : 'ratio-frame'}${hasImage ? '' : ' no-image'}`}>
+      <span
+        className={`mc-frame ${moment.kind === 'CHARACTER' ? 'ratio-portrait' : 'ratio-frame'}${hasImage ? '' : ' no-image'}`}
+      >
         <Picture moment={moment} />
         {moment.kind === 'SCENE' && time && <span className="mc-chip is-time num">{time}</span>}
         {extra > 0 && <span className="mc-chip is-more">+{extra}</span>}
@@ -52,7 +60,9 @@ export function MomentCard({ moment, onOpen }: MomentCardProps) {
         {moment.kind !== 'LINE' && <span className="mc-text">{moment.text}</span>}
         {/* The nameplate already names the show. */}
         {moment.kind === 'CHARACTER' ? (
-          moment.episode_number ? <small>Ep {moment.episode_number}</small> : null
+          moment.episode_number ? (
+            <small>Ep {moment.episode_number}</small>
+          ) : null
         ) : (
           <small>{where}</small>
         )}

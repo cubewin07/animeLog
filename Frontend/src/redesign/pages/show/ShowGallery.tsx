@@ -5,6 +5,7 @@ import { altOf, useGalleryViewer } from '../../gallery/useGalleryViewer';
 import { useUpload } from '../../gallery/useUpload';
 import { Dropzone } from '../../ui/Dropzone';
 import { Async } from '../../ui/states';
+import { ImageTile } from '../../ui/ImageTile';
 
 /** Every image of the show and its moments. Drop, paste or pick to add; open one to make it the cover. */
 export function ShowGallery({ series }: { series: Series }) {
@@ -27,16 +28,13 @@ export function ShowGallery({ series }: { series: Series }) {
         {(data) => (
           <div className="tiles">
             {data.results.map((item, i) => (
-              <button
+              <ImageTile
                 key={`${item.id}-${i}`}
-                type="button"
-                className="tile im"
-                style={item.thumb_url ? { backgroundImage: `url(${item.thumb_url})` } : undefined}
-                aria-label={altOf(item)}
-                onClick={() => viewer.show(data.results, i)}
-              >
-                {series.cover_image === item.id && <span className="tile-badge">Cover</span>}
-              </button>
+                url={item.thumb_url}
+                label={altOf(item)}
+                badge={series.cover_image === item.id ? 'Cover' : null}
+                onOpen={() => viewer.show(data.results, i)}
+              />
             ))}
           </div>
         )}

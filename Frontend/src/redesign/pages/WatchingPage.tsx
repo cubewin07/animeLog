@@ -17,6 +17,7 @@ import { useMomentOpener } from '../moments/useMomentOpener';
 import { MomentCard, MomentGrid } from '../ui/MomentCard';
 import { Async } from '../ui/states';
 import './watching.css';
+import { SLOT, bg, sized } from '../ui/images';
 
 function isOpenFor(session: WatchSession | null | undefined, release: Release) {
   if (!session) return false;
@@ -36,7 +37,7 @@ function ContinueCard({ release, session }: { release: Release; session: WatchSe
       {cover && (
         <span
           className="cw-image im"
-          style={{ backgroundImage: `url(${cover})` }}
+          style={bg(sized(cover, SLOT.hero))}
           role="img"
           aria-label={`${release.series.title} cover`}
         />

@@ -8,6 +8,7 @@ import { computeProgression } from '../data/progression';
 import type { ActivityEvent, AnimeSeries, FavoriteCharacter, Rewatch } from '../data/progression/journal';
 import { Async } from '../ui/states';
 import './notes.css';
+import { SLOT, bg, sized } from '../ui/images';
 
 const FILTERS = [
   { key: 'all', label: 'All' },
@@ -79,7 +80,7 @@ export function NotesPage() {
                     <Link
                       to={note.kind === 'episode' ? `/show/${note.series.id}/episodes` : `/show/${note.series.id}`}
                       className={`note-cover ${note.series.cover ? 'im' : 'hold'}`}
-                      style={note.series.cover ? { backgroundImage: `url(${note.series.cover})` } : undefined}
+                      style={bg(sized(note.series.cover, SLOT.small))}
                       aria-label={`Open ${note.series.title}`}
                     />
                     <div>

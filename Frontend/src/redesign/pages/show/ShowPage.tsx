@@ -24,6 +24,7 @@ import { ShowGallery } from './ShowGallery';
 import { ShowMoments } from './ShowMoments';
 import { ShowOverview } from './ShowOverview';
 import './show.css';
+import { SLOT, bg, sized } from '../../ui/images';
 
 const TABS = ['overview', 'episodes', 'moments', 'gallery'] as const;
 type Tab = (typeof TABS)[number];
@@ -96,7 +97,7 @@ function Hero({ series }: { series: Series }) {
       {cover ? (
         <div
           className="show-hero-cover im"
-          style={{ backgroundImage: `url(${cover})` }}
+          style={bg(sized(cover, SLOT.hero))}
           role="img"
           aria-label={`${series.title} cover`}
         />

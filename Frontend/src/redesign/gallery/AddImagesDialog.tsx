@@ -8,6 +8,7 @@ import { countImages, imageFiles } from '../ui/files';
 import { CloseIcon } from '../ui/icons';
 import { useUpload } from './useUpload';
 import '../moments/editor.css';
+import { SLOT, bg, sized } from '../ui/images';
 
 interface Picked {
   key: string;
@@ -136,7 +137,7 @@ export function AddImagesDialog({ files, series: initial, onClose, onSaved }: Ad
               }}
             >
               {cover ? (
-                <span className="picker-cover im" style={{ backgroundImage: `url(${cover})` }} aria-hidden="true" />
+                <span className="picker-cover im" style={bg(sized(cover, SLOT.thumb))} aria-hidden="true" />
               ) : (
                 <span className="picker-cover hold" aria-hidden="true" />
               )}
@@ -164,11 +165,7 @@ export function AddImagesDialog({ files, series: initial, onClose, onSaved }: Ad
                 onClick={() => setCharacter(c.id)}
               >
                 {c.image_url ? (
-                  <span
-                    className="chip-face im"
-                    style={{ backgroundImage: `url(${c.image_url})` }}
-                    aria-hidden="true"
-                  />
+                  <span className="chip-face im" style={bg(sized(c.image_url, SLOT.small))} aria-hidden="true" />
                 ) : (
                   <span className="chip-face hold" aria-hidden="true" />
                 )}

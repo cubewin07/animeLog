@@ -3,6 +3,7 @@ import type { RankTarget, TargetKey } from '../api/types';
 import { ordinal } from './format';
 import { ArrowDownIcon, ArrowUpIcon, CloseIcon, GripIcon } from './icons';
 import './ranking.css';
+import { SLOT, sized, useLazyBackground } from './images';
 
 export interface RankingEntry {
   rank: number;
@@ -32,6 +33,7 @@ interface RankingListProps {
 export const keyOf = (target: TargetKey) => `${target.type}-${target.id}`;
 
 function Thumb({ target, large }: { target: RankTarget; large: boolean }) {
+  const [ref, style] = useLazyBackground<HTMLSpanElement>(sized(target.image_url, SLOT.thumb));
   const shape =
     target.type === 'character' || target.moment_kind === 'CHARACTER'
       ? 'is-portrait'
@@ -40,9 +42,7 @@ function Thumb({ target, large }: { target: RankTarget; large: boolean }) {
         : 'is-cover';
   const className = `rank-thumb ${shape}${large ? ' is-large' : ''}`;
   if (!target.image_url) return <span className={`${className} hold`} aria-hidden="true" />;
-  return (
-    <span className={`${className} im`} style={{ backgroundImage: `url(${target.image_url})` }} aria-hidden="true" />
-  );
+  return <span ref={ref} className={`${className} im`} style={style} aria-hidden="true" />;
 }
 
 function PlaceSlot({ index, onPlaceAt, title }: { index: number; onPlaceAt?: (index: number) => void; title: string }) {

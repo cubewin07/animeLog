@@ -17,6 +17,7 @@ import { useToast } from '../ui/Toast';
 import { FinishedShow } from './FinishedShow';
 import { NotFound } from './PlacePage';
 import './watching.css';
+import { SLOT, bg, sized } from '../ui/images';
 
 const KEYS: Record<string, MomentKind> = { s: 'SCENE', l: 'LINE', c: 'CHARACTER' };
 
@@ -198,7 +199,7 @@ function OpenSession({ session, release }: { session: WatchSession; release: Rel
         {cover ? (
           <span
             className="session-cover im"
-            style={{ backgroundImage: `url(${cover})` }}
+            style={bg(sized(cover, SLOT.hero))}
             role="img"
             aria-label={`${session.series_title} cover`}
           />

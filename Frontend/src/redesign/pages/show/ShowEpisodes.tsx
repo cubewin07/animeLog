@@ -7,6 +7,7 @@ import { Dialog } from '../../ui/Dialog';
 import { MomentCard, MomentGrid } from '../../ui/MomentCard';
 import { Async } from '../../ui/states';
 import { AddButtons } from '../../moments/AddButtons';
+import { SLOT, bg, sized } from '../../ui/images';
 
 /** A moment saved without a season belongs to the show's only season, if it has just one. */
 export function inSeason(moment: Moment, season: Season, series: Series) {
@@ -96,10 +97,7 @@ function SeasonTiles({
             aria-label={label}
             onClick={() => onOpen(episode)}
           >
-            <span
-              className={`episode-frame${picture ? ' im' : ''}`}
-              style={picture ? { backgroundImage: `url(${picture})` } : undefined}
-            >
+            <span className={`episode-frame${picture ? ' im' : ''}`} style={bg(sized(picture, SLOT.frame))}>
               <span className="episode-number num">{episode}</span>
               {saved.length > 0 && <span className="episode-count num">{saved.length}</span>}
             </span>

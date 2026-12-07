@@ -18,6 +18,7 @@ import { useApi } from '../data/useApi';
 import { AddShowDialog } from '../titles/AddShowDialog';
 import { Async } from '../ui/states';
 import './library.css';
+import { SLOT, sized, useLazyBackground } from '../ui/images';
 
 type Filter = 'all' | 'watching' | 'finished';
 type Sort = 'rank' | 'score' | 'az';
@@ -40,12 +41,14 @@ function ShowCard({ series, rank, moments }: { series: Series; rank: number | nu
   const status = showStatus(series);
   const watching = releasesOf(series).find((release) => statusOf(release) === WATCHING);
   const { watched, total } = episodeCounts(series);
+  const [ref, style] = useLazyBackground<HTMLSpanElement>(sized(cover, SLOT.wall));
 
   return (
     <Link className="show-card" to={`/show/${series.id}`}>
       <span
+        ref={ref}
         className={`show-card-cover ${cover ? 'im' : 'hold'}`}
-        style={cover ? { backgroundImage: `url(${cover})` } : undefined}
+        style={style}
         role="img"
         aria-label={`${series.title} cover`}
       >

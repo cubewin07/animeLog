@@ -10,6 +10,8 @@ import { useMomentOpener } from '../../moments/useMomentOpener';
 import { MomentCard, MomentGrid } from '../../ui/MomentCard';
 import { Async } from '../../ui/states';
 import { ShowReleases } from './ShowReleases';
+import { ImageTile } from '../../ui/ImageTile';
+import { SLOT, bg, sized } from '../../ui/images';
 
 /** Ranked moments first (best rank on top), then the newest. */
 export function bestMoments(moments: Moment[], count: number) {
@@ -51,7 +53,7 @@ function Characters({ series }: { series: Series }) {
         {people.map((person) => (
           <Link key={person.id} className="char-chip" to={`/character/${person.id}`}>
             {person.image_url ? (
-              <span className="im" style={{ backgroundImage: `url(${person.image_url})` }} aria-hidden="true" />
+              <span className="im" style={bg(sized(person.image_url, SLOT.small))} aria-hidden="true" />
             ) : (
               <span className="hold" aria-hidden="true">
                 No portrait
@@ -81,16 +83,13 @@ function GalleryPreview({ series }: { series: Series }) {
         {(data) => (
           <div className="tiles">
             {data.results.slice(0, 5).map((item, i) => (
-              <button
+              <ImageTile
                 key={`${item.id}-${i}`}
-                type="button"
-                className="tile im"
-                style={item.thumb_url ? { backgroundImage: `url(${item.thumb_url})` } : undefined}
-                aria-label={`Open image ${i + 1}`}
-                onClick={() => viewer.show(data.results, i)}
-              >
-                {series.cover_image === item.id && <span className="tile-badge">Cover</span>}
-              </button>
+                url={item.thumb_url}
+                label={`Open image ${i + 1}`}
+                badge={series.cover_image === item.id ? 'Cover' : null}
+                onOpen={() => viewer.show(data.results, i)}
+              />
             ))}
             <AddImagesTile onFiles={(files) => void upload(files, { series: series.id }, series.title)} />
           </div>

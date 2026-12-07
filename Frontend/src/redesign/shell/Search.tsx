@@ -9,6 +9,7 @@ import { ErrorState } from '../ui/states';
 import { highlight, toOptions, type SearchOption } from './searchModel';
 import { isTyping } from '../ui/keys';
 import './search.css';
+import { SLOT, bg, sized } from '../ui/images';
 
 function useDebounced(value: string, delay: number) {
   const [debounced, setDebounced] = useState(value);
@@ -22,11 +23,12 @@ function useDebounced(value: string, delay: number) {
 function Marked({ text, query }: { text: string; query: string }) {
   return (
     <>
-      {highlight(text, query).map((part, i) => (part.match ? <mark key={i}>{part.text}</mark> : <span key={i}>{part.text}</span>))}
+      {highlight(text, query).map((part, i) =>
+        part.match ? <mark key={i}>{part.text}</mark> : <span key={i}>{part.text}</span>
+      )}
     </>
   );
 }
-
 
 /** Top-bar search (DESIGN §6 Search). `/` or ⌘K focuses it from anywhere. */
 export function Search() {
@@ -122,7 +124,9 @@ export function Search() {
       {showing && (
         <div className="search-results" id={listId} role="listbox" aria-label="Search results">
           {results.pending && <p className="search-note">Searching…</p>}
-          {results.error !== undefined && !results.data && <ErrorState error={results.error} onRetry={() => void results.reload()} />}
+          {results.error !== undefined && !results.data && (
+            <ErrorState error={results.error} onRetry={() => void results.reload()} />
+          )}
           {results.data && options.length === 0 && <p className="search-note">Nothing matches “{term}”</p>}
           {options.map((option, index) => {
             const heading = option.group !== lastGroup ? option.group : null;
@@ -143,7 +147,11 @@ export function Search() {
                   onClick={() => go(option)}
                 >
                   {option.image ? (
-                    <span className={`search-thumb is-${option.shape} im`} style={{ backgroundImage: `url(${option.image})` }} aria-hidden="true" />
+                    <span
+                      className={`search-thumb is-${option.shape} im`}
+                      style={bg(sized(option.image, SLOT.small))}
+                      aria-hidden="true"
+                    />
                   ) : (
                     <span className={`search-thumb is-${option.shape} hold`} aria-hidden="true" />
                   )}

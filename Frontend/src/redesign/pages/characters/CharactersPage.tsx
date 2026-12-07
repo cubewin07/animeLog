@@ -8,6 +8,7 @@ import { Async } from '../../ui/states';
 import { NewCharacterDialog } from './NewCharacterDialog';
 import '../library.css';
 import './characters.css';
+import { SLOT, sized, useLazyBackground } from '../../ui/images';
 
 type Sort = 'rank' | 'most' | 'az';
 
@@ -35,11 +36,13 @@ function plural(n: number, word: string) {
 }
 
 export function CharacterCard({ person, counts }: { person: Character; counts: CharacterCounts }) {
+  const [ref, style] = useLazyBackground<HTMLSpanElement>(sized(person.image_url, SLOT.wall));
   return (
     <Link className="show-card is-portrait" to={`/character/${person.id}`}>
       <span
+        ref={ref}
         className={`show-card-cover ${person.image_url ? 'im' : 'hold'}`}
-        style={person.image_url ? { backgroundImage: `url(${person.image_url})` } : undefined}
+        style={style}
         role="img"
         aria-label={person.name}
       >

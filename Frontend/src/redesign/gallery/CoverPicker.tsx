@@ -9,6 +9,7 @@ import { Async } from '../ui/states';
 import { useToast } from '../ui/Toast';
 import { refreshPictures } from './useGalleryViewer';
 import './gallery.css';
+import { SLOT, bg, sized } from '../ui/images';
 
 /** Pick the cover from the show's gallery, or add images to pick from. */
 export function CoverPicker({ series }: { series: Series }) {
@@ -44,7 +45,7 @@ export function CoverPicker({ series }: { series: Series }) {
                   key={item.id}
                   type="button"
                   className="pick-tile im"
-                  style={item.thumb_url ? { backgroundImage: `url(${item.thumb_url})` } : undefined}
+                  style={bg(sized(item.thumb_url, SLOT.pick))}
                   aria-pressed={chosen}
                   aria-label={chosen ? 'The cover' : `Use image ${item.title || item.id} as the cover`}
                   disabled={busy}

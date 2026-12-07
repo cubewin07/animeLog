@@ -18,6 +18,8 @@ import { NotFound } from '../PlacePage';
 import '../show/show.css';
 import '../../gallery/gallery.css';
 import '../../moments/addButtons.css';
+import { ImageTile } from '../../ui/ImageTile';
+import { SLOT, bg, sized } from '../../ui/images';
 
 const TABS = ['overview', 'moments', 'gallery'] as const;
 type Tab = (typeof TABS)[number];
@@ -75,7 +77,7 @@ function PortraitDialog({ person, onClose }: { person: CharacterOverview; onClos
                   key={`${item.id}-${i}`}
                   type="button"
                   className="pick-tile im"
-                  style={item.thumb_url ? { backgroundImage: `url(${item.thumb_url})` } : undefined}
+                  style={bg(sized(item.thumb_url, SLOT.pick))}
                   aria-pressed={chosen}
                   aria-label={chosen ? 'The portrait' : `Use ${altOf(item)} as the portrait`}
                   disabled={busy}
@@ -105,7 +107,7 @@ function Hero({ person }: { person: CharacterOverview }) {
       {person.image_url ? (
         <div
           className="show-hero-cover is-portrait im"
-          style={{ backgroundImage: `url(${person.image_url})` }}
+          style={bg(sized(person.image_url, SLOT.hero))}
           role="img"
           aria-label={`${person.name} portrait`}
         />
@@ -173,16 +175,13 @@ function GalleryTiles({ person, all }: { person: CharacterOverview; all: boolean
               {all && items.length === 0 && <p className="empty">No images of {person.name} yet.</p>}
               <div className="tiles">
                 {items.map((item, i) => (
-                  <button
+                  <ImageTile
                     key={`${item.id}-${i}`}
-                    type="button"
-                    className="tile im"
-                    style={item.thumb_url ? { backgroundImage: `url(${item.thumb_url})` } : undefined}
-                    aria-label={altOf(item)}
-                    onClick={() => viewer.show(data.results, i)}
-                  >
-                    {person.cover_image === item.id && <span className="tile-badge">Portrait</span>}
-                  </button>
+                    url={item.thumb_url}
+                    label={altOf(item)}
+                    badge={person.cover_image === item.id ? 'Portrait' : null}
+                    onOpen={() => viewer.show(data.results, i)}
+                  />
                 ))}
                 {!all && <AddImagesTile onFiles={save} />}
               </div>

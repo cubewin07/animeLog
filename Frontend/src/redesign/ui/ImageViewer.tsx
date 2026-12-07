@@ -4,6 +4,7 @@ import { Dialog } from './Dialog';
 import { ChevronLeftIcon, ChevronRightIcon } from './icons';
 import { isTyping } from './keys';
 import './imageViewer.css';
+import { SLOT, bg, sized } from './images';
 
 export interface ViewerImage {
   id: number;
@@ -46,7 +47,11 @@ export function ImageViewer({ images, startIndex = 0, onClose, title = 'Image', 
       <div className="viewer-layout">
         <div>
           <div className="viewer-stage">
-            {image.url ? <img src={image.url} alt={image.alt} /> : <p className="viewer-missing">This image has no file.</p>}
+            {image.url ? (
+              <img src={image.url} alt={image.alt} />
+            ) : (
+              <p className="viewer-missing">This image has no file.</p>
+            )}
             {count > 1 && (
               <>
                 <button
@@ -75,7 +80,7 @@ export function ImageViewer({ images, startIndex = 0, onClose, title = 'Image', 
                   key={item.id}
                   type="button"
                   className="viewer-thumb im"
-                  style={item.thumbUrl ? { backgroundImage: `url(${item.thumbUrl})` } : undefined}
+                  style={bg(sized(item.thumbUrl, SLOT.small))}
                   aria-label={`Image ${i + 1}: ${item.alt}`}
                   aria-current={i === index ? 'true' : undefined}
                   onClick={() => setIndex(i)}
