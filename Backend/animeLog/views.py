@@ -49,6 +49,7 @@ from .services.activity import (
     record_release_activity,
     record_rewatch_activity,
 )
+from .services.progress import ProgressError, apply_progress_delta
 
 
 def _update_release_progress(
@@ -75,62 +76,21 @@ def _update_release_progress(
 
     with transaction.atomic():
         release = get_object_or_404(model.objects.select_for_update(), pk=pk)
-        current_progress = getattr(release, progress_field)
-        prev_status = release.status
-        total = getattr(release, total_field)
-        new_progress = current_progress + delta
-
-        if new_progress < 0:
-            return Response(
-                {response_field: "Progress cannot be negative."},
-                status=status.HTTP_400_BAD_REQUEST,
+        try:
+            apply_progress_delta(
+                release,
+                delta,
+                progress_field=progress_field,
+                total_field=total_field,
+                response_field=response_field,
+                total_label=total_label,
+                planned_status=planned_status,
+                active_status=active_status,
+                completed_status=completed_status,
+                record_activity_fn=record_activity_fn,
             )
-
-        if total is not None and new_progress > total:
-            return Response(
-                {
-                    response_field: (
-                        f"Progress ({new_progress}) cannot exceed {total_label} ({total})."
-                    )
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        setattr(release, progress_field, new_progress)
-        changed_fields = [progress_field]
-
-        if release.status == planned_status and new_progress > 0:
-            release.status = active_status
-            changed_fields.append("status")
-
-        if total is not None and new_progress >= total and release.status == active_status:
-            release.status = completed_status
-            changed_fields.append("status")
-            if not release.finish_date:
-                release.finish_date = date.today()
-                changed_fields.append("finish_date")
-
-        # Stepping back from completion reopens the entry, which is what makes Undo work.
-        # A finish date set today came from reaching the end just now; an older one is history.
-        elif (
-            delta < 0
-            and release.status == completed_status
-            and (total is None or new_progress < total)
-        ):
-            release.status = active_status
-            changed_fields.append("status")
-            if release.finish_date == date.today():
-                release.finish_date = None
-                changed_fields.append("finish_date")
-
-        release.save(update_fields=list(dict.fromkeys(changed_fields)))
-        record_activity_fn(
-            release,
-            prev_progress=current_progress,
-            prev_status=prev_status,
-            prev_notes=release.notes or "",
-            progress_delta=delta,
-        )
+        except ProgressError as exc:
+            return Response({exc.field: exc.message}, status=status.HTTP_400_BAD_REQUEST)
 
     return Response(viewset.get_serializer(release).data, status=status.HTTP_200_OK)
 
