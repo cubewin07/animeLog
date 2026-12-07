@@ -6,7 +6,7 @@ along with resources and prompts conforming to the Streamable HTTP standard.
 """
 
 from mcp.server import MCPServer
-from . import tools, resources, prompts
+from . import moment_tools, tools, resources, prompts
 
 # Create the MCP Server instance
 mcp_server = MCPServer(
@@ -17,6 +17,8 @@ mcp_server = MCPServer(
         "and life lessons learned from watching anime and reading books. "
         "Help the user log franchises, record seasons and movies, update watching/reading progress, "
         "save memorable quotes and lessons in notes, record rewatch passes, and catalog favorite characters. "
+        "Save scenes, lines and character moments with add_moment, run the episode clock with "
+        "start_watch_session / finish_watch_session, and keep rankings with get_ranking / place_in_ranking. "
         "Always search first if you are unsure if a series or book already exists."
     ),
     version="1.1.0",
@@ -64,6 +66,16 @@ mcp_server.add_tool(tools.update_book_progress)
 
 # Unified Deletion
 mcp_server.add_tool(tools.delete_journal_entry)
+
+# Moments, the episode clock and rankings
+mcp_server.add_tool(moment_tools.add_moment)
+mcp_server.add_tool(moment_tools.list_moments)
+mcp_server.add_tool(moment_tools.start_watch_session)
+mcp_server.add_tool(moment_tools.get_current_watch_session)
+mcp_server.add_tool(moment_tools.finish_watch_session)
+mcp_server.add_tool(moment_tools.get_ranking)
+mcp_server.add_tool(moment_tools.place_in_ranking)
+mcp_server.add_tool(moment_tools.remove_from_ranking)
 
 # ---------------------------------------------------------------------------
 # Register Resources

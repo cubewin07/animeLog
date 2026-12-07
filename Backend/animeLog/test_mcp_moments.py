@@ -1,0 +1,96 @@
+from django.test import TestCase
+
+from animeLog.mcp import moment_tools
+from animeLog.mcp.server import mcp_server
+from animeLog.models import (
+    AnimeSeason,
+    AnimeSeries,
+    AnimeStatus,
+    CaptureSource,
+    EpisodeNote,
+    FavoriteCharacter,
+    Genre,
+    Moment,
+)
+
+
+class MomentMCPToolTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = AnimeSeries.objects.create(title="Steins;Gate")
+        cls.season = AnimeSeason.objects.create(
+            series=cls.show, title="Season 1", season_number=1, total_episodes=2, progress=1,
+            status=AnimeStatus.WATCHING,
+        )
+        cls.okabe = FavoriteCharacter.objects.create(series=cls.show, name="Rintaro Okabe")
+        cls.other = AnimeSeries.objects.create(title="Frieren")
+        cls.other.genres.add(Genre.objects.create(name="Fantasy"))
+
+    async def test_add_moment_matches_and_creates_characters(self):
+        res = await moment_tools.add_moment(
+            series_id=self.show.pk, kind="line", text="El Psy Kongroo.", characters=["Okabe", "Mayuri"],
+            season_id=self.season.pk, episode_number=1, client_id="mcp-1",
+        )
+        self.assertTrue(res["success"], res)
+        self.assertEqual(sorted(res["moment"]["characters"]), ["Mayuri", "Rintaro Okabe"])
+        moment = await Moment.objects.aget(pk=res["moment"]["id"])
+        self.assertEqual((moment.kind, moment.source), ("LINE", CaptureSource.MCP))
+        again = await moment_tools.add_moment(series_id=self.show.pk, kind="line", text="x", client_id="mcp-1")
+        self.assertEqual((again["created"], again["moment"]["id"]), (False, moment.pk))
+
+    async def test_add_moment_reports_rule_errors(self):
+        res = await moment_tools.add_moment(series_id=self.show.pk, kind="scene", text="  ")
+        self.assertFalse(res["success"])
+        res = await moment_tools.add_moment(series_id=self.show.pk, kind="scene", text="Hi", image_ids=[999])
+        self.assertIn("999", res["error"])
+
+    async def test_list_moments(self):
+        await moment_tools.add_moment(series_id=self.show.pk, kind="scene", text="The microwave.")
+        await moment_tools.add_moment(series_id=self.show.pk, kind="line", text="Tuturu!")
+        res = await moment_tools.list_moments(series_id=self.show.pk, kind="scene")
+        self.assertEqual([m["text"] for m in res["moments"]], ["The microwave."])
+        res = await moment_tools.list_moments(query="tuturu")
+        self.assertEqual(len(res["moments"]), 1)
+
+    async def test_session_flow(self):
+        res = await moment_tools.start_watch_session(season_id=self.season.pk)
+        self.assertTrue(res["success"], res)
+        self.assertEqual(res["session"]["episode_number"], 2)
+        clash = await moment_tools.start_watch_session(season_id=self.season.pk)
+        self.assertFalse(clash["success"])
+        self.assertEqual(clash["open_session"]["id"], res["session"]["id"])
+        current = await moment_tools.get_current_watch_session()
+        self.assertEqual(current["session"]["id"], res["session"]["id"])
+        done = await moment_tools.finish_watch_session(episode_score=10, thought="The best finale.")
+        self.assertTrue(done["success"], done)
+        self.assertTrue(done["completed_release"])
+        note = await EpisodeNote.objects.aget(season=self.season, episode_number=2)
+        self.assertEqual(note.rating, 10)
+        self.assertIsNone((await moment_tools.get_current_watch_session())["session"])
+        self.assertFalse((await moment_tools.finish_watch_session())["success"])
+
+    async def test_rankings(self):
+        first = await moment_tools.place_in_ranking("anime", "series", self.show.pk)
+        self.assertEqual(first["rank"], 1)
+        top = await moment_tools.place_in_ranking("anime", "series", self.other.pk, rank=1)
+        self.assertEqual(top["rank"], 1)
+        res = await moment_tools.get_ranking("anime")
+        self.assertEqual([e["title"] for e in res["entries"]], ["Frieren", "Steins;Gate"])
+        res = await moment_tools.get_ranking("anime", genre="fantasy")
+        self.assertEqual([e["title"] for e in res["entries"]], ["Frieren"])
+        await moment_tools.remove_from_ranking("anime", "series", self.other.pk)
+        res = await moment_tools.get_ranking("anime")
+        self.assertEqual([(e["rank"], e["title"]) for e in res["entries"]], [(1, "Steins;Gate")])
+
+    async def test_ranking_errors(self):
+        self.assertFalse((await moment_tools.get_ranking("books"))["success"])
+        res = await moment_tools.place_in_ranking("character", "series", self.show.pk)
+        self.assertFalse(res["success"])
+        res = await moment_tools.place_in_ranking("character", "character", 999)
+        self.assertIn("999", res["error"])
+
+    def test_tools_are_registered(self):
+        names = {tool.name for tool in mcp_server._tool_manager.list_tools()}
+        self.assertTrue(
+            {"add_moment", "start_watch_session", "finish_watch_session", "get_ranking", "place_in_ranking"} <= names
+        )
