@@ -16,6 +16,7 @@
   --bg: light-dark(#f1eee6, #111214);          /* page */
   --paper: light-dark(#fbf9f4, #1b1c20);       /* raised: panels, selected list item, inputs on bg */
   --hold: light-dark(#e6e1d5, #23252a);        /* empty image holder */
+  --ink-on-hold: light-dark(#5f5c55, #9b978e); /* text in a holder. 5.1:1 light, 5.3:1 dark */
   --frame: #141416;                            /* line card without an image; image viewer stage */
 
   /* text */

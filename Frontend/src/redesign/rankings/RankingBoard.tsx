@@ -231,7 +231,13 @@ function AddToList({ kind, list, members }: { kind: RankKindSlug; list: RankList
                     {target.subtitle && <small>{target.subtitle}</small>}
                   </span>
                 </span>
-                <button type="button" className="btn" disabled={busy} onClick={() => void add(target)}>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy}
+                  aria-label={`Add ${target.title}`}
+                  onClick={() => void add(target)}
+                >
                   Add
                 </button>
               </li>

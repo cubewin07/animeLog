@@ -261,6 +261,7 @@ export function UnrankedList({ items, placing, onPlace, busy = false }: Unranked
               className={active ? 'btn btn-quiet' : 'btn'}
               disabled={busy}
               aria-pressed={active}
+              aria-label={active ? `Cancel placing ${target.title}` : `Place ${target.title}`}
               onClick={() => onPlace(active ? null : target)}
             >
               {active ? 'Cancel' : 'Place'}

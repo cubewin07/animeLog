@@ -112,12 +112,12 @@ h2 .link {
   font: 600 var(--text-quote) / var(--leading) var(--font-display);
 }
 
+/* A key: the border is quiet, the letter keeps the text's contrast. */
 kbd {
   font: var(--text-xs) var(--font-ui);
-  border: 1px solid currentColor;
+  border: 1px solid var(--rule-2);
   border-radius: var(--radius);
   padding: 0 5px;
-  opacity: 0.6;
 }
 
 mark {
@@ -319,7 +319,7 @@ mark {
   padding: var(--space-2);
   border: 1px dashed var(--rule-2);
   background: var(--hold);
-  color: var(--ink-2);
+  color: var(--ink-on-hold);
   font-size: 14px;
   text-align: center;
 }

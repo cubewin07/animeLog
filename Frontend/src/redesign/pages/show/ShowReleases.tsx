@@ -37,7 +37,12 @@ export function ShowReleases({ series }: { series: Series }) {
                 <span className="release-score num" aria-label={item.rating ? `Score ${item.rating}` : 'No score'}>
                   {item.rating ?? '—'}
                 </span>
-                <button type="button" className="btn btn-quiet" onClick={() => setEditing(release)}>
+                <button
+                  type="button"
+                  className="btn btn-quiet"
+                  aria-label={`Edit ${item.title}`}
+                  onClick={() => setEditing(release)}
+                >
                   Edit
                 </button>
               </li>

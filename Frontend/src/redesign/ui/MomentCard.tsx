@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Moment } from '../api/types';
 import { formatTimestamp, whereFrom, whoOf } from './format';
-import { KIND_INFO, KindLabel } from './kinds';
+import { KindLabel } from './kinds';
 import './momentCard.css';
 import { SLOT, sized, useLazyBackground } from './images';
 
@@ -37,16 +37,26 @@ export function MomentCard({ moment, onOpen }: MomentCardProps) {
   const time = formatTimestamp(moment.timestamp_seconds);
   const kindClass = { SCENE: 'is-scene', LINE: 'is-line', CHARACTER: 'is-character' }[moment.kind];
   const hasImage = Boolean(moment.images[0]?.thumb_url);
-  const label = [KIND_INFO[moment.kind].word, who, moment.text].filter(Boolean).join(': ');
 
   return (
-    <button type="button" className={`moment-card ${kindClass}`} aria-label={label} onClick={() => onOpen(moment)}>
+    // Named by what it shows, so the spoken name matches the visible words (WCAG 2.5.3).
+    <button type="button" className={`moment-card ${kindClass}`} onClick={() => onOpen(moment)}>
       <span
         className={`mc-frame ${moment.kind === 'CHARACTER' ? 'ratio-portrait' : 'ratio-frame'}${hasImage ? '' : ' no-image'}`}
       >
         <Picture moment={moment} />
-        {moment.kind === 'SCENE' && time && <span className="mc-chip is-time num">{time}</span>}
-        {extra > 0 && <span className="mc-chip is-more">+{extra}</span>}
+        {moment.kind === 'SCENE' && time && (
+          <span className="mc-chip is-time num">
+            <span className="visually-hidden">At </span>
+            {time}
+          </span>
+        )}
+        {extra > 0 && (
+          <span className="mc-chip is-more">
+            +{extra}
+            <span className="visually-hidden"> more {extra === 1 ? 'picture' : 'pictures'}</span>
+          </span>
+        )}
         {moment.kind === 'LINE' && <span className="mc-subtitle">{moment.text}</span>}
         {moment.kind === 'CHARACTER' && (
           <span className="mc-nameplate">

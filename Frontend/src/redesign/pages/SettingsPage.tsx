@@ -93,7 +93,7 @@ export function SettingsPage() {
         <input
           ref={picker}
           id="settings-import"
-          className="visually-hidden"
+          hidden
           type="file"
           accept="application/json,.json"
           onChange={(event) => {

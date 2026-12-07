@@ -104,6 +104,9 @@
 .mc-frame.no-image .mc-subtitle {
   bottom: 50%;
   transform: translateY(50%);
+  /* No picture behind it: plain white on --frame, no outline or shadow needed. */
+  text-shadow: none;
+  -webkit-text-stroke: 0;
 }
 
 /* Character moment: portrait, ochre inner outline, nameplate. */

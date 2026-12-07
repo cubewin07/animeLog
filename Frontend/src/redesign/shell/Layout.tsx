@@ -29,11 +29,12 @@ export function Layout({ search }: { search?: ReactNode }) {
         Skip to content
       </a>
       <header className="topbar">
-        <Link className="brand" to="/" aria-label="AnimeLog, Watching">
+        <Link className="brand" to="/">
           <span className="hanko" aria-hidden="true">
             記
           </span>
           <span className="brand-name">AnimeLog</span>
+          <span className="visually-hidden">, Watching</span>
         </Link>
         <nav className="tabs" aria-label="Main">
           {PLACES.map((place) => (

@@ -14,7 +14,14 @@ export function ImageTile({
 }) {
   const [ref, style] = useLazyBackground<HTMLButtonElement>(sized(url, SLOT.tile));
   return (
-    <button ref={ref} type="button" className="tile im" style={style} aria-label={label} onClick={onOpen}>
+    <button
+      ref={ref}
+      type="button"
+      className="tile im"
+      style={style}
+      aria-label={badge ? `${label}, ${badge}` : label}
+      onClick={onOpen}
+    >
       {badge && <span className="tile-badge">{badge}</span>}
     </button>
   );

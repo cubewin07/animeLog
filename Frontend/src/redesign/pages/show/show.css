@@ -134,8 +134,9 @@
   text-align: left;
 }
 
+/* Dimmed, but the number keeps 3:1 (large text). */
 .episode-tile.is-unwatched {
-  opacity: 0.45;
+  opacity: 0.55;
 }
 
 .episode-frame {

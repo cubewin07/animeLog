@@ -82,24 +82,27 @@ function SeasonTiles({
         const saved = moments.filter((m) => inSeason(m, season, series) && m.episode_number === episode);
         const picture = saved.flatMap((m) => m.images)[0]?.thumb_url;
         const watched = episode <= season.progress;
-        const label = [
-          `Episode ${episode}`,
-          saved.length ? `${saved.length} moment${saved.length === 1 ? '' : 's'}` : null,
-          watched ? null : 'not watched yet',
-        ]
-          .filter(Boolean)
-          .join(', ');
         return (
           <button
             key={episode}
             type="button"
             className={`episode-tile${watched ? '' : ' is-unwatched'}`}
-            aria-label={label}
             onClick={() => onOpen(episode)}
           >
+            {/* Named by its own text, with the words a screen reader needs hidden from sight (WCAG 2.5.3). */}
             <span className={`episode-frame${picture ? ' im' : ''}`} style={bg(sized(picture, SLOT.frame))}>
-              <span className="episode-number num">{episode}</span>
-              {saved.length > 0 && <span className="episode-count num">{saved.length}</span>}
+              <span className="episode-number num">
+                <span className="visually-hidden">Episode </span>
+                {episode}
+              </span>
+              {saved.length > 0 && (
+                <span className="episode-count num">
+                  <span className="visually-hidden">, </span>
+                  {saved.length}
+                  <span className="visually-hidden"> {saved.length === 1 ? 'moment' : 'moments'}</span>
+                </span>
+              )}
+              {!watched && <span className="visually-hidden">, not watched yet</span>}
             </span>
           </button>
         );
