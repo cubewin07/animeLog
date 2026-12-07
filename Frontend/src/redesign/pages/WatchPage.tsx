@@ -167,9 +167,10 @@ function OpenSession({ session, release }: { session: WatchSession; release: Rel
     setBusy(true);
     try {
       await api.sessions.discard(session.id);
-      await refreshAfterSession();
-      toast('Episode closed without saving');
+      // Leave first, so the deleted session isn't fetched again.
       navigate('/');
+      toast('Episode closed without saving');
+      await refreshAfterSession();
     } catch (error) {
       toast(describeError(error));
       setBusy(false);
