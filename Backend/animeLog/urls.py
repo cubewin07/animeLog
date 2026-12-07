@@ -1,7 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from .views_moments import MomentViewSet
+from .views_moments import MomentViewSet, WatchSessionViewSet
 
 from .views import (
     ActivityListView,
@@ -36,6 +36,7 @@ router.register(r"rewatches", RewatchViewSet, basename="rewatch")
 router.register(r"characters", FavoriteCharacterViewSet, basename="character")
 router.register(r"books", BookViewSet, basename="book")
 router.register(r"moments", MomentViewSet, basename="moment")
+router.register(r"sessions", WatchSessionViewSet, basename="watch-session")
 
 urlpatterns = [
     path("activity/", ActivityListView.as_view(), name="activity-list"),

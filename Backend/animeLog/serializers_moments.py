@@ -3,7 +3,7 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
-from .models import CaptureSource, Image, Moment, MomentKind
+from .models import AnimeMovie, AnimeSeason, CaptureSource, Image, Moment, MomentKind, WatchSession
 from .services.images import image_ref, thumb_url
 
 
@@ -138,3 +138,89 @@ MOMENT_KIND_ALIASES = {
     "character": MomentKind.CHARACTER,
     "char": MomentKind.CHARACTER,
 }
+
+
+class WatchSessionSerializer(serializers.ModelSerializer):
+    """A watch session as the app sees it. Elapsed time is worked out at read time."""
+
+    series = serializers.SerializerMethodField()
+    series_title = serializers.SerializerMethodField()
+    release_title = serializers.SerializerMethodField()
+    cover_url = serializers.SerializerMethodField()
+    total_episodes = serializers.SerializerMethodField()
+    elapsed_seconds = serializers.SerializerMethodField()
+    is_running = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = WatchSession
+        fields = [
+            "id",
+            "uuid",
+            "season",
+            "movie",
+            "series",
+            "series_title",
+            "release_title",
+            "cover_url",
+            "episode_number",
+            "total_episodes",
+            "started_at",
+            "running_since",
+            "elapsed_seconds",
+            "is_running",
+            "finished_at",
+            "episode_score",
+            "thought",
+            "source",
+            "client_id",
+        ]
+        read_only_fields = fields
+
+    def _release(self, obj):
+        return obj.season if obj.season_id else obj.movie
+
+    def get_series(self, obj):
+        return self._release(obj).series_id
+
+    def get_series_title(self, obj):
+        return self._release(obj).series.title
+
+    def get_release_title(self, obj):
+        return self._release(obj).title
+
+    def get_cover_url(self, obj):
+        release = self._release(obj)
+        image = release.cover_image or release.series.cover_image
+        return thumb_url(image) if image else None
+
+    def get_total_episodes(self, obj):
+        return obj.season.total_episodes if obj.season_id else None
+
+    def get_elapsed_seconds(self, obj):
+        return obj.elapsed()
+
+
+class StartSessionSerializer(serializers.Serializer):
+    season = serializers.PrimaryKeyRelatedField(queryset=AnimeSeason.objects.select_related("series"), required=False, allow_null=True)
+    movie = serializers.PrimaryKeyRelatedField(queryset=AnimeMovie.objects.select_related("series"), required=False, allow_null=True)
+    episode_number = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    source = serializers.ChoiceField(choices=CaptureSource.choices, default=CaptureSource.MANUAL)
+    client_id = serializers.CharField(max_length=64, required=False, allow_null=True, allow_blank=True)
+
+    def validate(self, attrs):
+        season, movie = attrs.get("season"), attrs.get("movie")
+        if bool(season) == bool(movie):
+            raise serializers.ValidationError({"season": "Pick a season episode or a movie."})
+        if season is not None and attrs.get("episode_number") is None:
+            # Default to the next episode after current progress.
+            next_episode = season.progress + 1
+            if season.total_episodes is not None and next_episode > season.total_episodes:
+                raise serializers.ValidationError({"episode_number": "This season is already finished. Which episode?"})
+            attrs["episode_number"] = next_episode
+        return attrs
+
+
+class FinishSessionSerializer(serializers.Serializer):
+    episode_score = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=10)
+    thought = serializers.CharField(required=False, allow_blank=True, default="")
+    advance_progress = serializers.BooleanField(required=False, default=True)
