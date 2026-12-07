@@ -426,3 +426,28 @@ class RankListSerializer(serializers.ModelSerializer):
     def get_item_count(self, obj):
         count = getattr(obj, "item_count", None)
         return count if count is not None else obj.items.count()
+
+
+# --- Gallery --------------------------------------------------------------
+
+
+class GalleryUploadSerializer(serializers.Serializer):
+    """+ Add images: files, the show they're from, and optionally one of its characters."""
+
+    files = serializers.ListField(child=serializers.ImageField(), allow_empty=False, max_length=50)
+    series = serializers.PrimaryKeyRelatedField(queryset=AnimeSeries.objects.all(), required=False)
+    character = serializers.PrimaryKeyRelatedField(
+        queryset=FavoriteCharacter.objects.select_related("series"), required=False, allow_null=True
+    )
+
+    def validate(self, attrs):
+        series = attrs.get("series") or self.context.get("series")
+        character = attrs.get("character")
+        if series is None and character is not None:
+            series = character.series
+        if series is None:
+            raise serializers.ValidationError({"series": "Which show are they from?"})
+        if character is not None and character.series_id != series.pk:
+            raise serializers.ValidationError({"character": "That character is from another show."})
+        attrs["series"] = series
+        return attrs

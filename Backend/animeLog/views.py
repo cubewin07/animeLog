@@ -50,6 +50,7 @@ from .services.activity import (
     record_rewatch_activity,
 )
 from .services.progress import ProgressError, apply_progress_delta
+from .views_moments import CharacterPageActions, SeriesGalleryActions
 
 
 def _update_release_progress(
@@ -162,7 +163,7 @@ class StudioViewSet(viewsets.ModelViewSet):
     serializer_class = StudioSerializer
 
 
-class SeriesViewSet(viewsets.ModelViewSet):
+class SeriesViewSet(SeriesGalleryActions, viewsets.ModelViewSet):
     serializer_class = AnimeSeriesSerializer
 
     def get_queryset(self):
@@ -457,7 +458,7 @@ class RewatchViewSet(viewsets.ModelViewSet):
         record_rewatch_activity(rewatch)
 
 
-class FavoriteCharacterViewSet(viewsets.ModelViewSet):
+class FavoriteCharacterViewSet(CharacterPageActions, viewsets.ModelViewSet):
     serializer_class = FavoriteCharacterSerializer
 
     def get_queryset(self):

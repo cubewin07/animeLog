@@ -7,11 +7,15 @@ from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from .models import Moment, RankEntry, RankKind, RankList, WatchSession
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.views import APIView
+
+from .models import AnimeSeries, FavoriteCharacter, Moment, MomentKind, RankEntry, RankKind, RankList, WatchSession
 from .serializers_moments import (
     MOMENT_KIND_ALIASES,
     SLUG_FOR_RANK_KIND,
     FinishSessionSerializer,
+    GalleryUploadSerializer,
     MomentSerializer,
     MoveSerializer,
     PlaceSerializer,
@@ -23,7 +27,10 @@ from .serializers_moments import (
     rank_kind_from,
     rank_target_ref,
 )
+from .services import gallery as gallery_service
 from .services import rankings
+from .services.moments import character_moments
+from .services.rankings import moment_ranks
 from .services import sessions as session_service
 
 
@@ -312,3 +319,108 @@ class RankListViewSet(viewsets.ModelViewSet):
         else:
             rankings.remove_from_list(rank_list, target)
         return Response(self.get_serializer(self.get_queryset().get(pk=rank_list.pk)).data)
+
+
+# --- Gallery ----------------------------------------------------------------
+
+
+def _gallery_response(request, *, series=None, character=None):
+    source = (request.query_params.get("source") or "").lower() or None
+    if source and source not in gallery_service.SOURCES:
+        raise serializers.ValidationError({"source": f"Use one of: {', '.join(gallery_service.SOURCES)}."})
+    items, counts = gallery_service.gallery(series=series, character=character, source=source)
+    limit = _int_param(request, "limit")
+    if limit is not None:
+        items = items[:limit]
+    return Response({"counts": counts, "results": [gallery_service.item_data(i) for i in items]})
+
+
+def _upload(request, *, series=None):
+    upload = GalleryUploadSerializer(data=request.data, context={"series": series})
+    upload.is_valid(raise_exception=True)
+    data = upload.validated_data
+    images = gallery_service.add_images(data["files"], series=data["series"], character=data.get("character"))
+    items, _ = gallery_service.gallery(series=data["series"])
+    by_image = {item["image"].pk: item for item in items}
+    return Response(
+        {"results": [gallery_service.item_data(by_image[image.pk]) for image in images if image.pk in by_image]},
+        status=status.HTTP_201_CREATED,
+    )
+
+
+class GalleryView(APIView):
+    """GET /gallery/?series=&source=series|scene|line|character&limit=
+    POST /gallery/ multipart: files (repeat the field), series, optional character."""
+
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get(self, request):
+        series_id = _int_param(request, "series")
+        series = None
+        if series_id is not None:
+            series = AnimeSeries.objects.filter(pk=series_id).first()
+            if series is None:
+                raise Http404("No such show.")
+        return _gallery_response(request, series=series)
+
+    def post(self, request):
+        return _upload(request)
+
+
+class SeriesGalleryActions:
+    """Mixed into SeriesViewSet: /series/{id}/gallery/ and /series/{id}/images/."""
+
+    @action(detail=True, methods=["get"])
+    def gallery(self, request, pk=None):
+        return _gallery_response(request, series=self.get_object())
+
+    @action(detail=True, methods=["post"], parser_classes=[MultiPartParser, FormParser])
+    def images(self, request, pk=None):
+        return _upload(request, series=self.get_object())
+
+
+class CharacterPageActions:
+    """Mixed into FavoriteCharacterViewSet: the overview on retrieve, plus /moments/ and /gallery/."""
+
+    def retrieve(self, request, *args, **kwargs):
+        character = self.get_object()
+        data = dict(self.get_serializer(character).data)
+        moments = list(
+            character_moments(character).select_related("series").prefetch_related(
+                "characters__cover_image", "image_links__image"
+            )
+        )
+        ranks = moment_ranks()
+        preview, gallery_counts = gallery_service.gallery(character=character)
+        by_kind = {kind: sum(1 for m in moments if m.kind == kind) for kind in MomentKind.values}
+        best = sorted(moments, key=lambda m: (ranks.get(m.pk) is None, ranks.get(m.pk) or 0, -m.created_at.timestamp()))
+        context = {**self.get_serializer_context(), "_moment_ranks": ranks}
+        data.update(
+            rank=rankings.position_of(RankKind.CHARACTER, character),
+            counts={
+                "moments": len(moments),
+                "scenes": by_kind[MomentKind.SCENE],
+                "lines": by_kind[MomentKind.LINE],
+                "character_moments": by_kind[MomentKind.CHARACTER],
+                "images": gallery_counts["all"],
+            },
+            best_moments=MomentSerializer(best[:3], many=True, context=context).data,
+            gallery_preview=[gallery_service.item_data(i) for i in preview[:5]],
+        )
+        return Response(data)
+
+    @action(detail=True, methods=["get"])
+    def moments(self, request, pk=None):
+        character = self.get_object()
+        queryset = character_moments(character).select_related("series").prefetch_related(
+            "characters__cover_image", "image_links__image"
+        )
+        kind = (request.query_params.get("kind") or "").lower()
+        if kind:
+            queryset = queryset.filter(kind=MOMENT_KIND_ALIASES.get(kind, kind.upper()))
+        queryset = queryset.order_by("-created_at", "-id")
+        return Response(MomentSerializer(queryset, many=True, context=self.get_serializer_context()).data)
+
+    @action(detail=True, methods=["get"])
+    def gallery(self, request, pk=None):
+        return _gallery_response(request, character=self.get_object())

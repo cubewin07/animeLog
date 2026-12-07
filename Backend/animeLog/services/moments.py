@@ -4,8 +4,9 @@ rankings honest when a moment changes kind.
 """
 
 from django.db import transaction
+from django.db.models import Q
 
-from animeLog.models import FavoriteCharacter, MomentImage, MomentKind, RankKind
+from animeLog.models import FavoriteCharacter, Moment, MomentImage, MomentKind, RankKind
 from animeLog.services import rankings
 
 RANK_KIND_FOR_MOMENT = {
@@ -66,3 +67,21 @@ def save_moment(moment, *, characters=None, images=None, previous_kind=None):
         # A scene can't stay in the Lines ranking; it waits under "Not ranked yet" instead.
         rankings.remove(RANK_KIND_FOR_MOMENT[previous_kind], moment)
     return moment
+
+
+def _name_words(name):
+    """Words worth searching for: "Rintaro Okabe" -> ["Rintaro Okabe", "Rintaro", "Okabe"]."""
+    name = (name or "").strip()
+    words = [w for w in name.split() if len(w) >= 3]
+    return list(dict.fromkeys([name, *words])) if name else []
+
+
+def character_moments(character):
+    """A character's moments: the ones tagged with them, plus scenes of their show that name them."""
+    named = Q()
+    for word in _name_words(character.name):
+        named |= Q(text__icontains=word) | Q(why__icontains=word)
+    condition = Q(characters=character)
+    if named:
+        condition |= Q(series_id=character.series_id, kind=MomentKind.SCENE) & named
+    return Moment.objects.filter(condition).distinct()
