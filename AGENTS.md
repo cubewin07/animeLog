@@ -1,6 +1,6 @@
 # anime_log
 
-Personal anime/book journal. The product is not a catalog of titles — it is a place to keep **memories and lessons** from watching and reading. Catalog fields (title, status, progress, rating) exist so each lesson has a home.
+Personal anime journal. The product is not a catalog of titles — it is a place to keep **memories and lessons** from watching. Catalog fields (title, status, progress, rating) exist so each lesson has a home.
 
 This is also a Django learning project. Prefer the Django/DRF way over clever Python or a second backend framework.
 
@@ -24,15 +24,14 @@ Source of truth: `Backend/animeLog/models.py`.
 | Model | Role |
 |-------|------|
 | `AnimeSeries` / `AnimeSeason` / `AnimeMovie` | A show you are logging and its releases. `notes` is the lesson/memory. A series has a `gallery_images` set and a chosen `cover_image`. |
-| `Book` | A book you are logging. Being removed in the moments redesign (decision D5, Stage 6); don't build new features on it. |
 | `Rewatch` | A later pass through an anime. First-class because rewatching is how lessons deepen. |
 | `FavoriteCharacter` | A character worth remembering. `why` is the lesson; `cover_image` is the portrait; `images` is their gallery. |
 | `Moment` | A scene, line or character moment from a show, with ordered images (`MomentImage`) and the characters involved. Asked for in the moments redesign. |
 | `WatchSession` | One sitting with an episode or movie: the watch-along clock, then a score and one thought. At most one open at a time. |
 | `RankEntry` / `RankList` / `RankListItem` | One all-time order per kind (anime, scenes, lines, character moments, characters) plus your own lists. Change positions only through `animeLog/services/rankings.py`. |
-| `Genre` | Shared tag across anime and books. |
+| `Genre` | Tag on a series. |
 | `Studio` | Anime-only production studio. |
-| `ActivityEvent` | Timestamped journal progress and writing milestones powering streaks, XP, and calendar views. |
+| `ActivityEvent` | Timestamped journal progress and writing milestones powering streaks and XP. Events for removed books (`target_type="book"`) are kept on purpose: XP still counts them. |
 
 Do not add quote/highlight/tag models unless asked. Extend the existing ones. (`Moment` is the one exception, asked for in the moments redesign: lines live there, not in a separate quote model.)
 
@@ -62,8 +61,9 @@ Spawn `backend` / `frontend` for independent slices. Keep contract work (seriali
 ## Cross-cutting rules
 
 - Python 3.14, venv at `Backend/.venv`. Deps file is `Backend/requirement.txt` (filename is a typo; do not rename unless asked).
-- Keep `AnimeStatus` / `BookStatus` values identical on the frontend.
-- Rating is 1–10 or null. Progress is a count (episodes or pages), not a percentage.
+- Keep `AnimeStatus` values identical on the frontend.
+- Books were removed in the moments redesign (D5). Migration 0014 writes them to `Backend/backups/books-*.json` before dropping the table. Don't bring books back.
+- Rating is 1–10 or null. Progress is a count (episodes, or a movie's minutes), not a percentage.
 - CORS is required once the SPA talks to Django; configure it in Django, not by disabling the browser.
 - Do not commit `.venv`, `__pycache__`, `node_modules`, or `db.sqlite3` going forward.
 - Do not treat the checked-in `SECRET_KEY` as production-ready.

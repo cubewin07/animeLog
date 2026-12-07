@@ -1,17 +1,17 @@
 # Frontend
 
-SPA for the personal anime/book journal. Built with React 19, TypeScript, Vite, React Router, and the Keyframe CSS design system (`--kf-*` tokens). Proxies to the Django REST API at `/api/`.
+SPA for the personal anime journal (books were removed in the moments redesign, D5). React 19, TypeScript, Vite and React Router. Proxies to the Django REST API at `/api/`.
 
-## Moments redesign: the new shell (`src/redesign/`)
+## The app (`src/redesign/`)
 
-The redesign (plan: `docs/plans/moments-redesign/`) is built as a second app inside this bundle until Stage 6 replaces the old one.
+The moments redesign (plan: `docs/plans/moments-redesign/`) replaced the old Keyframe app in Stage 6. `src/main.tsx` only loads `src/redesign/main.tsx`; the folder keeps its name so history stays readable.
 
-- **Where:** `src/redesign/`, served under `/new` (`basePath.ts`). `src/main.tsx` loads either it or the old app (`legacyMain.tsx`) by path, so each loads only its own CSS. Don't import Keyframe styles or `src/components` into the redesign, or the reverse.
 - **Design:** follow `docs/plans/moments-redesign/DESIGN.md`. Tokens are in `src/redesign/styles/tokens.css` (keep in step with `design/tokens.css`). Use the tokens, never a raw colour or size that has one.
 - **Data:** call the API only through `api/endpoints.ts`. Read with `useApi(paths.x())`: GETs are cached and shared by path. After a write, call `invalidate('/prefix/')`, or `setData(path, response)` when the server returns the new state (rankings do: use `data/rankings.ts`). Render reads through `<Async>` for loading, error and empty states.
 - **Building blocks** (`ui/`): `Dialog`, `ImageViewer`, `Dropzone`, `Toast` (`useToast`), `MomentCard` / `MomentGrid`, `RankingList` / `UnrankedList`, `KindLabel`, icons, and `format.ts`.
-- **Features:** `moments/` (the editor, `useMomentOpener` for viewer-or-editor, `AddButtons`, and the pure `draft.ts`), `gallery/` (`useGalleryViewer` with Use as cover / portrait, `useUpload`, `CoverPicker`, `AddImagesDialog`, the Gallery tab), `rankings/RankingBoard` (a ranking with its sidebar of views; Characters and Favorites use it). Render each hook's `element` once in the page.
-- **Pages** (`pages/`): one file or folder per place, wired in `routes.tsx`. Keep logic that needs no React in `data/` (`library.ts`, `notes.ts`, `sessions.ts`) with a test beside it.
+- **Features:** `moments/` (the editor, `useMomentOpener` for viewer-or-editor, `AddButtons`, and the pure `draft.ts`), `gallery/` (`useGalleryViewer` with Use as cover / portrait, `useUpload`, `CoverPicker`, `AddImagesDialog`, the Gallery tab), `rankings/RankingBoard` (a ranking with its sidebar of views; Characters and Favorites use it), `titles/` (+ Add show with the MyAnimeList search, the season / movie editor, Edit show; rules in `titles.ts`). Render each hook's `element` once in the page.
+- **Pages** (`pages/`): one file or folder per place, wired in `routes.tsx`, plus `SettingsPage` (theme, backup download and import). Keep logic that needs no React in `data/` (`library.ts`, `notes.ts`, `sessions.ts`, `backup.ts`) with a test beside it. XP, streak and achievements live in `data/progression/` and show only on Notes (D1).
+- **Old addresses:** `redirects.ts` sends the old app's URLs (`/anime/:id`, `/journal`, `/me`, `/new/...`) to their new place. Add a rule there when a URL moves.
 - **Shell** (`shell/`): top bar, the six places in `nav.ts`, search, the live-session pill, and the theme switch (`theme.ts`; `index.html` applies the saved theme before first paint).
 
 ## Intended stack (locked)
@@ -40,14 +40,14 @@ Proxy `/api` in `vite.config.ts` to `http://127.0.0.1:8000` so the browser stays
 The UI is a **journal**, not MyAnimeList.
 
 - A title row without `notes` / `why` is incomplete. Make writing the lesson easy, not buried behind a tiny icon.
-- Core destinations: **Home** (`/`), **Library** (`/anime`, `/books`, `/characters`), **+** (`AddTitleModal` & `Composer`), **Journal** (`/journal`), and **Me** (`/me`, `/me/recap/:year`), plus **Settings** (`/settings`, `/settings/find-art`).
-- Use plain fan vocabulary everywhere (`Home`, `Note`, `Series`, `Season`, `Movie`, `Characters`, `Rewatch`, `Episode`).
-- Status values must match `AnimeStatus` / `BookStatus` in `Backend/animeLog/models.py`.
-- Rating is 1–10 or empty. Progress is episode/page count vs optional total.
+- The six places: **Watching** (`/`, with the watch session at `/watch/:id`), **Library** (`/library`, show pages at `/show/:id`), **Characters** (`/characters`, `/character/:id`), **Gallery**, **Favorites** and **Notes**, plus **Settings** (`/settings`, linked in the footer).
+- Use plain fan vocabulary everywhere (`Show`, `Season`, `Movie`, `Episode`, `Moment`, `Scene`, `Line`, `Character`, `Note`).
+- Status values must match `AnimeStatus` in `Backend/animeLog/models.py` (`titles/titles.ts` `STATUSES`).
+- Rating is 1–10 or empty. Progress is episodes (or a movie's minutes) vs an optional total.
 
 ## Visual direction
 
-See [design.md](./design.md) for the **Keyframe** design system: ink-blue night studio (`#0D1017`), per-title color accents extracted from covers (`--title-accent`), key-frame paper (`#F4F6F1`) reserved exclusively for reading/writing notes, and reward gold (`#FFC857`) reserved for XP, achievements, and 9–10 ratings. Use CSS transitions/tokens (`--kf-*`) — do not re-introduce GSAP.
+See `docs/plans/moments-redesign/DESIGN.md`: images first, paper and ink, light and dark. The old Keyframe system (`--kf-*`, `design.md`) is gone; don't bring it back, and don't add GSAP or an icon library (icons are in `ui/icons.tsx`).
 
 After building a screen, check desktop (`1440×900`) and mobile (`390×844`) viewports, keyboard focus (`Tab`/`Escape`/`⌘K`), accessible labels, and `prefers-reduced-motion`.
 
@@ -62,7 +62,7 @@ After building a screen, check desktop (`1440×900`) and mobile (`390×844`) vie
 
 - Functional components, TypeScript strict.
 - Colocate component + styles. No giant `utils.ts` dumping ground.
-- Fetch behind a small API module (`src/api/…`), not inside random components.
+- Fetch through `src/redesign/api/endpoints.ts`, not inside random components.
 - Accessible labels, keyboard focus, `prefers-reduced-motion`.
 
 ## Scaffolding the app

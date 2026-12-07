@@ -1,6 +1,6 @@
 # AnimeLog 📖✨
 
-> A personal anime and book journal designed to preserve **memories, reflections, and lessons learned** — not just catalog metadata.
+> A personal anime journal designed to preserve **memories, reflections, and lessons learned** — not just catalog metadata.
 
 [![Django](https://img.shields.io/badge/Django-6.1-092E20?logo=django&logoColor=white)](https://www.djangoproject.com/)
 [![DRF](https://img.shields.io/badge/Django_REST_Framework-3.18-red?logo=django)](https://www.django-rest-framework.org/)
@@ -29,21 +29,20 @@ Catalog fields (status, progress, ratings, release dates) exist to give each mem
 ### 🔁 2. First-Class Rewatch Timeline
 - Rewatching media often uncovers nuances missed the first time. AnimeLog treats rewatches as first-class citizens, tracking repeat passes per season or movie along with evolving takeaways and updated scores.
 
-### 📚 3. Book Journaling
-- Track reading journeys (status, page/chapter progress, total pages, author, genres, rating 1–10) alongside dedicated reflections on literature.
-
-### 🎭 4. Favorite Characters & Takeaways
+### 🎭 3. Favorite Characters & Takeaways
 - Log memorable characters and articulate *why* they resonated, linking them to their respective series and visual media galleries.
 
-### 🖼️ 5. Media Library & Cloudinary Integration
+### 🖼️ 4. Media Library & Cloudinary Integration
 - Built-in folder hierarchy and image manager (`Folder` & `Image` models).
 - Direct integration with Cloudinary cloud storage for covers and gallery artwork.
 - Media picker modal embedded across all entry creation and editing forms.
 
-### 📊 6. Interactive Dashboard & Analytics
-- Live journal statistics (total series, seasons, movies, books, episodes logged, completion rates, average ratings, top genres).
-- Dual presentation: Interactive Card Grid with detailed accordions and sortable / filterable Table View.
-- Fluid micro-interactions powered by GSAP animations.
+### 📊 5. Moments, Rankings & Notes
+- Image-first pages: Watching, Library, each show's page, Favorites and Notes.
+- Save moments from a show's images, rank shows, seasons and characters, and earn XP for writing.
+- Settings for the light / dark theme and for JSON or Markdown backups.
+
+> Books were removed in 2026. Migration `0014_remove_books` writes every book to `Backend/backups/books-*.json` before it deletes them, and the XP books earned is kept.
 
 ---
 
@@ -65,12 +64,12 @@ anime_log/
 │   └── manage.py            # Django CLI entrypoint
 ├── Frontend/                # Vite + React 19 + TypeScript Single Page Application
 │   ├── src/
-│   │   ├── api/             # API client, DRF integration & offline fallback
-│   │   ├── components/      # Reusable UI components (AnimeCard, EntryModal, Modals, etc.)
-│   │   ├── views/           # Core views (Dashboard, Anime, Books, Characters, Media, Rewatches)
-│   │   ├── types/           # TypeScript interfaces matching backend models
-│   │   ├── utils/           # GSAP animation helpers & utility functions
-│   │   └── index.css        # Vanilla CSS design system & custom properties
+│   │   ├── main.tsx         # Entry point: loads the app in `redesign/`
+│   │   └── redesign/        # The app: shell, pages, moments, rankings, titles, gallery
+│   │       ├── api/         # Typed API client and endpoint paths
+│   │       ├── data/        # Pure helpers (library, XP and achievements, backups)
+│   │       ├── pages/       # Routed pages (Watching, Library, Show, Favorites, Notes, Settings)
+│   │       └── styles/      # Plain CSS tokens and base styles
 │   ├── package.json
 │   └── vite.config.ts       # Vite configuration with `/api` proxy
 └── docs/                    # Architecture plans and technical documentation
@@ -82,8 +81,8 @@ anime_log/
 |---|---|
 | **Backend** | Python 3.14, Django 6.1, Django REST Framework, SQLite, `django-cors-headers`, `django-environ` |
 | **Media Storage** | Cloudinary, `django-cloudinary-storage`, Pillow |
-| **Frontend** | React 19, TypeScript, Vite 8, Lucide React, GSAP 3 |
-| **Styling** | Vanilla CSS (Dark mode design system, Glassmorphism, Responsive layout) |
+| **Frontend** | React 19, TypeScript, Vite 8, React Router 7 |
+| **Styling** | Plain CSS with design tokens, light and dark themes, responsive layout |
 
 ---
 
@@ -126,7 +125,7 @@ anime_log/
    ```
 
 5. **(Optional) Seed sample journal data**:
-   Populate genres, studios, series (*Frieren*, *Steins;Gate*, *Vinland Saga*), seasons, movies, episode notes, books, rewatches, and characters:
+   Populate genres, studios, series (*Frieren*, *Steins;Gate*, *Vinland Saga*), seasons, movies, episode notes, rewatches, and characters:
    ```bash
    python manage.py seed_journal
    ```
@@ -175,15 +174,14 @@ All endpoints return and consume DRF standard JSON objects:
 | `/api/seasons/` | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | Manage Anime Seasons (ratings, progress, notes, studios) |
 | `/api/movies/` | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | Manage Anime Movies (minutes, ratings, notes, studios) |
 | `/api/episode-notes/` | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | Granular episode notes and episode ratings |
-| `/api/books/` | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | Book journal entries, reading progress, and takeaways |
 | `/api/characters/` | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | Favorite characters and lessons learned |
 | `/api/rewatches/` | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | Rewatch logs targeting a season or movie |
-| `/api/genres/` | `GET`, `POST`, `DELETE` | Shared genres for anime and books |
+| `/api/genres/` | `GET`, `POST`, `DELETE` | Shared genres |
 | `/api/studios/` | `GET`, `POST`, `DELETE` | Production studios |
 | `/api/folders/` | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | Nested folder hierarchy for media organization |
 | `/api/images/` | `GET`, `POST`, `DELETE` | Image uploads, metadata, and folder assignments |
 | `/api/images/import-url/` | `POST` | Safely download and ingest remote artwork from trusted CDNs |
-| `/api/lookup/` | `GET` | Zero-key search against MyAnimeList (Jikan v4) & OpenLibrary |
+| `/api/lookup/` | `GET` | Zero-key search against MyAnimeList (Jikan v4) |
 | `/api/export/` | `GET` | Full journal export in JSON or Obsidian-ready Markdown with `[[wikilinks]]` |
 | `/api/import/mal/` | `POST` | Import user history from public MyAnimeList profile |
 | `/api/import/json/` | `POST` | Merge or restore from structured JSON backup |
@@ -241,7 +239,7 @@ npm run build
 
 - **Memories First**: Always record the *lesson* or *reflection* alongside status and numbers.
 - **Rating Consistency**: Normalized 1–10 scale across all media, seasons, movies, and episodes.
-- **Progress Tracking**: Count-based (e.g. Episode 14 / 28 or Page 320 / 450), rather than percentage-based.
+- **Progress Tracking**: Count-based (e.g. Episode 14 / 28), rather than percentage-based.
 - **DRF Plain JSON**: Consistent JSON output from serializers without artificial wrapping envelopes.
 
 ---

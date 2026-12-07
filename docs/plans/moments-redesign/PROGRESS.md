@@ -1,6 +1,6 @@
 # Moments redesign progress
 
-Last updated: 2026-12-07. Full plan: [README.md](./README.md). Design spec: [DESIGN.md](./DESIGN.md).
+Last updated: 2026-12-08. Full plan: [README.md](./README.md). Design spec: [DESIGN.md](./DESIGN.md).
 
 ## Start here
 
@@ -18,8 +18,8 @@ Last updated: 2026-12-07. Full plan: [README.md](./README.md). Design spec: [DES
 | 3 | Backend: the API | ✅ Done | Save a moment or start a session from the API |
 | 4 | Front-end foundation | ✅ Done | New shell on real data |
 | 5 | Screens | ✅ Done | Use each screen with your collection |
-| 6 | Migration and cleanup | Next | Nothing lost; books backed up before removal |
-| 7 | Polish and release | | Ready to merge |
+| 6 | Migration and cleanup | ✅ Done | Nothing lost; books backed up before removal |
+| 7 | Polish and release | Next | Ready to merge |
 | 8 | After launch | | Watching logs itself |
 
 ## Stage 1 checklist
@@ -91,12 +91,29 @@ Last updated: 2026-12-07. Full plan: [README.md](./README.md). Design spec: [DES
 - [x] Checked in the browser on a copy of your database at desktop and phone sizes, light and dark: watched, finished and closed episodes, finished a season, saved and edited moments, changed covers and portraits, uploaded images to a show and a character, ranked shows and characters, made a list
 - [x] Tests: 242 frontend tests passing (223 before, 19 new); typecheck, lint and build clean
 
-## Notes for Stage 6
+## Stage 6 checklist
 
-- The old app still answers at `/`. Stage 6 makes the new shell the app, redirects the old URLs (`/journal`, `/me`, show and character pages) and removes Home, Journal, Me and the Keyframe styles.
-- Notes reuses `src/lib/progression` for level, XP, streak and achievements. Some achievements still count books and the old "Foil" cards; trim them when books leave (D5).
+- [x] **Books (D5):** migration `0014_remove_books` writes every book and its activity to `Backend/backups/books-<time>.json` (gitignored), reads the file back, and only then deletes the table. If the backup fails, nothing is deleted. Books left the API, the admin, export, the MCP server (now 31 tools) and the seed command; an old backup's books are skipped on import and counted
+- [x] **Book XP kept:** book activity stays in the history, so the XP and level books earned don't drop (`archivedBooks` in `data/progression/xp.ts`)
+- [x] **Add show:** search MyAnimeList, or type it in; the cover is copied, genres and studios matched, and the first season or movie added
+- [x] **Seasons and movies:** add, edit and delete them from the show page; choosing *Finished* fills the progress and the finish date, *Watching* the start date
+- [x] **Edit show:** its names and genres, or delete it (asks once and says what goes with it)
+- [x] **Settings:** light / dark theme, download a JSON or Markdown backup, restore from a JSON backup
+- [x] **The new shell is the app at `/`.** `/new` is gone; old addresses (`/anime/:id`, `/journal`, `/me`, `/new/...`) go to the new pages
+- [x] **Old app removed:** Home, Journal, Me, the Keyframe styles, `lucide-react` and the GSAP chunk (146 files). Dropped on purpose: rewatches, Find art, Recap and the Me stats
+- [x] Achievements trimmed to 17 (no books, no Foil cards)
+- [x] Checked on a fresh copy of your database: all 4 books backed up, every other table unchanged; added a show from a MyAnimeList result, finished and added seasons, exported and restored a backup, followed the old addresses; desktop and phone, light and dark
+- [x] Tests: backend 184 passing; frontend 85 passing (fewer than before because the old app's tests went with it); typecheck, lint and build clean
+
+## Notes for Stage 7
+
+- **Run `python manage.py migrate` on your real database yourself.** It writes `Backend/backups/books-*.json` first; open it and check your 4 books are there.
+- The MyAnimeList search couldn't be tried live here (Jikan wasn't reachable), only with a stubbed result. Try one real search.
+- The backup (export and import) doesn't include moments, rankings, lists or watch sessions yet. Add them before release.
+- Still to do: *Undo* in the toast after deleting, ranking by touch beyond ↑/↓, thumbnails sized to each slot, end-to-end and visual tests.
+
+## Notes from Stage 5
+
 - A show's score is the average of its rated seasons and movies; there is no score on the series itself.
 - A moment saved without a season counts toward the show's only season when it has just one (`inSeason` in `pages/show/ShowEpisodes.tsx`).
-- Left for Stage 7: *Undo* in the toast after deleting, ranking by touch beyond ↑/↓, thumbnails sized to each slot, end-to-end and visual tests.
 - Test images live only in the database copy and the scratchpad: the preview backend saves uploads locally instead of to Cloudinary.
-- There are 4 books in the current data. They stay until Stage 6 (D5).

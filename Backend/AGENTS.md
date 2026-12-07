@@ -20,19 +20,20 @@ Admin: http://127.0.0.1:8000/admin/
 ## Current state
 
 Shipped:
-- Domain models (`AnimeSeries`, `AnimeSeason`, `AnimeMovie`, `EpisodeNote`, `Book`, `Rewatch`, `FavoriteCharacter`, `Genre`, `Studio`, `Folder`, `Image`, `ActivityEvent`).
+- Domain models (`AnimeSeries`, `AnimeSeason`, `AnimeMovie`, `EpisodeNote`, `Rewatch`, `FavoriteCharacter`, `Genre`, `Studio`, `Folder`, `Image`, `ActivityEvent`).
+- Moments redesign, Stage 6: books removed after a JSON backup (migration 0014, D5). Old JSON backups still import; their books are skipped and counted (`skipped_books`).
 - Moments redesign, Stages 2–3: `Moment` + `MomentImage`, `AnimeSeries.gallery_images`, `WatchSession`, `RankEntry` / `RankList` / `RankListItem`, and their API: `/api/moments/`, `/api/sessions/`, `/api/rankings/`, `/api/rank-lists/`, `/api/gallery/`, `/api/search/`, plus gallery and character-page actions on `/api/series/` and `/api/characters/`. Views live in `animeLog/views_moments.py`, serializers in `animeLog/serializers_moments.py`, rules in `animeLog/services/` (`moments`, `sessions`, `rankings`, `progress`, `gallery`, `search`, `images`). Full list: `docs/plans/moments-redesign/README.md` §7.
-- DRF ViewSets & REST API under `/api/` (series, seasons, movies, books — including atomic `/seasons/{id}/progress/`, `/movies/{id}/progress/`, and `/api/books/{id}/progress/` — rewatches, characters, episode-notes, images, folders, activity, stats, lookup, export, import).
-- Streamable HTTP MCP Server (`Backend/animeLog/mcp/`) with 35 tools (8 for moments, sessions and rankings in `moment_tools.py`), 5 resources, 5 prompts.
+- DRF ViewSets & REST API under `/api/` (series, seasons, movies — including atomic `/seasons/{id}/progress/` and `/movies/{id}/progress/` — rewatches, characters, episode-notes, images, folders, activity, stats, lookup, export, import).
+- Streamable HTTP MCP Server (`Backend/animeLog/mcp/`) with 31 tools (8 for moments, sessions and rankings in `moment_tools.py`), 5 resources, 5 prompts.
 - Cloudinary media integration & local image fallback.
-- Full automated test suite (183 passing tests under `python manage.py test animeLog`). Redesign tests live in `test_moments*.py`, `test_sessions*.py`, `test_rankings*.py`, `test_gallery_api.py`, `test_search_api.py` and `test_mcp_moments.py`.
+- Full automated test suite (184 passing tests under `python manage.py test animeLog`). Redesign tests live in `test_moments*.py`, `test_sessions*.py`, `test_rankings*.py`, `test_gallery_api.py`, `test_search_api.py` and `test_mcp_moments.py`.
 
 ## Domain rules
 
 `animeLog/models.py` is the schema. Match it.
 
-- `notes` on `Anime`/`Book`/`Rewatch` and `why` on `FavoriteCharacter` are the journal. Do not drop or hide them on the API.
-- `Genre` is shared (`related_name="anime"` / `"books"`). `Studio` is anime-only.
+- `notes` on `Anime`/`Rewatch` and `why` on `FavoriteCharacter` are the journal. Do not drop or hide them on the API.
+- `Genre` and `Studio` are anime tags.
 - Status enums stay as `TextChoices` with the current values (`WATCHING`, `PLAN_TO_WATCH`, …).
 - Nested writes: creating an anime may include genres, studios, favorite characters. Rewatches are added after the anime exists.
 - Prefer `select_related` / `prefetch_related` on list endpoints (anime → genres, studios, characters, rewatches).
@@ -60,7 +61,6 @@ Resources to expose (nouns, plural):
 /api/anime
 /api/anime/{id}/rewatches
 /api/anime/{id}/favorite-characters
-/api/books
 ```
 
 Follow the `rest-api-design` skill for methods and status codes. Do not use its `{ data: { type, attributes } }` envelope.
