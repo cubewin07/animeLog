@@ -51,6 +51,7 @@
 
 .tabs {
   display: flex;
+  flex: none;
   gap: 2px;
   height: 100%;
 }
@@ -142,8 +143,20 @@
 }
 
 @media (max-width: 1180px) {
+  .topbar {
+    gap: var(--space-4);
+  }
+
   .tabs a {
     padding: 0 9px;
+  }
+}
+
+/* Between phone and desktop there's no room for the brand name or the show title. */
+@media (max-width: 1060px) {
+  .brand-name,
+  .live-text {
+    display: none;
   }
 }
 
