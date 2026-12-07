@@ -76,8 +76,8 @@ export function SettingsPage() {
       <section>
         <h2>Backup</h2>
         <p className="dim">
-          The backup holds your shows, seasons, movies, episode thoughts, lessons, characters and rewatches. Moments,
-          rankings and images aren’t in it yet.
+          The JSON backup holds your shows, seasons, movies, episode thoughts, lessons, characters, moments, rankings,
+          lists and watched episodes. Images stay in your library: the backup names them but doesn’t copy them.
         </p>
         <div className="actions">
           <button type="button" className="btn" disabled={busy !== null} onClick={() => void exportAs('json')}>

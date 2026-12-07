@@ -588,6 +588,7 @@ class JournalExportView(APIView):
     """
 
     def get(self, request):
+        from .services.backup import export_data as export_backup_data
         from .services.export import generate_journal_markdown
 
         export_format = (
@@ -634,11 +635,13 @@ class JournalExportView(APIView):
 
         return Response(
             {
-                "version": "1.0",
+                "version": "2.0",
                 "exported_at": date.today().isoformat(),
                 "series": series_data,
                 "rewatches": rewatches_data,
                 "characters": characters_data,
+                # Moments, rankings, lists and finished watch sessions, by name (services/backup.py).
+                **export_backup_data(),
             },
             status=status.HTTP_200_OK,
         )
