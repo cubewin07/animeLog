@@ -1,18 +1,17 @@
 import type { RouteObject } from 'react-router-dom';
+import { GalleryPage } from './gallery/GalleryPage';
+import { FavoritesPage } from './pages/FavoritesPage';
+import { LibraryPage } from './pages/LibraryPage';
+import { NotesPage } from './pages/NotesPage';
+import { NotFound } from './pages/PlacePage';
+import { WatchPage } from './pages/WatchPage';
+import { WatchingPage } from './pages/WatchingPage';
 import { CharacterPage } from './pages/characters/CharacterPage';
 import { CharactersPage } from './pages/characters/CharactersPage';
-import { GalleryPage } from './gallery/GalleryPage';
-import { KitPage } from './pages/KitPage';
-import { LibraryPage } from './pages/LibraryPage';
-import { NotFound, PlacePage } from './pages/PlacePage';
 import { ShowPage } from './pages/show/ShowPage';
-import { WatchingPage } from './pages/WatchingPage';
-import { WatchPage } from './pages/WatchPage';
 import { Layout } from './shell/Layout';
 import { Search } from './shell/Search';
 import { ToastProvider } from './ui/Toast';
-
-const soon = (title: string) => <PlacePage title={title} lede="This page is built in Stage 5." />;
 
 export const routes: RouteObject[] = [
   {
@@ -29,9 +28,8 @@ export const routes: RouteObject[] = [
       { path: '/characters', element: <CharactersPage /> },
       { path: '/character/:characterId/*', element: <CharacterPage /> },
       { path: '/gallery/:showId?', element: <GalleryPage /> },
-      { path: '/favorites/*', element: soon('Favorites') },
-      { path: '/notes', element: soon('Notes') },
-      { path: '/kit', element: <KitPage /> },
+      { path: '/favorites/:kind?', element: <FavoritesPage /> },
+      { path: '/notes', element: <NotesPage /> },
       { path: '*', element: <NotFound /> },
     ],
   },
