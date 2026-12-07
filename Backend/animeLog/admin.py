@@ -13,8 +13,14 @@ from .models import (
     Folder,
     Genre,
     Image,
+    Moment,
+    MomentImage,
+    RankEntry,
+    RankList,
+    RankListItem,
     Rewatch,
     Studio,
+    WatchSession,
 )
 
 
@@ -97,7 +103,7 @@ class StudioAdmin(admin.ModelAdmin):
 class AnimeSeriesAdmin(admin.ModelAdmin):
     list_display = ("id", "title", "romaji_title", "japanese_title", "cover_image", "created_at")
     search_fields = ("title", "romaji_title", "japanese_title")
-    filter_horizontal = ("genres",)
+    filter_horizontal = ("genres", "gallery_images")
     inlines = [AnimeSeasonInline, AnimeMovieInline, FavoriteCharacterInline, RewatchInline]
 
 
@@ -198,3 +204,72 @@ class ActivityEventAdmin(admin.ModelAdmin):
     )
     list_filter = ("kind", "target_type", "backfilled")
     search_fields = ("title",)
+
+
+class MomentImageInline(admin.TabularInline):
+    model = MomentImage
+    extra = 1
+    raw_id_fields = ("image",)
+    ordering = ("position", "id")
+
+
+@admin.register(Moment)
+class MomentAdmin(admin.ModelAdmin):
+    list_display = ("id", "kind", "short_text", "series", "season", "episode_number", "timestamp_seconds", "source", "created_at")
+    list_filter = ("kind", "source", "series")
+    search_fields = ("text", "why", "series__title", "characters__name")
+    filter_horizontal = ("characters",)
+    raw_id_fields = ("season", "movie")
+    readonly_fields = ("uuid", "created_at", "updated_at")
+    inlines = [MomentImageInline]
+
+    @admin.display(description="Text")
+    def short_text(self, obj):
+        return (obj.text or "")[:60]
+
+
+@admin.register(WatchSession)
+class WatchSessionAdmin(admin.ModelAdmin):
+    list_display = ("id", "__str__", "started_at", "running", "elapsed_now", "finished_at", "episode_score", "source")
+    list_filter = ("source",)
+    raw_id_fields = ("season", "movie")
+    readonly_fields = ("uuid",)
+
+    @admin.display(boolean=True, description="Clock running")
+    def running(self, obj):
+        return obj.is_running
+
+    @admin.display(description="Elapsed (s)")
+    def elapsed_now(self, obj):
+        return obj.elapsed()
+
+
+@admin.register(RankEntry)
+class RankEntryAdmin(admin.ModelAdmin):
+    """Read-mostly: change order through the ranking service, not by editing positions."""
+
+    list_display = ("kind", "rank", "content_object", "content_type")
+    list_filter = ("kind",)
+    ordering = ("kind", "position", "id")
+
+    @admin.display(description="#", ordering="position")
+    def rank(self, obj):
+        return obj.position + 1
+
+
+class RankListItemInline(admin.TabularInline):
+    model = RankListItem
+    extra = 1
+
+
+@admin.register(RankList)
+class RankListAdmin(admin.ModelAdmin):
+    list_display = ("name", "kind", "item_count", "created_at")
+    list_filter = ("kind",)
+    search_fields = ("name",)
+    readonly_fields = ("uuid",)
+    inlines = [RankListItemInline]
+
+    @admin.display(description="Items")
+    def item_count(self, obj):
+        return obj.items.count()

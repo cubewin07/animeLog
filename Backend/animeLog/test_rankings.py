@@ -219,3 +219,21 @@ class RankingServiceTests(RankingFixtureMixin, TestCase):
         # entries + one prefetch query for characters (with their show joined) + genre lookup
         with self.assertNumQueries(3):
             rankings.ranked(RankKind.CHARACTER, genre=self.drama)
+
+
+class NewModelAdminTests(TestCase):
+    """The admin is still the data-entry UI, so every new page must open."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from django.contrib.auth import get_user_model
+
+        cls.admin_user = get_user_model().objects.create_superuser("admin", "admin@example.com", "pw")
+
+    def test_changelists_and_add_pages_render(self):
+        self.client.force_login(self.admin_user)
+        for model in ("moment", "watchsession", "rankentry", "ranklist"):
+            for page in ("", "add/"):
+                url = f"/admin/animeLog/{model}/{page}"
+                with self.subTest(url=url):
+                    self.assertEqual(self.client.get(url).status_code, 200)
