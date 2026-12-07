@@ -1,0 +1,126 @@
+/* Library wall and the cards shared with the character wall (DESIGN §4, §6). */
+
+.wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 30px 22px;
+}
+
+.show-card {
+  display: block;
+  text-decoration: none;
+}
+
+.show-card-cover {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: var(--ratio-cover);
+  border-radius: var(--radius);
+  box-shadow: var(--shade);
+}
+
+.show-card-cover.hold {
+  align-content: center;
+  font: 800 20px / 1.2 var(--font-display);
+}
+
+.show-card.is-portrait .show-card-cover {
+  aspect-ratio: var(--ratio-portrait);
+}
+
+.show-card-name {
+  display: -webkit-box;
+  min-height: 2.7em;
+  margin-top: var(--space-3);
+  overflow: hidden;
+  font-weight: 700;
+  line-height: 1.35;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.show-card-line {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.show-card-more {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 14px;
+  background: linear-gradient(to top, rgba(8, 8, 10, 0.92), rgba(8, 8, 10, 0.6) 55%, rgba(8, 8, 10, 0.2));
+  color: var(--on-image);
+  font: 400 var(--text-sm) / 1.45 var(--font-ui);
+  text-align: left;
+  opacity: 0;
+}
+
+.show-card:hover .show-card-more,
+.show-card:focus-visible .show-card-more {
+  opacity: 1;
+}
+
+.show-card-stats {
+  display: flex;
+  gap: 18px;
+  margin-bottom: 4px;
+}
+
+.show-card-stats b {
+  display: block;
+  font: 800 28px / 1.05 var(--font-display);
+}
+
+.show-card-quote {
+  display: -webkit-box;
+  overflow: hidden;
+  font: 600 15px / 1.55 var(--font-display);
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+}
+
+.show-card-progress {
+  height: 3px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.show-card-progress i {
+  display: block;
+  height: 100%;
+  background: var(--on-image);
+}
+
+/* Two covers across on a phone, never one giant one. */
+@media (max-width: 480px) {
+  .wall {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 14px;
+  }
+}
+
+@media (hover: none) {
+  .show-card-more {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .show-card {
+    transition: transform var(--base) var(--ease);
+  }
+
+  .show-card:hover {
+    transform: translateY(-2px);
+  }
+
+  .show-card-more {
+    transition: opacity var(--fast) var(--ease);
+  }
+}

@@ -80,3 +80,61 @@ export function episodeLine(release: Release): string {
 export function findRelease(series: Series, type: 'season' | 'movie', id: number): Release | undefined {
   return releasesOf(series).find((release) => release.type === type && releaseOf(release).id === id);
 }
+
+export type ShowStatus = 'watching' | 'finished' | 'planned' | 'paused';
+
+/** Watching if any release is; finished when every release is; otherwise planned or paused. */
+export function showStatus(series: Series): ShowStatus {
+  const statuses = releasesOf(series).map(statusOf);
+  if (statuses.includes(WATCHING)) return 'watching';
+  if (statuses.length && statuses.every((s) => s === COMPLETED)) return 'finished';
+  if (statuses.some((s) => s === COMPLETED || s === 'ON_HOLD' || s === 'DROPPED')) return 'paused';
+  return 'planned';
+}
+
+export const STATUS_WORD: Record<ShowStatus, string> = {
+  watching: 'Watching',
+  finished: 'Finished',
+  planned: 'Not started',
+  paused: 'Paused',
+};
+
+/** The show's score: the average of its rated seasons and movies, to one decimal. */
+export function showScore(series: Series): number | null {
+  const ratings = releasesOf(series)
+    .map((release) => releaseOf(release).rating)
+    .filter((rating): rating is number => rating != null);
+  if (!ratings.length) return null;
+  return Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10;
+}
+
+function plural(n: number, word: string) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+/** Episodes watched and known in all seasons. */
+export function episodeCounts(series: Series): { watched: number; total: number | null } {
+  let watched = 0;
+  let total: number | null = 0;
+  for (const season of series.seasons) {
+    watched += season.progress;
+    total = total !== null && season.total_episodes ? total + season.total_episodes : null;
+  }
+  return { watched, total };
+}
+
+/** "Season 1 · Ep 14 of 28", "4 seasons · 87 episodes", "2 seasons · 1 movie · 37 episodes". */
+export function seasonLine(series: Series): string {
+  const watching = releasesOf(series).find((release) => statusOf(release) === WATCHING);
+  if (watching?.type === 'season') {
+    const { title, progress, total_episodes: total } = watching.season;
+    return `${title} · Ep ${progress}${total ? ` of ${total}` : ''}`;
+  }
+  const parts: string[] = [];
+  const seasons = series.seasons.length;
+  if (seasons) parts.push(seasons === 1 ? series.seasons[0].title : plural(seasons, 'season'));
+  if (series.movies.length) parts.push(plural(series.movies.length, 'movie'));
+  const { total } = episodeCounts(series);
+  if (total) parts.push(plural(total, 'episode'));
+  return parts.join(' · ') || 'Nothing added yet';
+}

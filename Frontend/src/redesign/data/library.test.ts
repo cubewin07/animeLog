@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { Movie, Season, Series } from '../api/types';
-import { coverOf, episodeLine, inProgress, nextEpisode, progressOf, releaseName, releasesOf } from './library';
+import {
+  coverOf,
+  episodeLine,
+  inProgress,
+  nextEpisode,
+  progressOf,
+  releaseName,
+  releasesOf,
+  seasonLine,
+  showScore,
+  showStatus,
+} from './library';
 
 function season(overrides: Partial<Season> = {}): Season {
   return {
@@ -89,5 +100,32 @@ describe('library helpers', () => {
     const show = series({ image_url: 'show.jpg', seasons: [season({ image_url: 'season.jpg' })] });
     expect(coverOf(show)).toBe('show.jpg');
     expect(coverOf(series({ seasons: [season({ image_url: 'season.jpg' })] }))).toBe('season.jpg');
+  });
+});
+
+describe('show summaries', () => {
+  it('says where you are in the season you are watching', () => {
+    expect(seasonLine(series())).toBe('Season 1 · Ep 14 of 28');
+  });
+
+  it('counts seasons, movies and episodes once finished', () => {
+    const done = series({
+      seasons: [
+        season({ status: 'COMPLETED', total_episodes: 25 }),
+        season({ id: 2, status: 'COMPLETED', total_episodes: 12 }),
+      ],
+      movies: [movie({ status: 'COMPLETED' })],
+    });
+    expect(seasonLine(done)).toBe('2 seasons · 1 movie · 37 episodes');
+    expect(showStatus(done)).toBe('finished');
+  });
+
+  it('averages the scores you gave', () => {
+    expect(showScore(series())).toBeNull();
+    expect(showScore(series({ seasons: [season({ rating: 9 }), season({ id: 2, rating: 8 })] }))).toBe(8.5);
+  });
+
+  it('calls a show you have not begun not started', () => {
+    expect(showStatus(series({ seasons: [season({ status: 'PLAN_TO_WATCH' })] }))).toBe('planned');
   });
 });

@@ -228,6 +228,29 @@ mark {
   border-color: var(--ink);
 }
 
+/* A row above a list: segments on the left, a sort menu on the right. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  margin: var(--space-5) 0;
+}
+
+.select {
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+}
+
+.select option {
+  background: var(--bg);
+}
+
 /* ---------- fields ---------- */
 
 .field {
