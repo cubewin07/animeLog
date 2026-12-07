@@ -711,3 +711,125 @@ class MomentImage(models.Model):
 
     def __str__(self):
         return f"{self.moment} #{self.position}"
+
+
+class WatchSession(models.Model):
+    """One sitting with an episode (or a movie): the clock you watch along with.
+
+    `elapsed_seconds` is time already banked; while the clock runs, `running_since`
+    marks when it last started. Paused means `running_since` is empty.
+    """
+
+    uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    season = models.ForeignKey(
+        AnimeSeason,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="watch_sessions",
+    )
+    movie = models.ForeignKey(
+        AnimeMovie,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="watch_sessions",
+    )
+    episode_number = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+    )
+    started_at = models.DateTimeField(default=timezone.now)
+    running_since = models.DateTimeField(null=True, blank=True, default=timezone.now)
+    elapsed_seconds = models.PositiveIntegerField(default=0)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    episode_score = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(10)],
+        help_text="Score for this episode (1-10), asked when you finish",
+    )
+    thought = models.TextField(blank=True, default="", help_text="One thought after the episode")
+    source = models.CharField(
+        max_length=16,
+        choices=CaptureSource.choices,
+        default=CaptureSource.MANUAL,
+    )
+    client_id = models.CharField(max_length=64, null=True, blank=True, unique=True)
+
+    class Meta:
+        verbose_name = "Watch session"
+        verbose_name_plural = "Watch sessions"
+        ordering = ["-started_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(season__isnull=False, movie__isnull=True)
+                    | models.Q(season__isnull=True, movie__isnull=False)
+                ),
+                name="watch_session_season_xor_movie",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(season__isnull=True) | models.Q(episode_number__isnull=False, episode_number__gte=1),
+                name="watch_session_season_needs_episode",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(finished_at__isnull=True) | models.Q(finished_at__gte=models.F("started_at")),
+                name="watch_session_finish_after_start",
+            ),
+            models.UniqueConstraint(
+                models.Value(1),
+                condition=models.Q(finished_at__isnull=True),
+                name="one_open_watch_session",
+                violation_error_message="Another episode is already running. Finish it first.",
+            ),
+        ]
+
+    @property
+    def is_open(self):
+        return self.finished_at is None
+
+    @property
+    def is_running(self):
+        return self.is_open and self.running_since is not None
+
+    def elapsed(self, now=None):
+        """Seconds watched so far, counting the current run if the clock is going."""
+        total = self.elapsed_seconds
+        if self.is_running:
+            now = now or timezone.now()
+            total += max(0, int((now - self.running_since).total_seconds()))
+        return total
+
+    def pause(self, now=None):
+        if self.is_running:
+            self.elapsed_seconds = self.elapsed(now)
+            self.running_since = None
+
+    def resume(self, now=None):
+        if self.is_open and self.running_since is None:
+            self.running_since = now or timezone.now()
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if bool(self.season_id) == bool(self.movie_id):
+            errors["season"] = "Pick a season episode or a movie."
+        if self.season_id and self.episode_number is None:
+            errors["episode_number"] = "Which episode are you watching?"
+        if (
+            self.season_id
+            and self.episode_number is not None
+            and self.season.total_episodes is not None
+            and self.episode_number > self.season.total_episodes
+        ):
+            errors["episode_number"] = (
+                f"Episode number ({self.episode_number}) cannot exceed season total episodes ({self.season.total_episodes})."
+            )
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        target = self.movie.title if self.movie_id else f"{self.season} ep {self.episode_number}"
+        return f"Watching {target}"
