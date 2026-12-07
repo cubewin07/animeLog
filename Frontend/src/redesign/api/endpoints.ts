@@ -1,0 +1,119 @@
+/**
+ * Every call the new shell makes. Paths double as cache keys for useApi,
+ * so invalidating "/rankings/" refreshes every ranking view on screen.
+ */
+import { http, withQuery, type Query } from './http';
+import type {
+  Character,
+  CharacterOverview,
+  FinishedSession,
+  Gallery,
+  GallerySource,
+  Genre,
+  Moment,
+  MomentInput,
+  MomentKind,
+  RankKindSlug,
+  RankList,
+  RankSlice,
+  Ranking,
+  RankingSummary,
+  SearchResults,
+  Series,
+  TargetKey,
+  WatchSession,
+} from './types';
+
+/** GET paths, used as cache keys. */
+export const paths = {
+  moments: (filters: { kind?: MomentKind | string; series?: number; character?: number; q?: string } = {}) =>
+    withQuery('/moments/', filters as Query),
+  currentSession: () => '/sessions/current/',
+  rankings: () => '/rankings/',
+  ranking: (kind: RankKindSlug, slice: RankSlice = {}) => withQuery(`/rankings/${kind}/`, slice as Query),
+  rankLists: (kind?: RankKindSlug) => withQuery('/rank-lists/', { kind }),
+  gallery: (filters: { series?: number; source?: GallerySource; limit?: number } = {}) =>
+    withQuery('/gallery/', filters as Query),
+  series: () => '/series/',
+  oneSeries: (id: number) => `/series/${id}/`,
+  characters: (series?: number) => withQuery('/characters/', { series }),
+  character: (id: number) => `/characters/${id}/`,
+  characterMoments: (id: number) => `/characters/${id}/moments/`,
+  characterGallery: (id: number) => `/characters/${id}/gallery/`,
+  genres: () => '/genres/',
+  search: (q: string) => withQuery('/search/', { q }),
+};
+
+export const api = {
+  get: <T>(path: string, signal?: AbortSignal) => http.get<T>(path, undefined, signal),
+
+  moments: {
+    create: (input: MomentInput) => http.post<Moment>('/moments/', input),
+    update: (id: number, input: Partial<MomentInput>) => http.patch<Moment>(`/moments/${id}/`, input),
+    remove: (id: number) => http.delete(`/moments/${id}/`),
+  },
+
+  sessions: {
+    start: (input: { season?: number; movie?: number; episode_number?: number; client_id?: string }) =>
+      http.post<WatchSession>('/sessions/', input),
+    pause: (id: number) => http.post<WatchSession>(`/sessions/${id}/pause/`),
+    resume: (id: number) => http.post<WatchSession>(`/sessions/${id}/resume/`),
+    finish: (id: number, input: { episode_score?: number | null; thought?: string; advance_progress?: boolean }) =>
+      http.post<FinishedSession>(`/sessions/${id}/finish/`, input),
+    discard: (id: number) => http.delete(`/sessions/${id}/`),
+  },
+
+  rankings: {
+    place: (
+      kind: RankKindSlug,
+      target: TargetKey,
+      where: { before?: TargetKey; after?: TargetKey; index?: number } = {},
+      slice: RankSlice = {}
+    ) => http.post<Ranking>(`/rankings/${kind}/place/`, { target, ...where, ...slice }),
+    move: (kind: RankKindSlug, target: TargetKey, step: -1 | 1, slice: RankSlice = {}) =>
+      http.post<Ranking>(`/rankings/${kind}/move/`, { target, step, ...slice }),
+    remove: (kind: RankKindSlug, target: TargetKey, slice: RankSlice = {}) =>
+      http.post<Ranking>(`/rankings/${kind}/remove/`, { target, ...slice }),
+  },
+
+  rankLists: {
+    create: (name: string, kind: RankKindSlug) => http.post<RankList>('/rank-lists/', { name, kind }),
+    rename: (id: number, name: string) => http.patch<RankList>(`/rank-lists/${id}/`, { name }),
+    remove: (id: number) => http.delete(`/rank-lists/${id}/`),
+    addItem: (id: number, target: TargetKey) => http.post<RankList>(`/rank-lists/${id}/items/`, { target }),
+    removeItem: (id: number, target: TargetKey) => http.delete<RankList>(`/rank-lists/${id}/items/`, { target }),
+  },
+
+  gallery: {
+    upload: (files: File[], target: { series: number; character?: number | null }) => {
+      const form = new FormData();
+      for (const file of files) form.append('files', file);
+      form.append('series', String(target.series));
+      if (target.character) form.append('character', String(target.character));
+      return http.upload<Pick<Gallery, 'results'>>('/gallery/', form);
+    },
+  },
+
+  series: {
+    setCover: (id: number, imageId: number | null) => http.patch<Series>(`/series/${id}/`, { cover_image: imageId }),
+  },
+
+  characters: {
+    setPortrait: (id: number, imageId: number | null) =>
+      http.patch<Character>(`/characters/${id}/`, { cover_image: imageId }),
+  },
+};
+
+export type {
+  Character,
+  CharacterOverview,
+  Gallery,
+  Genre,
+  Moment,
+  RankingSummary,
+  RankList,
+  Ranking,
+  SearchResults,
+  Series,
+  WatchSession,
+};

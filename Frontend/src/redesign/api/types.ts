@@ -1,0 +1,234 @@
+/**
+ * Payloads of the moments-redesign API (Backend/animeLog/serializers_moments.py and
+ * the existing series/character serializers). Plain DRF JSON, same field names.
+ */
+
+export interface ImageRef {
+  id: number;
+  url: string | null;
+  thumb_url: string | null;
+  title: string;
+  alt_text: string;
+}
+
+/** Stored values; the API also accepts the lower-case words. */
+export type MomentKind = 'SCENE' | 'LINE' | 'CHARACTER';
+
+export interface CharacterRef {
+  id: number;
+  name: string;
+  image_url: string | null;
+}
+
+export interface Moment {
+  id: number;
+  uuid: string;
+  kind: MomentKind;
+  series: number;
+  series_title: string;
+  season: number | null;
+  movie: number | null;
+  episode_number: number | null;
+  timestamp_seconds: number | null;
+  text: string;
+  why: string;
+  characters: CharacterRef[];
+  images: ImageRef[];
+  rank: number | null;
+  source: string;
+  client_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MomentInput {
+  kind: MomentKind;
+  series: number;
+  season?: number | null;
+  movie?: number | null;
+  episode_number?: number | null;
+  timestamp_seconds?: number | null;
+  text: string;
+  why?: string;
+  character_ids?: number[];
+  character_names?: string[];
+  image_ids?: number[];
+  client_id?: string;
+}
+
+export interface WatchSession {
+  id: number;
+  uuid: string;
+  season: number | null;
+  movie: number | null;
+  series: number;
+  series_title: string;
+  release_title: string;
+  cover_url: string | null;
+  episode_number: number | null;
+  total_episodes: number | null;
+  started_at: string;
+  running_since: string | null;
+  elapsed_seconds: number;
+  is_running: boolean;
+  finished_at: string | null;
+  episode_score: number | null;
+  thought: string;
+  source: string;
+  client_id: string | null;
+}
+
+export interface FinishedSession extends WatchSession {
+  release_progress: number;
+  release_status: string;
+  completed_release: boolean;
+  episode_note: number | null;
+}
+
+export type RankKind = 'ANIME' | 'SCENE' | 'LINE' | 'CHARACTER_MOMENT' | 'CHARACTER';
+export type RankKindSlug = 'anime' | 'scene' | 'line' | 'character-moment' | 'character';
+export type RankTargetType = 'series' | 'season' | 'movie' | 'moment' | 'character';
+
+export interface TargetKey {
+  type: RankTargetType;
+  id: number;
+}
+
+export interface RankTarget extends TargetKey {
+  series: number | null;
+  title: string;
+  subtitle: string;
+  image_url: string | null;
+  moment_kind?: MomentKind;
+}
+
+export interface RankSlice {
+  genre?: number | null;
+  series?: number | null;
+  list?: number | null;
+}
+
+export interface Ranking {
+  kind: RankKind;
+  slug: RankKindSlug;
+  label: string;
+  slice: { genre: number | null; series: number | null; list: number | null };
+  entries: { rank: number; target: RankTarget }[];
+  unranked: RankTarget[];
+  lists: { id: number; name: string }[];
+}
+
+export interface RankingSummary {
+  kind: RankKind;
+  slug: RankKindSlug;
+  label: string;
+  ranked: number;
+  unranked: number;
+}
+
+export interface RankList {
+  id: number;
+  uuid: string;
+  name: string;
+  kind: RankKind;
+  kind_slug: RankKindSlug;
+  item_count: number;
+  created_at: string;
+}
+
+export type GallerySource = 'series' | 'scene' | 'line' | 'character';
+
+export interface GalleryItem extends ImageRef {
+  created_at: string;
+  source: GallerySource;
+  role: 'cover' | 'portrait' | 'episode' | null;
+  series: { id: number; title: string } | null;
+  moment: { id: number; kind: MomentKind; episode_number: number | null } | null;
+  character: { id: number; name: string } | null;
+}
+
+export interface Gallery {
+  counts: Record<'all' | GallerySource, number>;
+  results: GalleryItem[];
+}
+
+export interface SearchResults {
+  q: string;
+  shows: { id: number; title: string; subtitle: string; image_url: string | null }[];
+  characters: { id: number; name: string; series: { id: number; title: string }; image_url: string | null }[];
+  moments: {
+    id: number;
+    kind: MomentKind;
+    text: string;
+    series: { id: number; title: string };
+    episode_number: number | null;
+    image_url: string | null;
+  }[];
+  notes: {
+    type: 'episode' | 'season' | 'movie';
+    id: number;
+    series: { id: number; title: string };
+    title: string;
+    snippet: string;
+    image_url: string | null;
+  }[];
+}
+
+export interface Genre {
+  id: number;
+  name: string;
+}
+
+/** The parts of the existing /api/series/ payload the new shell reads. */
+export interface Season {
+  id: number;
+  series: number;
+  title: string;
+  season_number: number | null;
+  status: string;
+  progress: number;
+  total_episodes: number | null;
+  rating: number | null;
+  notes: string | null;
+  image_url: string | null;
+}
+
+export interface Movie {
+  id: number;
+  series: number;
+  title: string;
+  status: string;
+  progress_minutes: number;
+  total_minutes: number | null;
+  rating: number | null;
+  notes: string | null;
+  image_url: string | null;
+}
+
+export interface Character {
+  id: number;
+  series: number;
+  series_title: string;
+  name: string;
+  why: string | null;
+  image_url: string | null;
+}
+
+export interface Series {
+  id: number;
+  title: string;
+  japanese_title: string | null;
+  romaji_title: string | null;
+  image_url: string | null;
+  genres: Genre[];
+  seasons: Season[];
+  movies: Movie[];
+  favorite_characters: Character[];
+}
+
+export interface CharacterOverview extends Character {
+  rank: number | null;
+  counts: { moments: number; scenes: number; lines: number; character_moments: number; images: number };
+  best_moments: Moment[];
+  gallery_preview: GalleryItem[];
+}
