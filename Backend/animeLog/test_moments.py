@@ -133,3 +133,27 @@ class MomentImageTests(MomentFixtureMixin, TestCase):
         MomentImage.objects.create(moment=moment, image=image, position=0)
         with self.assertRaises(IntegrityError), transaction.atomic():
             MomentImage.objects.create(moment=moment, image=image, position=1)
+
+
+@LOCAL_MEDIA
+class SeriesGalleryTests(MomentFixtureMixin, TestCase):
+    def test_images_can_be_saved_to_a_series(self):
+        a, b = make_image("a.gif"), make_image("b.gif")
+        self.series.gallery_images.add(a, b)
+        self.assertEqual(set(self.series.gallery_images.all()), {a, b})
+        self.assertEqual(list(a.series_galleries.all()), [self.series])
+
+    def test_cover_can_be_a_gallery_image(self):
+        image = make_image()
+        self.series.gallery_images.add(image)
+        self.series.cover_image = image
+        self.series.save()
+        self.series.refresh_from_db()
+        self.assertEqual(self.series.cover_image, image)
+
+    def test_character_portrait_is_one_of_their_images(self):
+        portrait = make_image("p.gif")
+        self.himmel.images.add(portrait)
+        self.himmel.cover_image = portrait
+        self.himmel.save()
+        self.assertIn(self.himmel.cover_image, self.himmel.images.all())

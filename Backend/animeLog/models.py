@@ -115,6 +115,12 @@ class AnimeSeries(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     genres = models.ManyToManyField(Genre, blank=True, related_name="anime_series")
+    gallery_images = models.ManyToManyField(
+        Image,
+        blank=True,
+        related_name="series_galleries",
+        help_text="Images saved straight to the show. Moment and character images join them in the gallery",
+    )
     rewatches = GenericRelation("Rewatch", related_query_name="anime_series")
 
     class Meta:
