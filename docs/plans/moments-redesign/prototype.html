@@ -15,7 +15,7 @@
    LAYOUT: thin top bar; grids of images; show page opens on an overview and reveals episodes, moments and gallery only when asked. */
 :root{color-scheme:light dark;
 --bg:light-dark(#f1eee6,#111214);--paper:light-dark(#fbf9f4,#1b1c20);--ink:light-dark(#19191b,#ece9e2);--ink2:light-dark(#6c6961,#9b978e);
---rule:light-dark(#dbd6ca,#2a2d33);--rule2:light-dark(#bdb6a7,#43474f);--red:light-dark(#c4302a,#ff6d60);--blue:light-dark(#2b59a6,#8cb0ec);--ochre:light-dark(#a3641a,#e5a955);
+--rule:light-dark(#dbd6ca,#2a2d33);--rule2:light-dark(#bdb6a7,#43474f);--red:light-dark(#c4302a,#ff6d60);--blue:light-dark(#2b59a6,#8cb0ec);--ochre:light-dark(#955b17,#e5a955);--on-accent:light-dark(#fff,#111214);--field:light-dark(#8a8477,#6a6e77);
 --hold:light-dark(#e6e1d5,#23252a);--shade:0 1px 2px rgba(0,0,0,.08),0 8px 24px -12px rgba(0,0,0,.25)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -43,7 +43,7 @@ h2 a,h2 button{font:500 15px "Zen Kaku Gothic New";color:var(--ink2);background:
 .eyebrow{color:var(--ink2);margin-bottom:6px}
 .b{border:1px solid var(--ink);background:transparent;padding:9px 16px;min-height:44px;font-weight:700;border-radius:3px;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
 .b.p{background:var(--ink);color:var(--bg)}
-.b.r{background:var(--red);border-color:var(--red);color:#fff}
+.b.r{background:var(--red);border-color:var(--red);color:var(--on-accent)}
 .b.q{border-color:transparent;color:var(--ink2);padding-inline:8px;font-weight:500}
 .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 kbd{font:12px "Zen Kaku Gothic New";border:1px solid currentColor;opacity:.6;border-radius:3px;padding:0 5px}
@@ -59,13 +59,13 @@ kbd{font:12px "Zen Kaku Gothic New";border:1px solid currentColor;opacity:.6;bor
 .cw h3{font:800 clamp(24px,2.6vw,32px)/1.1 "Shippori Mincho B1";margin:0 0 6px;text-wrap:balance}
 .cw .jp{position:absolute;top:18px;right:18px;writing-mode:vertical-rl;font:600 16px "Shippori Mincho B1";letter-spacing:.14em;opacity:.85}
 .pg{height:3px;background:rgba(255,255,255,.25);margin:10px 0 14px}.pg i{display:block;height:100%;background:#fff}
-.cw .b{border-color:#fff;color:#fff}.cw .b.r{border-color:var(--red)}
+.cw .b{border-color:#fff;color:#fff}.cw .b.r{border-color:var(--red);color:var(--on-accent)}
 /* library */
 .bar{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center;margin:22px 0}
 .seg{display:flex;gap:18px;flex-wrap:wrap}
 .seg button{background:none;border:0;border-bottom:2px solid transparent;padding:6px 0;color:var(--ink2);min-height:40px;font-weight:500}
 .seg button[aria-pressed=true]{color:var(--ink);border-color:var(--ink)}
-select.s{background:transparent;border:1px solid var(--rule2);border-radius:3px;padding:8px 10px;min-height:40px}
+select.s{background:transparent;border:1px solid var(--field);border-radius:3px;padding:8px 10px;min-height:40px}
 .wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:30px 22px}
 .lc{text-decoration:none;display:block}
 .lc .im{aspect-ratio:2/3;border-radius:3px;box-shadow:var(--shade)}
@@ -140,7 +140,7 @@ select.s{background:transparent;border:1px solid var(--rule2);border-radius:3px;
 .rate{display:flex;gap:4px;flex-wrap:wrap;margin:12px 0 16px}
 .rate button{width:44px;height:44px;border:1px solid var(--rule2);background:transparent;font-weight:700;border-radius:3px}
 .rate button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.f{width:100%;border:0;border-bottom:1px solid var(--rule2);background:transparent;padding:8px 0;font-size:16px;resize:vertical;border-radius:0}
+.f{width:100%;border:0;border-bottom:1px solid var(--field);background:transparent;padding:8px 0;font-size:16px;resize:vertical;border-radius:0}
 .f:focus{outline:none;border-color:var(--blue);box-shadow:0 1px 0 var(--blue)}
 .lbl{display:block;font-size:13px;color:var(--ink2);margin-top:16px}
 /* dialog */
@@ -154,9 +154,9 @@ dialog::backdrop{background:rgba(10,10,12,.6)}
 .kinds3{display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap}
 .kinds3 button{border:1px solid var(--rule2);background:transparent;border-radius:3px;padding:8px 12px;min-height:42px;font-weight:700;display:flex;gap:8px;align-items:center}
 .kinds3 button svg{width:16px;height:16px}
-.kinds3 .scene[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
-.kinds3 .line[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
-.kinds3 .char[aria-pressed=true]{background:var(--ochre);border-color:var(--ochre);color:#fff}
+.kinds3 .scene[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:var(--on-accent)}
+.kinds3 .line[aria-pressed=true]{background:var(--red);border-color:var(--red);color:var(--on-accent)}
+.kinds3 .char[aria-pressed=true]{background:var(--ochre);border-color:var(--ochre);color:var(--on-accent)}
 .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-top:10px}
 .th{position:relative;aspect-ratio:16/10;border-radius:3px;overflow:hidden;border:2px solid transparent;padding:0;background:none}
 .th.main{border-color:var(--ink)}
@@ -187,10 +187,10 @@ dialog::backdrop{background:rgba(10,10,12,.6)}
 .ci b{display:block;font-size:17px;line-height:1.4}
 .ci .mi{font-weight:600}
 .mv{display:flex;gap:2px}
-.mv button{width:40px;height:40px;border:1px solid var(--rule);background:transparent;border-radius:3px}
+.mv button{width:40px;height:40px;border:1px solid var(--field);background:transparent;border-radius:3px}
 .mv button:disabled{opacity:.3}
 .slot{width:100%;margin:6px 0;border:1px dashed var(--red);background:transparent;color:var(--red);padding:8px;min-height:40px;font-weight:700;border-radius:3px}
-.slot.on{background:var(--red);color:#fff}
+.slot.on{background:var(--red);color:var(--on-accent)}
 .ur{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--rule)}
 .ur .l{display:flex;gap:14px;align-items:center}
 .empty{padding:22px 0;color:var(--ink2)}
@@ -212,7 +212,7 @@ dialog::backdrop{background:rgba(10,10,12,.6)}
 .chip[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);font-weight:700}
 /* search */
 .srch{position:relative;margin-left:auto;width:min(340px,34vw)}
-.srch input{width:100%;border:1px solid var(--rule2);background:var(--paper);border-radius:3px;padding:7px 34px 7px 34px;font-size:15px;min-height:38px}
+.srch input{width:100%;border:1px solid var(--field);background:var(--paper);border-radius:3px;padding:7px 34px 7px 34px;font-size:15px;min-height:38px}
 .srch input:focus{outline:none;border-color:var(--ink)}
 .srch .si{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--ink2);pointer-events:none}
 .srch input:not(:placeholder-shown)~kbd{display:none}.srch kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%)}
