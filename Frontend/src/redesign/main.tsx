@@ -15,7 +15,6 @@ function loadFonts() {
 }
 
 loadFonts();
-document.documentElement.classList.remove('dark');
 document.title = 'AnimeLog';
 
 createRoot(document.getElementById('root')!).render(
