@@ -62,6 +62,7 @@ Spawn `backend` / `frontend` for independent slices. Keep contract work (seriali
 
 - Python 3.14, venv at `Backend/.venv`. Deps file is `Backend/requirement.txt` (filename is a typo; do not rename unless asked).
 - Keep `AnimeStatus` values identical on the frontend.
+- Deleting anything the app shows must be undoable: use `services/undo.py` on the backend and `useDeletedToast` on the frontend.
 - Books were removed in the moments redesign (D5). Migration 0014 writes them to `Backend/backups/books-*.json` before dropping the table. Don't bring books back.
 - Rating is 1–10 or null. Progress is a count (episodes, or a movie's minutes), not a percentage.
 - CORS is required once the SPA talks to Django; configure it in Django, not by disabling the browser.

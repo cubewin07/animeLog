@@ -19,8 +19,8 @@ Last updated: 2026-12-08. Full plan: [README.md](./README.md). Design spec: [DES
 | 4 | Front-end foundation | ✅ Done | New shell on real data |
 | 5 | Screens | ✅ Done | Use each screen with your collection |
 | 6 | Migration and cleanup | ✅ Done | Nothing lost; books backed up before removal |
-| 7 | Polish and release | Next | Ready to merge |
-| 8 | After launch | | Watching logs itself |
+| 7 | Polish and release | ✅ Done | Ready to merge |
+| 8 | After launch | Next | Watching logs itself |
 
 ## Stage 1 checklist
 
@@ -105,12 +105,32 @@ Last updated: 2026-12-08. Full plan: [README.md](./README.md). Design spec: [DES
 - [x] Checked on a fresh copy of your database: all 4 books backed up, every other table unchanged; added a show from a MyAnimeList result, finished and added seasons, exported and restored a backup, followed the old addresses; desktop and phone, light and dark
 - [x] Tests: backend 184 passing; frontend 85 passing (fewer than before because the old app's tests went with it); typecheck, lint and build clean
 
-## Notes for Stage 7
+## Stage 7 checklist
 
-- **Run `python manage.py migrate` on your real database yourself.** It writes `Backend/backups/books-*.json` first; open it and check your 4 books are there.
-- The MyAnimeList search couldn't be tried live here (Jikan wasn't reachable), only with a stubbed result. Try one real search.
-- The backup (export and import) doesn't include moments, rankings, lists or watch sessions yet. Add them before release.
-- Still to do: *Undo* in the toast after deleting, ranking by touch beyond ↑/↓, thumbnails sized to each slot, end-to-end and visual tests.
+- [x] **Undo:** every delete (show, season, movie, character, moment, list, taking something off a list or out of a ranking) keeps what it removed for an hour (`services/undo.py`, migration 0015). The toast offers *Undo* and ⌘Z for 8 seconds and holds still while pointed at or focused. Rows come back with their old ids, links, ranks and list places
+- [x] **Backup:** version 2.0 also holds moments, rankings, lists and watched episodes, by name, so it restores into another database. Import now also brings back episode notes, genres and dates. Importing twice adds nothing
+- [x] **Pictures:** every Cloudinary picture asks for twice its slot's width (`SLOT` in `ui/images.ts`, DESIGN §5), in WebP or AVIF where possible. Walls, ranking rows, moment cards and gallery tiles load pictures as they come near the screen, showing `--hold` until then
+- [x] **Ranking by touch:** a finger on the handle drags the row; the red line shows where it lands; the page scrolls near the edges. The handle is 44px tall on touch screens
+- [x] **Accessibility pass:** axe (WCAG 2.2 AA) on every screen in light and dark. Fixed: text in empty image slots (new `--ink-on-hold`), unwatched episode numbers, key hints, buttons whose spoken name didn't contain their words (2.5.3), unnamed Edit / Place / Add buttons, the hidden backup input
+- [x] **Keyboard:** dialogs keep focus away from the page behind and return it on Esc; search works with `/`, arrows and Enter; ⌘Z undoes
+- [x] **End-to-end tests:** 15 Playwright flows (`npm run e2e`) on a throwaway database: watch an episode, add a show, rank by arrows, mouse and finger, Undo, backup round trip, axe, keyboard, redirects. CI runs them
+- [x] **Visual tests:** 19 screenshots (`npm run e2e:visual`): 7 screens in light and dark, 5 on a phone. macOS only, since fonts differ elsewhere
+- [x] Checked on a copy of your database: migrated to 0015, deleted Attack on Titan's Season 2 and brought it back with Undo (same id, dates, score and studio)
+- [x] Tests: backend 196 passing; frontend 97 unit tests; 15 end-to-end flows; 19 screenshots; typecheck, lint and build clean
+- [ ] Empty, loading and error states weren't audited one by one. Every read already goes through `<Async>` (Stage 4), and the end-to-end tests cover the empty journal
+
+## Notes for Stage 8
+
+- **Before merging:** run `python manage.py migrate` on your real database (0010–0015). 0014 writes `Backend/backups/books-*.json` first; check your 4 books are in it.
+- Try one real MyAnimeList search; it was only tested with a stubbed answer, since Jikan isn't reachable from here.
+- Your data has no Cloudinary pictures yet, so picture sizing is checked by unit tests only. Look at a cover's address after adding one with a real upload: it should contain `c_limit,w_…`.
+- Pictures are named in the backup but not copied. A backup restored into an empty library loses moment pictures; they're counted as skipped.
+- The screenshots were made on this Mac. On another machine run `npm run e2e:update-visual` once and look at the pictures before trusting them.
+- Stage 8: `ExternalId` (#6), `ClientToken`, the Pulse outbox, the browser extension, and backlog issues #18, #12, #10, #13.
+
+## Notes from Stage 6
+
+- Run `migrate` on the real database and check the books backup; try a real MyAnimeList search. (Both still open: see Notes for Stage 8.)
 
 ## Notes from Stage 5
 

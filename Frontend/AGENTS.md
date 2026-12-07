@@ -8,7 +8,9 @@ The moments redesign (plan: `docs/plans/moments-redesign/`) replaced the old Key
 
 - **Design:** follow `docs/plans/moments-redesign/DESIGN.md`. Tokens are in `src/redesign/styles/tokens.css` (keep in step with `design/tokens.css`). Use the tokens, never a raw colour or size that has one.
 - **Data:** call the API only through `api/endpoints.ts`. Read with `useApi(paths.x())`: GETs are cached and shared by path. After a write, call `invalidate('/prefix/')`, or `setData(path, response)` when the server returns the new state (rankings do: use `data/rankings.ts`). Render reads through `<Async>` for loading, error and empty states.
-- **Building blocks** (`ui/`): `Dialog`, `ImageViewer`, `Dropzone`, `Toast` (`useToast`), `MomentCard` / `MomentGrid`, `RankingList` / `UnrankedList`, `KindLabel`, icons, and `format.ts`.
+- **Building blocks** (`ui/`): `Dialog`, `ImageViewer`, `Dropzone`, `Toast` (`useToast`), `MomentCard` / `MomentGrid`, `RankingList` / `UnrankedList` (drag by mouse or finger, and ↑/↓), `ImageTile`, `KindLabel`, icons, `format.ts`, `keys.ts` (`isTyping` for shortcuts) and `images.ts`.
+- **Pictures:** draw every picture through `sized(url, SLOT.x)` from `ui/images.ts`, so Cloudinary sends one sized for its slot. In long walls and lists use `useLazyBackground` (or `ImageTile`) so pictures load as they come into view. Add a `SLOT` entry for a new kind of slot.
+- **Deletes:** every DELETE answers with an `undo` token. Show it with `useDeletedToast` (`data/useUndo.ts`), which offers *Undo* and ⌘Z for 8 seconds. Never delete without it.
 - **Features:** `moments/` (the editor, `useMomentOpener` for viewer-or-editor, `AddButtons`, and the pure `draft.ts`), `gallery/` (`useGalleryViewer` with Use as cover / portrait, `useUpload`, `CoverPicker`, `AddImagesDialog`, the Gallery tab), `rankings/RankingBoard` (a ranking with its sidebar of views; Characters and Favorites use it), `titles/` (+ Add show with the MyAnimeList search, the season / movie editor, Edit show; rules in `titles.ts`). Render each hook's `element` once in the page.
 - **Pages** (`pages/`): one file or folder per place, wired in `routes.tsx`, plus `SettingsPage` (theme, backup download and import). Keep logic that needs no React in `data/` (`library.ts`, `notes.ts`, `sessions.ts`, `backup.ts`) with a test beside it. XP, streak and achievements live in `data/progression/` and show only on Notes (D1).
 - **Old addresses:** `redirects.ts` sends the old app's URLs (`/anime/:id`, `/journal`, `/me`, `/new/...`) to their new place. Add a rule there when a URL moves.
@@ -32,8 +34,13 @@ Run from `Frontend/`.
 | `npm run build` | Production build |
 | `npm run lint` | ESLint check |
 | `npm test` | Vitest unit tests |
+| `npm run e2e` | Playwright flows and axe checks (`e2e/`). Starts its own Django on `Backend/.e2e` (`config.e2e_settings`) and its own Vite; uses your installed Chrome |
+| `npm run e2e:visual` | Compare screenshots with `e2e/visual.e2e.ts-snapshots` (macOS only; not in CI) |
+| `npm run e2e:update-visual` | Save new screenshots after a deliberate visual change. Look at them first |
 
-Proxy `/api` in `vite.config.ts` to `http://127.0.0.1:8000` so the browser stays same-origin during dev.
+Proxy `/api` in `vite.config.ts` to `http://127.0.0.1:8000` (or `ANIMELOG_API`, which the end-to-end tests set) so the browser stays same-origin during dev.
+
+Every end-to-end test starts from an empty journal and builds what it needs through `e2e/support.ts` (`journal.show`, `journal.moment`, `journal.rank`…). Find things by role and name, the way a person or a screen reader would. The accessibility test runs axe (WCAG 2.2 AA) on every screen in light and dark: add a new page to its list.
 
 ## Product
 
@@ -49,7 +56,7 @@ The UI is a **journal**, not MyAnimeList.
 
 See `docs/plans/moments-redesign/DESIGN.md`: images first, paper and ink, light and dark. The old Keyframe system (`--kf-*`, `design.md`) is gone; don't bring it back, and don't add GSAP or an icon library (icons are in `ui/icons.tsx`).
 
-After building a screen, check desktop (`1440×900`) and mobile (`390×844`) viewports, keyboard focus (`Tab`/`Escape`/`⌘K`), accessible labels, and `prefers-reduced-motion`.
+After building a screen, check desktop (`1440×900`) and mobile (`390×844`) viewports, keyboard focus (`Tab`/`Escape`/`⌘K`), accessible labels, and `prefers-reduced-motion`. A button's spoken name must contain its visible words (WCAG 2.5.3): prefer naming it by its own text, with `visually-hidden` words added, over an `aria-label` that says something else.
 
 ## Talking to Django
 

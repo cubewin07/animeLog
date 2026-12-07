@@ -186,6 +186,12 @@ All endpoints return and consume DRF standard JSON objects:
 | `/api/import/mal/` | `POST` | Import user history from public MyAnimeList profile |
 | `/api/import/json/` | `POST` | Merge or restore from structured JSON backup |
 | `/api/stats/` | `GET` | Aggregated journal stats & overview analytics |
+| `/api/moments/` | `GET`, `POST`, `PATCH`, `DELETE` | Scenes, lines and character moments, with ordered images |
+| `/api/sessions/` | `GET`, `POST`, `DELETE` | The episode clock: start, pause, resume, finish |
+| `/api/rankings/{kind}/` | `GET`, `POST` | One all-time order per kind, seen by genre, show or list; place, move, remove |
+| `/api/rank-lists/` | `GET`, `POST`, `PATCH`, `DELETE` | Your own lists |
+| `/api/gallery/`, `/api/search/` | `GET` | Every image once; the top-bar search |
+| `/api/undo/{token}/` | `POST` | Puts back what a delete removed (every delete answers with a token, kept for an hour) |
 
 ---
 
@@ -230,7 +236,11 @@ python manage.py test animeLog
 ```bash
 cd Frontend
 npm run lint
+npm run typecheck
+npm test
 npm run build
+npm run e2e          # Playwright flows + axe, on a throwaway database
+npm run e2e:visual   # screenshot comparison (macOS)
 ```
 
 ---

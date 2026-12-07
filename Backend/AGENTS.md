@@ -21,12 +21,15 @@ Admin: http://127.0.0.1:8000/admin/
 
 Shipped:
 - Domain models (`AnimeSeries`, `AnimeSeason`, `AnimeMovie`, `EpisodeNote`, `Rewatch`, `FavoriteCharacter`, `Genre`, `Studio`, `Folder`, `Image`, `ActivityEvent`).
+- Moments redesign, Stage 7: deletes are undoable for an hour. `services/undo.py` keeps every row a delete removes (cascades, m2m links) and every foreign key it nulls in a `DeletedBatch` (migration 0015); `POST /api/undo/{token}/` puts them back with their old ids. DELETE on shows, seasons, movies, characters, moments and lists answers 200 `{"undo": token}` (`views_undo.UndoableDestroyMixin`); removing from a ranking or a list adds `undo` to its response. Use `delete_with_undo` for any new delete the app offers. It refuses to delete `Image`s (their files would go).
+- Moments redesign, Stage 7: the JSON backup (version 2.0) also holds moments, rankings, lists and finished watch sessions, by name rather than id (`services/backup.py`), and import now restores episode notes, genres and dates too.
+- End-to-end tests: `config.e2e_settings` (throwaway database and files in `Backend/.e2e`, dummy keys), `python -m config.e2e_reset`, and `POST /api/e2e/reset/` (routed only in `config.e2e_urls`). Run them from `Frontend/` with `npm run e2e`.
 - Moments redesign, Stage 6: books removed after a JSON backup (migration 0014, D5). Old JSON backups still import; their books are skipped and counted (`skipped_books`).
 - Moments redesign, Stages 2–3: `Moment` + `MomentImage`, `AnimeSeries.gallery_images`, `WatchSession`, `RankEntry` / `RankList` / `RankListItem`, and their API: `/api/moments/`, `/api/sessions/`, `/api/rankings/`, `/api/rank-lists/`, `/api/gallery/`, `/api/search/`, plus gallery and character-page actions on `/api/series/` and `/api/characters/`. Views live in `animeLog/views_moments.py`, serializers in `animeLog/serializers_moments.py`, rules in `animeLog/services/` (`moments`, `sessions`, `rankings`, `progress`, `gallery`, `search`, `images`). Full list: `docs/plans/moments-redesign/README.md` §7.
 - DRF ViewSets & REST API under `/api/` (series, seasons, movies — including atomic `/seasons/{id}/progress/` and `/movies/{id}/progress/` — rewatches, characters, episode-notes, images, folders, activity, stats, lookup, export, import).
 - Streamable HTTP MCP Server (`Backend/animeLog/mcp/`) with 31 tools (8 for moments, sessions and rankings in `moment_tools.py`), 5 resources, 5 prompts.
 - Cloudinary media integration & local image fallback.
-- Full automated test suite (184 passing tests under `python manage.py test animeLog`). Redesign tests live in `test_moments*.py`, `test_sessions*.py`, `test_rankings*.py`, `test_gallery_api.py`, `test_search_api.py` and `test_mcp_moments.py`.
+- Full automated test suite (196 passing tests under `python manage.py test animeLog`). Redesign tests live in `test_moments*.py`, `test_sessions*.py`, `test_rankings*.py`, `test_gallery_api.py`, `test_search_api.py`, `test_mcp_moments.py`, `test_undo.py` and `test_backup.py`.
 
 ## Domain rules
 
