@@ -47,6 +47,17 @@ def check_target(kind, obj):
     validate_rank_target(kind, ContentType.objects.get_for_model(obj), obj)
 
 
+def _target_querysets():
+    """How to load each kind of ranked item: its show and the pictures a ranking row shows."""
+    return [
+        AnimeSeries.objects.select_related("cover_image"),
+        AnimeSeason.objects.select_related("series__cover_image", "cover_image"),
+        AnimeMovie.objects.select_related("series__cover_image", "cover_image"),
+        Moment.objects.select_related("series").prefetch_related("image_links__image"),
+        FavoriteCharacter.objects.select_related("series", "cover_image"),
+    ]
+
+
 def all_time(kind):
     """Entries for `kind`, best first, with their items loaded."""
     return list(
@@ -54,16 +65,7 @@ def all_time(kind):
         .select_related("content_type")
         .prefetch_related(
             # One query per target model, each with its show joined in.
-            GenericPrefetch(
-                "content_object",
-                [
-                    AnimeSeries.objects.all(),
-                    AnimeSeason.objects.select_related("series"),
-                    AnimeMovie.objects.select_related("series"),
-                    Moment.objects.select_related("series"),
-                    FavoriteCharacter.objects.select_related("series"),
-                ],
-            )
+            GenericPrefetch("content_object", _target_querysets())
         )
         .order_by("position", "id")
     )
@@ -109,11 +111,12 @@ def ranked(kind, *, genre=None, series=None, rank_list=None):
 
 def candidates(kind):
     """Everything that could be ranked for `kind`. Anime defaults to whole series (D3)."""
+    series_qs, _, _, moment_qs, character_qs = _target_querysets()
     if kind == RankKind.ANIME:
-        return AnimeSeries.objects.all()
+        return series_qs
     if kind == RankKind.CHARACTER:
-        return FavoriteCharacter.objects.select_related("series")
-    return Moment.objects.filter(kind=MOMENT_KIND_FOR_RANK[kind]).select_related("series")
+        return character_qs
+    return moment_qs.filter(kind=MOMENT_KIND_FOR_RANK[kind])
 
 
 def unranked(kind):
@@ -123,6 +126,48 @@ def unranked(kind):
         kind=kind, content_type=ContentType.objects.get_for_model(model)
     ).values_list("object_id", flat=True)
     return candidates(kind).exclude(pk__in=taken)
+
+
+def unranked_in(kind, *, genre=None, series=None, rank_list=None):
+    """Unranked candidates inside a slice: what the "Not ranked yet" tray shows there."""
+    if rank_list is not None:
+        items = list(
+            rank_list.items.select_related("content_type").prefetch_related(
+                GenericPrefetch("content_object", _target_querysets())
+            )
+        )
+        taken = set(
+            RankEntry.objects.filter(kind=kind).values_list("content_type_id", "object_id")
+        )
+        objects = [i.content_object for i in items if (i.content_type_id, i.object_id) not in taken]
+        if genre is not None or series is not None:
+            series_id = getattr(series, "pk", series)
+            genre_id = getattr(genre, "pk", genre)
+            in_genre = (
+                set(AnimeSeries.genres.through.objects.filter(genre_id=genre_id).values_list("animeseries_id", flat=True))
+                if genre is not None
+                else None
+            )
+            kept = []
+            for obj in objects:
+                show = series_of(obj)
+                show_id = show.pk if show else None
+                if series is not None and show_id != series_id:
+                    continue
+                if in_genre is not None and show_id not in in_genre:
+                    continue
+                kept.append(obj)
+            objects = kept
+        return [o for o in objects if o is not None]
+
+    queryset = unranked(kind)
+    show_field = "pk" if kind == RankKind.ANIME else "series_id"
+    genre_field = "genres" if kind == RankKind.ANIME else "series__genres"
+    if series is not None:
+        queryset = queryset.filter(**{show_field: getattr(series, "pk", series)})
+    if genre is not None:
+        queryset = queryset.filter(**{genre_field: getattr(genre, "pk", genre)}).distinct()
+    return list(queryset)
 
 
 def position_of(kind, obj):

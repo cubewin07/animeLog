@@ -1,19 +1,29 @@
 """API views for the moments redesign."""
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Q
+from django.db.models import Count, Q
+from django.http import Http404
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from .models import Moment, WatchSession
+from .models import Moment, RankEntry, RankKind, RankList, WatchSession
 from .serializers_moments import (
     MOMENT_KIND_ALIASES,
+    SLUG_FOR_RANK_KIND,
     FinishSessionSerializer,
     MomentSerializer,
+    MoveSerializer,
+    PlaceSerializer,
+    RankListSerializer,
+    RankSliceSerializer,
     StartSessionSerializer,
+    TargetSerializer,
     WatchSessionSerializer,
+    rank_kind_from,
+    rank_target_ref,
 )
+from .services import rankings
 from .services import sessions as session_service
 
 
@@ -163,3 +173,142 @@ class WatchSessionViewSet(
             completed_release=completed_now,
             episode_note=episode_note.pk if episode_note else None,
         )
+
+
+class RankingViewSet(viewsets.ViewSet):
+    """One all-time order per kind, seen through slices.
+
+    GET  /rankings/                      every kind with its counts
+    GET  /rankings/{kind}/?genre=&series=&list=
+    POST /rankings/{kind}/place/   {target, before|after|index, genre|series|list}
+    POST /rankings/{kind}/move/    {target, step: -1|1, genre|series|list}
+    POST /rankings/{kind}/remove/  {target}
+    Kinds: anime, scene, line, character-moment, character. Each POST returns the updated view.
+    Items are {"type": "series|season|movie|moment|character", "id": n}.
+    """
+
+    lookup_field = "kind"
+    lookup_value_regex = "[A-Za-z_-]+"
+
+    def _kind(self, value):
+        kind = rank_kind_from(value)
+        if kind is None:
+            raise Http404("Unknown ranking.")
+        return kind
+
+    def _view(self, kind, slice_kwargs):
+        entries = rankings.ranked(kind, **slice_kwargs)
+        rank_list = slice_kwargs.get("rank_list")
+        return {
+            "kind": kind,
+            "slug": SLUG_FOR_RANK_KIND[kind],
+            "label": RankKind(kind).label,
+            "slice": {
+                "genre": getattr(slice_kwargs.get("genre"), "pk", None),
+                "series": getattr(slice_kwargs.get("series"), "pk", None),
+                "list": rank_list.pk if rank_list else None,
+            },
+            "entries": [
+                {"rank": entry.position + 1, "target": rank_target_ref(entry.content_object)}
+                for entry in entries
+                if entry.content_object is not None
+            ],
+            "unranked": [rank_target_ref(obj) for obj in rankings.unranked_in(kind, **slice_kwargs)],
+            "lists": [{"id": rl.pk, "name": rl.name} for rl in RankList.objects.filter(kind=kind)],
+        }
+
+    def _slice(self, kind, data):
+        slice_ = RankSliceSerializer(data=data, context={"kind": kind})
+        slice_.is_valid(raise_exception=True)
+        return slice_.slice_kwargs()
+
+    def list(self, request):
+        result = []
+        for kind in RankKind:
+            result.append(
+                {
+                    "kind": kind.value,
+                    "slug": SLUG_FOR_RANK_KIND[kind],
+                    "label": kind.label,
+                    "ranked": RankEntry.objects.filter(kind=kind).count(),
+                    "unranked": rankings.unranked(kind).count(),
+                }
+            )
+        return Response(result)
+
+    def retrieve(self, request, kind=None):
+        kind = self._kind(kind)
+        params = {k: v for k, v in request.query_params.items() if k in ("genre", "series", "list") and v}
+        return Response(self._view(kind, self._slice(kind, params)))
+
+    def _run(self, request, kind, serializer_class, change):
+        kind = self._kind(kind)
+        payload = serializer_class(data=request.data, context={"kind": kind})
+        payload.is_valid(raise_exception=True)
+        slice_kwargs = payload.slice_kwargs() if hasattr(payload, "slice_kwargs") else {}
+        try:
+            change(kind, payload.validated_data, slice_kwargs)
+        except DjangoValidationError as exc:
+            raise _drf_error(exc)
+        return Response(self._view(kind, slice_kwargs))
+
+    @action(detail=True, methods=["post"])
+    def place(self, request, kind=None):
+        def change(kind, data, slice_kwargs):
+            target = data["target"]
+            if data.get("index") is not None:
+                rankings.check_target(kind, target)
+                rankings.place_in_slice(kind, target, data["index"], **slice_kwargs)
+            else:
+                rankings.place(kind, target, before=data.get("before"), after=data.get("after"))
+            rank_list = slice_kwargs.get("rank_list")
+            if rank_list is not None:
+                # Placing inside a list view also puts the item on that list.
+                rankings.add_to_list(rank_list, target)
+
+        return self._run(request, kind, PlaceSerializer, change)
+
+    @action(detail=True, methods=["post"])
+    def move(self, request, kind=None):
+        def change(kind, data, slice_kwargs):
+            rankings.move_in_slice(kind, data["target"], data["step"], **slice_kwargs)
+
+        return self._run(request, kind, MoveSerializer, change)
+
+    @action(detail=True, methods=["post"])
+    def remove(self, request, kind=None):
+        def change(kind, data, slice_kwargs):
+            rankings.remove(kind, data["target"])
+
+        return self._run(request, kind, TargetSerializer, change)
+
+
+class RankListViewSet(viewsets.ModelViewSet):
+    """Lists you make yourself. Filter with ?kind=. Items: POST/DELETE /rank-lists/{id}/items/ {target}."""
+
+    serializer_class = RankListSerializer
+
+    def get_queryset(self):
+        queryset = RankList.objects.annotate(item_count=Count("items"))
+        kind = rank_kind_from(self.request.query_params.get("kind"))
+        if kind is not None:
+            queryset = queryset.filter(kind=kind)
+        return queryset
+
+    @action(detail=True, methods=["post", "delete"])
+    def items(self, request, pk=None):
+        rank_list = self.get_object()
+        data = request.data if request.data else {
+            "target": {"type": request.query_params.get("type"), "id": request.query_params.get("id")}
+        }
+        payload = TargetSerializer(data=data)
+        payload.is_valid(raise_exception=True)
+        target = payload.validated_data["target"]
+        if request.method == "POST":
+            try:
+                rankings.add_to_list(rank_list, target)
+            except DjangoValidationError as exc:
+                raise _drf_error(exc)
+        else:
+            rankings.remove_from_list(rank_list, target)
+        return Response(self.get_serializer(self.get_queryset().get(pk=rank_list.pk)).data)

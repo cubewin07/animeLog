@@ -3,7 +3,20 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
-from .models import AnimeMovie, AnimeSeason, CaptureSource, Image, Moment, MomentKind, WatchSession
+from .models import (
+    AnimeMovie,
+    AnimeSeason,
+    AnimeSeries,
+    CaptureSource,
+    FavoriteCharacter,
+    Genre,
+    Image,
+    Moment,
+    MomentKind,
+    RankKind,
+    RankList,
+    WatchSession,
+)
 from .services.images import image_ref, thumb_url
 
 
@@ -224,3 +237,192 @@ class FinishSessionSerializer(serializers.Serializer):
     episode_score = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=10)
     thought = serializers.CharField(required=False, allow_blank=True, default="")
     advance_progress = serializers.BooleanField(required=False, default=True)
+
+
+# --- Rankings -------------------------------------------------------------
+
+RANK_KIND_SLUGS = {
+    "anime": RankKind.ANIME,
+    "scene": RankKind.SCENE,
+    "scenes": RankKind.SCENE,
+    "line": RankKind.LINE,
+    "lines": RankKind.LINE,
+    "character-moment": RankKind.CHARACTER_MOMENT,
+    "character-moments": RankKind.CHARACTER_MOMENT,
+    "character_moment": RankKind.CHARACTER_MOMENT,
+    "character": RankKind.CHARACTER,
+    "characters": RankKind.CHARACTER,
+}
+SLUG_FOR_RANK_KIND = {
+    RankKind.ANIME: "anime",
+    RankKind.SCENE: "scene",
+    RankKind.LINE: "line",
+    RankKind.CHARACTER_MOMENT: "character-moment",
+    RankKind.CHARACTER: "character",
+}
+
+
+def rank_kind_from(value):
+    """Accept a URL slug ("character-moment") or the stored value ("CHARACTER_MOMENT")."""
+    value = (value or "").strip()
+    kind = RANK_KIND_SLUGS.get(value.lower())
+    if kind is None and value.upper() in RankKind.values:
+        kind = RankKind(value.upper())
+    return kind
+
+
+TARGET_MODELS = {
+    "series": AnimeSeries,
+    "season": AnimeSeason,
+    "movie": AnimeMovie,
+    "moment": Moment,
+    "character": FavoriteCharacter,
+}
+TARGET_TYPE_FOR_MODEL = {model: name for name, model in TARGET_MODELS.items()}
+
+
+def _sorted_images(moment):
+    return [link.image for link in sorted(moment.image_links.all(), key=lambda link: (link.position, link.id))]
+
+
+def rank_target_ref(obj):
+    """How a ranked (or rankable) item is shown in a ranking row."""
+    if obj is None:
+        return None
+    kind = TARGET_TYPE_FOR_MODEL[type(obj)]
+    ref = {"type": kind, "id": obj.pk, "series": None, "title": "", "subtitle": "", "image_url": None}
+    if isinstance(obj, AnimeSeries):
+        ref.update(series=obj.pk, title=obj.title, image_url=thumb_url(obj.cover_image) if obj.cover_image_id else None)
+    elif isinstance(obj, (AnimeSeason, AnimeMovie)):
+        image = obj.cover_image or obj.series.cover_image
+        ref.update(series=obj.series_id, title=obj.series.title, subtitle=obj.title, image_url=thumb_url(image) if image else None)
+    elif isinstance(obj, Moment):
+        images = _sorted_images(obj)
+        where = obj.series.title
+        if obj.episode_number:
+            where += f" · Ep {obj.episode_number}"
+        ref.update(
+            series=obj.series_id,
+            title=obj.text,
+            subtitle=where,
+            image_url=thumb_url(images[0]) if images else None,
+            moment_kind=obj.kind,
+        )
+    elif isinstance(obj, FavoriteCharacter):
+        ref.update(
+            series=obj.series_id,
+            title=obj.name,
+            subtitle=obj.series.title if obj.series_id else "",
+            image_url=thumb_url(obj.cover_image, 240) if obj.cover_image_id else None,
+        )
+    return ref
+
+
+class RankTargetField(serializers.Field):
+    """A ranked item given as {"type": "series|season|movie|moment|character", "id": 12}."""
+
+    default_error_messages = {
+        "invalid": 'Give the item as {"type": ..., "id": ...}.',
+        "unknown_type": "Unknown item type {type}. Use one of: series, season, movie, moment, character.",
+        "missing": "No {type} with id {id}.",
+    }
+
+    def to_internal_value(self, data):
+        if not isinstance(data, dict) or "type" not in data or "id" not in data:
+            self.fail("invalid")
+        kind = str(data["type"]).lower()
+        model = TARGET_MODELS.get(kind)
+        if model is None:
+            self.fail("unknown_type", type=kind)
+        try:
+            return model.objects.get(pk=int(data["id"]))
+        except (TypeError, ValueError):
+            self.fail("invalid")
+        except model.DoesNotExist:
+            self.fail("missing", type=kind, id=data["id"])
+
+    def to_representation(self, value):
+        return rank_target_ref(value)
+
+
+class RankSliceSerializer(serializers.Serializer):
+    """Which view of a ranking: all-time, one genre, one show or one of your lists."""
+
+    genre = serializers.PrimaryKeyRelatedField(queryset=Genre.objects.all(), required=False, allow_null=True)
+    series = serializers.PrimaryKeyRelatedField(queryset=AnimeSeries.objects.all(), required=False, allow_null=True)
+    list = serializers.PrimaryKeyRelatedField(queryset=RankList.objects.all(), required=False, allow_null=True)
+
+    def validate(self, attrs):
+        rank_list = attrs.get("list")
+        kind = self.context.get("kind")
+        if rank_list is not None and kind and rank_list.kind != kind:
+            raise serializers.ValidationError({"list": "That list belongs to a different ranking."})
+        return attrs
+
+    def slice_kwargs(self):
+        data = self.validated_data
+        return {"genre": data.get("genre"), "series": data.get("series"), "rank_list": data.get("list")}
+
+
+class PlaceSerializer(RankSliceSerializer):
+    target = RankTargetField()
+    before = RankTargetField(required=False, allow_null=True)
+    after = RankTargetField(required=False, allow_null=True)
+    index = serializers.IntegerField(required=False, allow_null=True, min_value=0)
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        anchors = [name for name in ("before", "after", "index") if attrs.get(name) is not None]
+        if len(anchors) > 1:
+            raise serializers.ValidationError("Give one of before, after or index.")
+        return attrs
+
+
+class MoveSerializer(RankSliceSerializer):
+    target = RankTargetField()
+    step = serializers.IntegerField(help_text="-1 moves up, 1 moves down")
+
+    def validate_step(self, value):
+        if value not in (-1, 1):
+            raise serializers.ValidationError("Step is -1 (up) or 1 (down).")
+        return value
+
+
+class TargetSerializer(serializers.Serializer):
+    target = RankTargetField()
+
+
+class RankListSerializer(serializers.ModelSerializer):
+    kind = serializers.CharField(help_text="anime, scene, line, character-moment or character")
+    kind_slug = serializers.SerializerMethodField()
+    item_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = RankList
+        fields = ["id", "uuid", "name", "kind", "kind_slug", "item_count", "created_at"]
+        read_only_fields = ["id", "uuid", "kind_slug", "item_count", "created_at"]
+
+    def validate_kind(self, value):
+        kind = rank_kind_from(value)
+        if kind is None:
+            raise serializers.ValidationError("Use anime, scene, line, character-moment or character.")
+        if self.instance is not None and kind != self.instance.kind and self.instance.items.exists():
+            raise serializers.ValidationError("A list with items can't change kind.")
+        return kind
+
+    def validate(self, attrs):
+        name = attrs.get("name", getattr(self.instance, "name", None))
+        kind = attrs.get("kind", getattr(self.instance, "kind", None))
+        clash = RankList.objects.filter(kind=kind, name__iexact=(name or "").strip())
+        if self.instance is not None:
+            clash = clash.exclude(pk=self.instance.pk)
+        if clash.exists():
+            raise serializers.ValidationError({"name": "You already have a list with that name."})
+        return attrs
+
+    def get_kind_slug(self, obj):
+        return SLUG_FOR_RANK_KIND[obj.kind]
+
+    def get_item_count(self, obj):
+        count = getattr(obj, "item_count", None)
+        return count if count is not None else obj.items.count()
