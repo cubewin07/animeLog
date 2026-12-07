@@ -6,10 +6,10 @@ import type { Moment, MomentKind, Series, WatchSession } from '../api/types';
 import { COMPLETED, findRelease, nextEpisode, releaseOf, type Release } from '../data/library';
 import { keepSession, refreshAfterSession, useClock, useStartWatching } from '../data/sessions';
 import { useApi } from '../data/useApi';
+import { AddButtons } from '../moments/AddButtons';
 import type { NewMomentContext } from '../moments/draft';
 import { useMomentOpener } from '../moments/useMomentOpener';
 import { formatTimestamp } from '../ui/format';
-import { KIND_INFO } from '../ui/kinds';
 import { MomentCard, MomentGrid } from '../ui/MomentCard';
 import { Async, ErrorState, Loading } from '../ui/states';
 import { useToast } from '../ui/Toast';
@@ -18,30 +18,11 @@ import { NotFound } from './PlacePage';
 import './watching.css';
 
 const KEYS: Record<string, MomentKind> = { s: 'SCENE', l: 'LINE', c: 'CHARACTER' };
-const ADD_CLASS: Record<MomentKind, string> = { SCENE: 'is-scene', LINE: 'is-line', CHARACTER: 'is-character' };
 
 function isTyping(target: EventTarget | null) {
   const el = target as HTMLElement | null;
   return (
     !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
-  );
-}
-
-/** "Add scene", "Add line", "Add character moment", each with its key. */
-export function AddButtons({ onAdd, keys = false }: { onAdd: (kind: MomentKind) => void; keys?: boolean }) {
-  return (
-    <div className="adds">
-      {(['SCENE', 'LINE', 'CHARACTER'] as MomentKind[]).map((kind) => {
-        const { Icon, word } = KIND_INFO[kind];
-        return (
-          <button key={kind} type="button" className={`add-kind ${ADD_CLASS[kind]}`} onClick={() => onAdd(kind)}>
-            <Icon />
-            Add {word.toLowerCase()}
-            {keys && <kbd aria-hidden="true">{kind[0]}</kbd>}
-          </button>
-        );
-      })}
-    </div>
   );
 }
 

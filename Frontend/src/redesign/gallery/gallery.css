@@ -1,0 +1,67 @@
+/* Image tiles shared by the show page, You finished, character pages and the cover and portrait choosers. */
+
+.pick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.pick-grid:empty {
+  display: none;
+}
+
+.pick-tile {
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+
+.pick-tile[aria-pressed='true'] {
+  outline: 3px solid var(--red);
+  outline-offset: 2px;
+}
+
+.pick-badge {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 1px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--scrim-soft);
+  color: var(--on-image);
+  font-size: var(--text-xs);
+}
+
+/* Square preview tiles (DESIGN §4 show gallery preview). */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--space-3);
+}
+
+.tile {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius);
+}
+
+.tile.hold {
+  font-weight: 700;
+}
+
+.tile-badge {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 1px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}

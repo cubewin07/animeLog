@@ -2,81 +2,18 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, paths } from '../api/endpoints';
 import { describeError } from '../api/http';
-import type { Gallery, Moment, Ranking, RankList, RankTarget, Series } from '../api/types';
+import type { Moment, Ranking, RankList, RankTarget, Series } from '../api/types';
 import { releaseName, releaseOf, type Release } from '../data/library';
 import { useRanking } from '../data/rankings';
 import { invalidate } from '../data/store';
 import { useApi } from '../data/useApi';
+import { CoverPicker } from '../gallery/CoverPicker';
 import { useMomentOpener } from '../moments/useMomentOpener';
-import { Dropzone } from '../ui/Dropzone';
-import { countImages } from '../ui/files';
 import { MomentCard, MomentGrid } from '../ui/MomentCard';
 import { RankingList } from '../ui/RankingList';
 import { Async, ErrorState } from '../ui/states';
 import { useToast } from '../ui/Toast';
 import './finished.css';
-
-/** Pick the cover from the show's gallery, or add images to pick from. */
-function CoverPicker({ series }: { series: Series }) {
-  const toast = useToast();
-  const gallery = useApi<Gallery>(paths.seriesGallery(series.id));
-  const [busy, setBusy] = useState(false);
-
-  const run = async (change: () => Promise<unknown>, done: string) => {
-    setBusy(true);
-    try {
-      await change();
-      await invalidate('/series/', '/gallery/', '/search/', '/rankings/');
-      toast(done);
-    } catch (error) {
-      toast(describeError(error));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Async resource={gallery}>
-      {(data) => (
-        <>
-          {data.results.length === 0 && (
-            <p className="dim">No images yet. Add a few, then pick the one that stands for it.</p>
-          )}
-          <div className="pick-grid" role="group" aria-label="Cover">
-            {data.results.map((item) => {
-              const chosen = series.cover_image === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="pick-tile im"
-                  style={item.thumb_url ? { backgroundImage: `url(${item.thumb_url})` } : undefined}
-                  aria-pressed={chosen}
-                  aria-label={chosen ? 'The cover' : `Use image ${item.title || item.id} as the cover`}
-                  disabled={busy}
-                  onClick={() => !chosen && void run(() => api.series.setCover(series.id, item.id), 'Cover changed')}
-                >
-                  {chosen && <span className="pick-badge">Cover</span>}
-                </button>
-              );
-            })}
-          </div>
-          <Dropzone
-            disabled={busy}
-            onFiles={(files) =>
-              void run(
-                () => api.gallery.upload(files, { series: series.id }),
-                `${countImages(files.length)} saved to ${series.title}`
-              )
-            }
-          >
-            Drop or paste screenshots here, or click to choose. They're saved to {series.title}.
-          </Dropzone>
-        </>
-      )}
-    </Async>
-  );
-}
 
 /** "Where does it sit all-time?": a Place-here slot between every show, or ↑/↓ once it's placed. */
 function AllTimePlace({ series }: { series: Series }) {

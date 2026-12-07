@@ -126,50 +126,6 @@
   text-align: right;
 }
 
-.adds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: var(--space-7) 0 var(--space-5);
-}
-
-.add-kind {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--target);
-  padding: 9px 16px;
-  border: 1px solid var(--rule-2);
-  border-radius: var(--radius);
-  background: var(--paper);
-  font-weight: 700;
-}
-
-.add-kind svg {
-  width: 16px;
-  height: 16px;
-}
-
-.add-kind.is-scene {
-  color: var(--blue);
-}
-
-.add-kind.is-line {
-  color: var(--red);
-}
-
-.add-kind.is-character {
-  color: var(--ochre);
-}
-
-.add-kind kbd {
-  margin-left: var(--space-1);
-}
-
-.add-kind:hover {
-  border-color: currentColor;
-}
-
 /* Finish panel: score 1–10 and one thought. */
 .panel {
   margin: var(--space-7) 0 var(--space-5);
