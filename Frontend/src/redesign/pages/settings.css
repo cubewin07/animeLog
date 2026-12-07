@@ -1,0 +1,19 @@
+/* Settings: theme and backup. */
+
+.settings section {
+  max-width: 640px;
+}
+
+.settings h3 {
+  margin: var(--space-6) 0 var(--space-2);
+  font-size: var(--text-lg);
+}
+
+.settings .theme-switch {
+  margin-top: var(--space-2);
+}
+
+.settings-ok {
+  margin: var(--space-3) 0 0;
+  color: var(--ink);
+}

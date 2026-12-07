@@ -2,6 +2,7 @@
  * Every call the new shell makes. Paths double as cache keys for useApi,
  * so invalidating "/rankings/" refreshes every ranking view on screen.
  */
+import type { ImportCounts } from '../data/backup';
 import { http, withQuery, type Query } from './http';
 import type {
   AnimeLookup,
@@ -119,6 +120,12 @@ export const api = {
       if (target.character) form.append('character', String(target.character));
       return http.upload<Pick<Gallery, 'results'>>('/gallery/', form);
     },
+  },
+
+  backup: {
+    exportJson: () => http.get<Record<string, unknown>>('/export/', { export_format: 'json' }),
+    exportMarkdown: () => http.get<{ content: string }>('/export/', { export_format: 'markdown' }),
+    importJson: (data: unknown) => http.post<{ imported: ImportCounts }>('/import/json/', data),
   },
 
   lookup: {

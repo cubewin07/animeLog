@@ -4,7 +4,6 @@ import { paths } from '../api/endpoints';
 import { invalidate } from '../data/store';
 import { LivePill } from './LivePill';
 import { PLACES, placeFor } from './nav';
-import { ThemeSwitch } from './ThemeSwitch';
 import './shell.css';
 
 export function Layout({ search }: { search?: ReactNode }) {
@@ -50,11 +49,10 @@ export function Layout({ search }: { search?: ReactNode }) {
         <Outlet />
       </div>
       <footer className="footer">
-        <ThemeSwitch />
         <span className="footer-links">
-          <a href="/" className="dim">
-            Open the current app
-          </a>
+          <Link to="/settings" className="dim">
+            Settings
+          </Link>
         </span>
       </footer>
     </>
