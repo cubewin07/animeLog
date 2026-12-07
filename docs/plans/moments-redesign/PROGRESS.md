@@ -16,8 +16,8 @@ Last updated: 2026-12-07. Full plan: [README.md](./README.md). Design spec: [DES
 | 1 | Lock the design | ✅ Done | Read DESIGN.md and click through the prototype: "build exactly this" |
 | 2 | Backend: the data | ✅ Done | Old data in the new shape in the admin |
 | 3 | Backend: the API | ✅ Done | Save a moment or start a session from the API |
-| 4 | Front-end foundation | Next | New shell on real data |
-| 5 | Screens | | Use each screen with your collection |
+| 4 | Front-end foundation | ✅ Done | New shell on real data |
+| 5 | Screens | Next | Use each screen with your collection |
 | 6 | Migration and cleanup | | Nothing lost; books backed up before removal |
 | 7 | Polish and release | | Ready to merge |
 | 8 | After launch | | Watching logs itself |
@@ -58,11 +58,25 @@ Last updated: 2026-12-07. Full plan: [README.md](./README.md). Design spec: [DES
 - [x] Tests: 183 passing (127 after the moments API, 56 new)
 - [x] Checked on a fresh copy of your database: every new GET answers, a session started and finished moved Frieren from 14 to 15 episodes, and placing a show in the ranking works
 
-## Notes for Stage 4
+## Stage 4 checklist
 
-- The full endpoint list is in README §7. Ranking items are `{type, id}`; ranking kinds in URLs are `anime`, `scene`, `line`, `character-moment`, `character`.
-- Every image comes back as `{id, url, thumb_url, title, alt_text}`. `thumb_url` is a resized Cloudinary URL (480px; 240px for portraits and search).
-- `GET /api/sessions/current/` drives the red "watching" dot in the top bar.
-- Finishing a session returns `completed_release: true` when it finished the season or movie: that's the cue for the "You finished…" screen.
-- A score with no thought and no existing note stays on the session only: an episode note needs words.
+- [x] New shell at `/new` beside the old app; each loads only its own styles (`Frontend/src/main.tsx`)
+- [x] Tokens and fonts; System / Light / Dark theme applied before first paint
+- [x] Routing for every place in DESIGN §7, with the right tab highlighted
+- [x] Top bar with the six places, a bottom bar on phones, and the live-session pill
+- [x] Search: grouped results, highlighted matches, `/` and ⌘K, arrow keys, Enter, Esc
+- [x] Data layer: typed client, readable errors, shared cache with refresh after changes, loading / error / empty states
+- [x] Dialog, toast, dropzone (click, drop, paste) and image viewer
+- [x] The three moment cards and ranking rows (↑/↓, drag and drop, Place here slots)
+- [x] Components page (`/new/kit`, linked in the footer) shows each piece on your real data
+- [x] Checked in the browser on a copy of your database at desktop and phone sizes, light and dark: uploaded and viewed images, created moments, placed, moved and dragged rankings
+- [x] Tests: 223 frontend tests passing (198 before, 25 new); typecheck, lint and build clean
+
+## Notes for Stage 5
+
+- Build each screen from the blocks in `Frontend/src/redesign/ui/` and replace its placeholder in `routes.tsx`. Then take its demo off the Components page, or remove the page once all are real.
+- The moment editor, the episode dialog, "change cover", "finish episode" and "you finished…" dialogs are Stage 5. Each one uses `Dialog`.
+- Clicking a moment with no images should open the editor. On the Components page it shows a toast for now.
+- Search sends moments to `/show/:id/moments?moment=:id`. The show page should open that moment in the image viewer (or the editor if it has no images).
+- Test images live only in the database copy and the scratchpad: the preview backend saves uploads locally instead of to Cloudinary.
 - There are 4 books in the current data. They stay until Stage 6 (D5).

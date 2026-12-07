@@ -2,6 +2,16 @@
 
 SPA for the personal anime/book journal. Built with React 19, TypeScript, Vite, React Router, and the Keyframe CSS design system (`--kf-*` tokens). Proxies to the Django REST API at `/api/`.
 
+## Moments redesign: the new shell (`src/redesign/`)
+
+The redesign (plan: `docs/plans/moments-redesign/`) is built as a second app inside this bundle until Stage 6 replaces the old one.
+
+- **Where:** `src/redesign/`, served under `/new` (`basePath.ts`). `src/main.tsx` loads either it or the old app (`legacyMain.tsx`) by path, so each loads only its own CSS. Don't import Keyframe styles or `src/components` into the redesign, or the reverse.
+- **Design:** follow `docs/plans/moments-redesign/DESIGN.md`. Tokens are in `src/redesign/styles/tokens.css` (keep in step with `design/tokens.css`). Use the tokens, never a raw colour or size that has one.
+- **Data:** call the API only through `api/endpoints.ts`. Read with `useApi(paths.x())`: GETs are cached and shared by path. After a write, call `invalidate('/prefix/')`, or `setData(path, response)` when the server returns the new state (rankings do: use `data/rankings.ts`). Render reads through `<Async>` for loading, error and empty states.
+- **Building blocks** (`ui/`): `Dialog`, `ImageViewer`, `Dropzone`, `Toast` (`useToast`), `MomentCard` / `MomentGrid`, `RankingList` / `UnrankedList`, `KindLabel`, icons, and `format.ts`. The Components page (`/new/kit`) shows each one on real data.
+- **Shell** (`shell/`): top bar, the six places in `nav.ts`, search, the live-session pill, and the theme switch (`theme.ts`; `index.html` applies the saved theme before first paint).
+
 ## Intended stack (locked)
 
 Vite + React + TypeScript. Talks to the Django API at `/api/`.
