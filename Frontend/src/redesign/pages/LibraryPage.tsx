@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { paths } from '../api/endpoints';
 import type { Moment, Ranking, Series } from '../api/types';
@@ -15,6 +15,7 @@ import {
   progressOf,
 } from '../data/library';
 import { useApi } from '../data/useApi';
+import { AddShowDialog } from '../titles/AddShowDialog';
 import { Async } from '../ui/states';
 import './library.css';
 
@@ -93,6 +94,7 @@ function ShowCard({ series, rank, moments }: { series: Series; rank: number | nu
 /** Library: a wall of covers. Filter All / Watching / Finished, sort by rank, score or A–Z (README §3). */
 export function LibraryPage() {
   const [params, setParams] = useSearchParams();
+  const [adding, setAdding] = useState(false);
   const filter = (['watching', 'finished'].includes(params.get('show') ?? '') ? params.get('show') : 'all') as Filter;
   const sort = (['score', 'az'].includes(params.get('sort') ?? '') ? params.get('sort') : 'rank') as Sort;
   const shows = useApi<Series[]>(paths.series());
@@ -117,8 +119,26 @@ export function LibraryPage() {
 
   return (
     <main className="page">
-      <h1>Library</h1>
-      <Async resource={shows} empty="No shows yet." isEmpty={(list) => list.length === 0}>
+      <div className="page-head">
+        <h1>Library</h1>
+        <button type="button" className="btn" onClick={() => setAdding(true)}>
+          + Add show
+        </button>
+      </div>
+      {adding && <AddShowDialog onClose={() => setAdding(false)} />}
+      <Async
+        resource={shows}
+        empty={
+          <>
+            No shows yet.{' '}
+            <button type="button" className="link-btn" onClick={() => setAdding(true)}>
+              Add your first one
+            </button>
+            .
+          </>
+        }
+        isEmpty={(list) => list.length === 0}
+      >
         {(list) => {
           const visible = list.filter((series) => filter === 'all' || showStatus(series) === filter);
           const rankOf = (s: Series) => ranks.get(s.id) ?? Number.MAX_SAFE_INTEGER;

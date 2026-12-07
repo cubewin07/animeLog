@@ -4,6 +4,7 @@
  */
 import { http, withQuery, type Query } from './http';
 import type {
+  AnimeLookup,
   Character,
   CharacterOverview,
   FinishedSession,
@@ -25,6 +26,17 @@ import type {
   TargetKey,
   WatchSession,
 } from './types';
+
+/** What a season or movie accepts; numbers are already parsed (see titles/releaseInput). */
+type ReleaseBody = Record<string, string | number | number[] | null>;
+
+interface SeriesBody {
+  title: string;
+  japanese_title: string | null;
+  romaji_title: string | null;
+  genres: number[];
+  cover_image: number | null;
+}
 
 /** GET paths, used as cache keys. */
 export const paths = {
@@ -55,6 +67,7 @@ export const paths = {
   characterMoments: (id: number) => `/characters/${id}/moments/`,
   characterGallery: (id: number) => `/characters/${id}/gallery/`,
   genres: () => '/genres/',
+  studios: () => '/studios/',
   search: (q: string) => withQuery('/search/', { q }),
 };
 
@@ -108,7 +121,20 @@ export const api = {
     },
   },
 
+  lookup: {
+    /** MyAnimeList through Jikan, used to fill in a new show. */
+    anime: (q: string, signal?: AbortSignal) =>
+      http.get<{ results: AnimeLookup[] }>(withQuery('/lookup/', { type: 'anime', q }), undefined, signal),
+  },
+
+  names: {
+    create: (kind: 'genres' | 'studios', name: string) => http.post<Genre>(`/${kind}/`, { name }),
+  },
+
   images: {
+    /** Copies an image from a trusted site (MyAnimeList) into the library. */
+    importUrl: (url: string, title: string) =>
+      http.post<{ id: number; url: string | null }>('/images/import-url/', { url, title }),
     /** A bare image (in no gallery yet), for attaching to a moment by id. */
     upload: (file: File) => {
       const form = new FormData();
@@ -119,11 +145,18 @@ export const api = {
   },
 
   releases: {
-    update: (type: 'season' | 'movie', id: number, input: { notes?: string | null; rating?: number | null }) =>
+    create: (type: 'season' | 'movie', input: ReleaseBody & { series: number }) =>
+      http.post<Season | Movie>(`/${type === 'season' ? 'seasons' : 'movies'}/`, input),
+    update: (type: 'season' | 'movie', id: number, input: Partial<ReleaseBody>) =>
       http.patch<Season | Movie>(`/${type === 'season' ? 'seasons' : 'movies'}/${id}/`, input),
+    remove: (type: 'season' | 'movie', id: number) =>
+      http.delete(`/${type === 'season' ? 'seasons' : 'movies'}/${id}/`),
   },
 
   series: {
+    create: (input: SeriesBody & { initial_season?: ReleaseBody }) => http.post<Series>('/series/', input),
+    update: (id: number, input: Partial<SeriesBody>) => http.patch<Series>(`/series/${id}/`, input),
+    remove: (id: number) => http.delete(`/series/${id}/`),
     setCover: (id: number, imageId: number | null) => http.patch<Series>(`/series/${id}/`, { cover_image: imageId }),
   },
 

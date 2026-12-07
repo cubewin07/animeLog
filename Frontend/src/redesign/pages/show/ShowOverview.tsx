@@ -9,6 +9,7 @@ import { useUpload } from '../../gallery/useUpload';
 import { useMomentOpener } from '../../moments/useMomentOpener';
 import { MomentCard, MomentGrid } from '../../ui/MomentCard';
 import { Async } from '../../ui/states';
+import { ShowReleases } from './ShowReleases';
 
 /** Ranked moments first (best rank on top), then the newest. */
 export function bestMoments(moments: Moment[], count: number) {
@@ -72,7 +73,7 @@ function GalleryPreview({ series }: { series: Series }) {
     <section>
       <h2>
         Gallery{' '}
-        {gallery.data && gallery.data.counts.all > 0 && (
+        {gallery.data && gallery.data.counts.all > 5 && (
           <Link to={`/gallery/${series.id}`}>All {gallery.data.counts.all} images</Link>
         )}
       </h2>
@@ -134,6 +135,7 @@ export function ShowOverview({ series }: { series: Series }) {
       </section>
       <Characters series={series} />
       <GalleryPreview series={series} />
+      <ShowReleases series={series} />
       {opener.element}
     </>
   );

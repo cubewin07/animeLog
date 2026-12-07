@@ -15,6 +15,7 @@ import {
 import { useStartWatching } from '../../data/sessions';
 import { useApi } from '../../data/useApi';
 import { CoverPicker } from '../../gallery/CoverPicker';
+import { ShowDetailsDialog } from '../../titles/ShowDetailsDialog';
 import { Dialog } from '../../ui/Dialog';
 import { ErrorState, Loading } from '../../ui/states';
 import { NotFound } from '../PlacePage';
@@ -82,6 +83,7 @@ function Hero({ series }: { series: Series }) {
   const ranking = useApi<Ranking>(paths.ranking('anime'));
   const shows = useApi<Series[]>(paths.series());
   const [choosingCover, setChoosingCover] = useState(false);
+  const [editing, setEditing] = useState(false);
   const cover = coverOf(series);
   const score = showScore(series);
   const rank = ranking.data?.entries.find((e) => e.target.type === 'series' && e.target.id === series.id)?.rank;
@@ -136,8 +138,12 @@ function Hero({ series }: { series: Series }) {
           <button type="button" className="btn" onClick={() => setChoosingCover(true)}>
             Change cover
           </button>
+          <button type="button" className="btn btn-quiet" onClick={() => setEditing(true)}>
+            Edit show
+          </button>
         </div>
       </div>
+      {editing && <ShowDetailsDialog series={series} onClose={() => setEditing(false)} />}
       {choosingCover && (
         <Dialog title={`Choose a cover for ${series.title}`} size="wide" onClose={() => setChoosingCover(false)}>
           <p className="dim">Any image saved to {series.title} or to one of its moments.</p>

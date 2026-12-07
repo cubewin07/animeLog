@@ -174,6 +174,24 @@ export interface SearchResults {
   }[];
 }
 
+/** One result from /api/lookup/?type=anime (MyAnimeList through Jikan). */
+export interface AnimeLookup {
+  source_id: number | null;
+  title: string;
+  japanese_title: string | null;
+  romaji_title: string | null;
+  media_type: 'season' | 'movie';
+  format: string | null;
+  total_episodes: number | null;
+  total_minutes: number | null;
+  score: number | null;
+  status: string | null;
+  synopsis: string;
+  studios: string[];
+  genres: string[];
+  cover_url: string;
+}
+
 export interface Genre {
   id: number;
   name: string;
@@ -200,6 +218,7 @@ export interface Season {
   total_episodes: number | null;
   rating: number | null;
   notes: string | null;
+  start_date: string | null;
   finish_date: string | null;
   created_at: string;
   episode_notes: EpisodeNote[];
@@ -216,6 +235,8 @@ export interface Movie {
   total_minutes: number | null;
   rating: number | null;
   notes: string | null;
+  start_date: string | null;
+  finish_date: string | null;
   created_at: string;
   cover_image: number | null;
   image_url: string | null;
