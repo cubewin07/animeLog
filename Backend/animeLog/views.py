@@ -588,8 +588,7 @@ class JournalExportView(APIView):
     """
 
     def get(self, request):
-        from .services.backup import export_data as export_backup_data
-        from .services.export import generate_journal_markdown
+        from .services.export import generate_journal_json, generate_journal_markdown
 
         export_format = (
             request.query_params.get("export_format")
@@ -597,54 +596,14 @@ class JournalExportView(APIView):
             or request.query_params.get("style")
             or "json"
         ).lower().strip()
-        series_qs = (
-            AnimeSeries.objects.select_related("cover_image")
-            .prefetch_related(
-                "genres",
-                "seasons__studios",
-                "seasons__episode_notes",
-                "movies__studios",
-                "favorite_characters",
-                "rewatches",
-            )
-            .all()
-            .order_by("-created_at")
-        )
-        rewatches_qs = Rewatch.objects.all().order_by("-start_date", "-id")
-        characters_qs = (
-            FavoriteCharacter.objects.select_related("series")
-            .all()
-            .order_by("name")
-        )
 
         if export_format == "markdown":
-            markdown_text = generate_journal_markdown(
-                series_qs=series_qs,
-                rewatches_qs=rewatches_qs,
-                characters_qs=characters_qs,
-            )
             return Response(
-                {"content": markdown_text, "format": "markdown"},
+                {"content": generate_journal_markdown(), "format": "markdown"},
                 status=status.HTTP_200_OK,
             )
 
-        # JSON format
-        series_data = AnimeSeriesSerializer(series_qs, many=True).data
-        rewatches_data = RewatchSerializer(rewatches_qs, many=True).data
-        characters_data = FavoriteCharacterSerializer(characters_qs, many=True).data
-
-        return Response(
-            {
-                "version": "2.0",
-                "exported_at": date.today().isoformat(),
-                "series": series_data,
-                "rewatches": rewatches_data,
-                "characters": characters_data,
-                # Moments, rankings, lists and finished watch sessions, by name (services/backup.py).
-                **export_backup_data(),
-            },
-            status=status.HTTP_200_OK,
-        )
+        return Response(generate_journal_json(), status=status.HTTP_200_OK)
 
 
 class MALImportView(APIView):

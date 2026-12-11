@@ -8,7 +8,7 @@ Generates:
 """
 
 from datetime import date
-from typing import Optional
+from typing import Any, Optional
 from django.db.models import QuerySet
 from animeLog.models import AnimeSeries, Rewatch, FavoriteCharacter
 
@@ -36,18 +36,15 @@ def escape_yaml_string(val: Optional[str]) -> str:
     return f'"{escaped}"'
 
 
-def generate_journal_markdown(
+def _export_querysets(
     series_qs: Optional[QuerySet] = None,
     rewatches_qs: Optional[QuerySet] = None,
     characters_qs: Optional[QuerySet] = None,
-) -> str:
-    """
-    Generate unified Obsidian-ready Markdown export of the entire journal.
-    Includes proper [[wikilinks]] connecting series, characters, and rewatches.
-    """
+) -> tuple[QuerySet, QuerySet, QuerySet]:
     if series_qs is None:
         series_qs = (
-            AnimeSeries.objects.prefetch_related(
+            AnimeSeries.objects.select_related("cover_image")
+            .prefetch_related(
                 "genres",
                 "seasons__studios",
                 "seasons__episode_notes",
@@ -66,6 +63,54 @@ def generate_journal_markdown(
             .all()
             .order_by("name")
         )
+    return series_qs, rewatches_qs, characters_qs
+
+
+def generate_journal_json(
+    series_qs: Optional[QuerySet] = None,
+    rewatches_qs: Optional[QuerySet] = None,
+    characters_qs: Optional[QuerySet] = None,
+) -> dict[str, Any]:
+    """
+    Generate the version 2.0 JSON journal backup payload shared by GET /api/export/ and MCP.
+    """
+    from animeLog.serializers import (
+        AnimeSeriesSerializer,
+        FavoriteCharacterSerializer,
+        RewatchSerializer,
+    )
+    from animeLog.services.backup import export_data as export_backup_data
+
+    series_qs, rewatches_qs, characters_qs = _export_querysets(
+        series_qs=series_qs,
+        rewatches_qs=rewatches_qs,
+        characters_qs=characters_qs,
+    )
+    return {
+        "version": "2.0",
+        "exported_at": date.today().isoformat(),
+        "series": AnimeSeriesSerializer(series_qs, many=True).data,
+        "rewatches": RewatchSerializer(rewatches_qs, many=True).data,
+        "characters": FavoriteCharacterSerializer(characters_qs, many=True).data,
+        # Moments, rankings, lists and finished watch sessions, by name (services/backup.py).
+        **export_backup_data(),
+    }
+
+
+def generate_journal_markdown(
+    series_qs: Optional[QuerySet] = None,
+    rewatches_qs: Optional[QuerySet] = None,
+    characters_qs: Optional[QuerySet] = None,
+) -> str:
+    """
+    Generate unified Obsidian-ready Markdown export of the entire journal.
+    Includes proper [[wikilinks]] connecting series, characters, and rewatches.
+    """
+    series_qs, rewatches_qs, characters_qs = _export_querysets(
+        series_qs=series_qs,
+        rewatches_qs=rewatches_qs,
+        characters_qs=characters_qs,
+    )
 
     today_str = date.today().isoformat()
     md_lines = [

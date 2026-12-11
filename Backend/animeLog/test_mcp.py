@@ -1,6 +1,9 @@
 from datetime import timedelta
+import json
+from asgiref.sync import sync_to_async
 from django.test import TestCase
 from django.utils import timezone
+from rest_framework.test import APIClient
 from animeLog.models import (
     AnimeMovie,
     AnimeSeason,
@@ -17,7 +20,7 @@ from animeLog.models import (
     Rewatch,
     Studio,
 )
-from animeLog.mcp import tools, resources, prompts
+from animeLog.mcp import moment_tools, tools, resources, prompts
 from animeLog.mcp.server import mcp_server
 
 
@@ -414,6 +417,35 @@ class MCPToolsTestCase(TestCase):
         md = await tools.export_journal_markdown()
         self.assertIn("Vinland Saga", md)
         self.assertIn("A true warrior needs no sword.", md)
+
+    async def test_export_journal_backup_matches_rest_export(self):
+        s_res = await tools.log_anime_series(
+            title="Frieren",
+            initial_season_episodes=28,
+            initial_season_notes="Appreciating the time we have.",
+            genres=["Fantasy"],
+            studios=["Madhouse"],
+        )
+        series_id = s_res["series_id"]
+        await tools.add_favorite_character(series_id=series_id, name="Himmel", why="True kindness.")
+        await moment_tools.add_moment(series_id=series_id, kind="line", text="It wasn't even a tenth of my life.")
+        await moment_tools.place_in_ranking("anime", "series", series_id)
+        rl_res = await moment_tools.create_rank_list("anime", "Comfort")
+        await moment_tools.add_to_rank_list(rl_res["list"]["id"], "series", series_id)
+
+        backup = await tools.export_journal_backup()
+        self.assertEqual(backup["version"], "2.0")
+        for key in ("version", "exported_at", "series", "rewatches", "characters", "moments", "rankings", "rank_lists", "sessions"):
+            self.assertIn(key, backup)
+        self.assertEqual(backup["series"][0]["title"], "Frieren")
+        self.assertEqual(backup["moments"][0]["text"], "It wasn't even a tenth of my life.")
+        self.assertEqual(backup["rank_lists"][0]["name"], "Comfort")
+        # Must be cleanly JSON-serializable for MCP transport
+        serialized = json.dumps(backup)
+
+        rest_res = await sync_to_async(APIClient().get)("/api/export/")
+        self.assertEqual(rest_res.status_code, 200)
+        self.assertEqual(json.loads(serialized), rest_res.json())
 
     def test_new_mcp_prompts_and_resources(self):
         socratic = prompts.get_socratic_reflection_prompt("Frieren")

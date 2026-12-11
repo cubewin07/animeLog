@@ -1328,3 +1328,15 @@ def export_journal_markdown() -> str:
     from animeLog.services.export import generate_journal_markdown
 
     return generate_journal_markdown()
+
+
+@sync_to_async
+def export_journal_backup() -> dict[str, Any]:
+    """
+    Export the full journal as a version 2.0 JSON backup matching GET /api/export/.
+    Includes series, seasons, movies, episode notes, rewatches, favorite characters,
+    moments, rankings, rank lists and finished watch sessions. Restoring stays in the app's Settings page.
+    """
+    from animeLog.services.export import generate_journal_json
+
+    return generate_journal_json()
