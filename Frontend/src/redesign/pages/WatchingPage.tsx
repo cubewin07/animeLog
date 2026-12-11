@@ -306,17 +306,17 @@ function FromYourJournal({ currentSeriesId }: { currentSeriesId: number | null }
   );
 }
 
-function SavedLately() {
+function MomentsLately() {
   const moments = useApi<Moment[]>(paths.moments());
   const opener = useMomentOpener();
   return (
     <section>
       <h2>
-        Saved lately <Link to="/favorites">Favorites</Link>
+        Moments lately <Link to="/favorites">Favorites</Link>
       </h2>
       <Async
         resource={moments}
-        empty="Nothing saved yet. Start an episode and press S, L or C to keep a scene, a line or a character moment."
+        empty="No moments saved yet. Start an episode and press S, L or C to keep a scene, a line or a character moment."
         isEmpty={(list) => list.length === 0}
       >
         {(list) => (
@@ -412,7 +412,7 @@ export function WatchingPage() {
         <UpNext seriesList={shows.data ?? []} />
         <FromYourJournal currentSeriesId={inProgress(shows.data ?? [])[0]?.series.id ?? null} />
       </div>
-      <SavedLately />
+      <MomentsLately />
       {opener.element}
     </main>
   );
