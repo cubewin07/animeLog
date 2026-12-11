@@ -111,7 +111,7 @@ function Hero({ person }: { person: CharacterOverview }) {
   };
 
   return (
-    <TintedHero variant="full" series={showTintSeries} className="show-hero-band">
+    <TintedHero variant="full" bordered series={showTintSeries} className="show-hero-band">
       <div className="show-hero-inner show-hero is-character">
         {person.image_url ? (
           <div

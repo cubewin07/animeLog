@@ -190,7 +190,7 @@ function Hero({
   const activeKey = selected ? releaseKey(selected) : null;
 
   return (
-    <TintedHero variant="full" series={{ title: series.title, image_url: cover }} className="show-hero-band">
+    <TintedHero variant="full" bordered series={{ title: series.title, image_url: cover }} className="show-hero-band">
       <div className="show-hero-inner">
         <div className="show-hero">
           {cover ? (

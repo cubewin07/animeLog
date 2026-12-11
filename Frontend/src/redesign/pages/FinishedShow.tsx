@@ -3,19 +3,27 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api, paths } from '../api/endpoints';
 import { describeError } from '../api/http';
 import type { Moment, Ranking, RankList, RankTarget, Series } from '../api/types';
-import { releaseName, releaseOf, type Release } from '../data/library';
+import { coverOf, releaseOf, type Release } from '../data/library';
 import { useRanking } from '../data/rankings';
+import { formatWatchDate } from '../data/rewatches';
 import { invalidate } from '../data/store';
 import { useApi } from '../data/useApi';
 import { CoverPicker } from '../gallery/CoverPicker';
-import { useMomentOpener } from '../moments/useMomentOpener';
-import { MomentCard, MomentGrid } from '../ui/MomentCard';
+import { GeneratedCover } from '../ui/GeneratedCover';
 import { RankingList } from '../ui/RankingList';
+import { TintedHero } from '../ui/TintedHero';
 import { Async, ErrorState } from '../ui/states';
 import { useToast } from '../ui/Toast';
+import { SLOT, bg, sized } from '../ui/images';
 import './finished.css';
 
-/** "Where does it sit all-time?": a Place-here slot between every show, or ↑/↓ once it's placed. */
+const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+
+function plural(n: number, word: string) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+/** "Place it all-time": a Place-here slot between every show, or ↑/↓ once it's placed. */
 function AllTimePlace({ series }: { series: Series }) {
   const ranking = useRanking('anime');
   const [placingOpen, setPlacingOpen] = useState(true);
@@ -29,7 +37,7 @@ function AllTimePlace({ series }: { series: Series }) {
           const placing = !placed && placingOpen ? (waiting ?? null) : null;
           return (
             <>
-              <p className="dim">
+              <p className="dim finale-rank-hint">
                 {placed
                   ? `It's ${placed.rank === 1 ? 'your all-time favourite' : `number ${placed.rank} of ${view.entries.length}`}. Move it with ↑ and ↓.`
                   : view.entries.length
@@ -95,27 +103,45 @@ function ListCheck({ list, series }: { list: RankList; series: Series }) {
   );
 }
 
-/** "You finished …": cover, lesson, score, all-time place, your lists, every moment (README §4). */
+/** Full-screen tinted finale: cover picker, 1–10 score, lesson, all-time place, and lists (DESIGN §4, §5.4). */
 export function FinishedShow({ series, release }: { series: Series; release: Release }) {
   const navigate = useNavigate();
   const toast = useToast();
   const own = releaseOf(release);
+  const cover = coverOf(series, release);
   const [lesson, setLesson] = useState(own.notes ?? '');
   const [score, setScore] = useState<number | null>(own.rating);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const lists = useApi<RankList[]>(paths.rankLists('anime'));
   const moments = useApi<Moment[]>(paths.moments({ series: series.id }));
-  const opener = useMomentOpener();
 
-  const done = async () => {
+  const progressSummary =
+    release.type === 'season'
+      ? release.season.total_episodes
+        ? `${release.season.title} · ${release.season.progress} of ${release.season.total_episodes} episodes`
+        : `${release.season.title} · ${plural(release.season.progress, 'episode')}`
+      : `${release.movie.title} · finished`;
+
+  const startedDate = formatWatchDate(own.start_date);
+  const momentList = moments.data ?? [];
+  const linesCount = momentList.filter((m) => m.kind === 'LINE').length;
+  const nonLineMoments = momentList.length - linesCount;
+  const metaParts = [
+    startedDate ? `Started ${startedDate}` : null,
+    moments.data ? plural(nonLineMoments, 'moment') : null,
+    moments.data ? plural(linesCount, 'line') : null,
+    plural(series.favorite_characters.length, 'character'),
+  ].filter(Boolean);
+
+  const save = async () => {
     setSaving(true);
     setFailure(null);
     try {
       const notes = lesson.trim() || null;
       if (notes !== (own.notes ?? null) || score !== own.rating) {
         await api.releases.update(release.type, own.id, { notes, rating: score });
-        await invalidate('/series/', '/search/');
+        await invalidate('/series/', '/search/', '/journal/');
         toast('Saved');
       }
       navigate(`/show/${series.id}`);
@@ -126,80 +152,117 @@ export function FinishedShow({ series, release }: { series: Series; release: Rel
   };
 
   return (
-    <main className="page finished">
-      {series.japanese_title && (
-        <p className="eyebrow" lang="ja">
-          {series.japanese_title}
-        </p>
-      )}
-      <h1>You finished {releaseName(release)}</h1>
-
-      <h2>Pick the image that stands for it</h2>
-      <CoverPicker series={series} />
-
-      <h2>
-        <label htmlFor="finished-lesson">What will you keep from it?</label>
-      </h2>
-      <textarea
-        id="finished-lesson"
-        className="field finished-lesson"
-        rows={3}
-        placeholder="The lesson, in your own words"
-        value={lesson}
-        onChange={(event) => setLesson(event.target.value)}
-      />
-
-      <h2 id="finished-score">Score</h2>
-      <div className="rate" role="group" aria-labelledby="finished-score">
-        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-          <button key={n} type="button" aria-pressed={score === n} onClick={() => setScore(score === n ? null : n)}>
-            {n}
+    <TintedHero variant="full" series={{ title: series.title, image_url: cover }} as="main" className="finale">
+      <div className="finale-inner">
+        <header className="finale-top">
+          <span className="dim num">{progressSummary}</span>
+          <button type="button" className="btn btn-quiet" onClick={() => navigate(`/show/${series.id}`)}>
+            Later
           </button>
-        ))}
-      </div>
+        </header>
 
-      <h2>Where does it sit all-time?</h2>
-      <AllTimePlace series={series} />
+        <div className="finale-grid">
+          <div className="finale-cover-col">
+            {cover ? (
+              <div
+                className="finale-cover im"
+                style={bg(sized(cover, SLOT.hero))}
+                role="img"
+                aria-label={`${series.title} cover`}
+              />
+            ) : (
+              <GeneratedCover
+                title={series.title}
+                japaneseTitle={series.japanese_title}
+                slot="finale"
+                className="finale-cover"
+              />
+            )}
+            <span className="finale-picker-label">Cover: pick one of your images</span>
+            <CoverPicker series={series} />
+          </div>
 
-      <Async resource={lists} isEmpty={(data) => data.length === 0} empty={null}>
-        {(data) => (
-          <>
-            <h2>
-              Your lists <Link to="/favorites/anime">Make a list</Link>
-            </h2>
-            <div className="checks">
-              {data.map((list) => (
-                <ListCheck key={list.id} list={list} series={series} />
-              ))}
+          <div className="finale-main">
+            <div className="finale-title-block">
+              <p className="eyebrow">You finished</p>
+              <h1>{series.title}</h1>
+              <p className="dim finale-meta num">{metaParts.join(' · ')}</p>
             </div>
-          </>
-        )}
-      </Async>
 
-      <Async resource={moments} isEmpty={(data) => data.length === 0} empty={null}>
-        {(data) => (
-          <>
-            <h2>Moments from this show</h2>
-            <MomentGrid>
-              {data.map((moment) => (
-                <MomentCard key={moment.id} moment={moment} onOpen={opener.open} />
-              ))}
-            </MomentGrid>
-          </>
-        )}
-      </Async>
+            <fieldset className="finale-fieldset">
+              <legend className="finale-legend">Your score</legend>
+              <div className="rate finale-rate" role="group" aria-label="Score">
+                {SCORES.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={score === n}
+                    onClick={() => setScore(score === n ? null : n)}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
 
-      {failure && (
-        <p role="alert" className="field-error">
-          {failure}
-        </p>
-      )}
-      <div className="actions finished-done">
-        <button type="button" className="btn btn-watch" disabled={saving} onClick={() => void done()}>
-          {saving ? 'Saving…' : 'Done'}
-        </button>
+            <label className="finale-lesson-field" htmlFor="finished-lesson">
+              <span className="finale-legend">What stayed with you?</span>
+              <textarea
+                id="finished-lesson"
+                className="field finished-lesson"
+                rows={3}
+                placeholder="The lesson, in your own words"
+                value={lesson}
+                onChange={(event) => setLesson(event.target.value)}
+              />
+            </label>
+
+            <div className="finale-place">
+              <section className="finale-rank">
+                <h2 className="finale-legend">Place it all-time</h2>
+                <AllTimePlace series={series} />
+              </section>
+
+              <fieldset className="finale-fieldset finale-lists">
+                <legend className="finale-legend">Add to your lists</legend>
+                <Async
+                  resource={lists}
+                  isEmpty={(data) => data.length === 0}
+                  empty={<span className="dim">No custom lists yet.</span>}
+                >
+                  {(data) => (
+                    <div className="checks">
+                      {data.map((list) => (
+                        <ListCheck key={list.id} list={list} series={series} />
+                      ))}
+                    </div>
+                  )}
+                </Async>
+                <Link className="finale-new-list" to="/favorites/anime">
+                  + New list
+                </Link>
+              </fieldset>
+            </div>
+
+            {failure && (
+              <p role="alert" className="field-error">
+                {failure}
+              </p>
+            )}
+
+            <div className="finale-actions">
+              <button
+                type="button"
+                className="btn btn-primary finale-save"
+                disabled={saving}
+                onClick={() => void save()}
+              >
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
-      {opener.element}
-    </main>
+    </TintedHero>
   );
 }
