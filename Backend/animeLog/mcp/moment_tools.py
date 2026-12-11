@@ -18,6 +18,7 @@ from animeLog.models import (
     AnimeSeason,
     AnimeSeries,
     CaptureSource,
+    EpisodeNote,
     Genre,
     Image,
     Moment,
@@ -436,6 +437,104 @@ def log_episode(
         "release_status": release.status,
         "completed_release": completed_now,
         "episode_note_id": note.pk if note else None,
+    }
+
+
+@sync_to_async
+def amend_episode(
+    session_id: int,
+    episode_score: int | None = None,
+    thought: str | None = None,
+    clear_episode_score: bool = False,
+) -> dict[str, Any]:
+    """
+    Set score and/or thought on a finished watch session, keeping its episode note or movie rating in step.
+    Only the arguments you pass are changed:
+    - thought=None leaves the thought untouched; thought="" clears the thought.
+    - episode_score=None leaves the score untouched; clear_episode_score=True clears the score.
+
+    Args:
+        session_id: ID of the finished WatchSession.
+        episode_score: Optional score for the episode (1-10).
+        thought: Optional thought about the episode (pass "" to clear).
+        clear_episode_score: Pass True to clear an existing episode_score.
+    """
+    if clear_episode_score and episode_score is not None:
+        return {"success": False, "error": "Give either episode_score or clear_episode_score, not both."}
+
+    session = WatchSession.objects.select_related("season__series", "movie__series").filter(pk=session_id).first()
+    if session is None:
+        return {"success": False, "error": f"Watch session with ID {session_id} not found."}
+
+    amend_kwargs: dict[str, Any] = {}
+    if clear_episode_score:
+        amend_kwargs["episode_score"] = None
+    elif episode_score is not None:
+        amend_kwargs["episode_score"] = episode_score
+    if thought is not None:
+        amend_kwargs["thought"] = thought
+
+    before_note = None
+    if session.season_id:
+        before_note = (
+            EpisodeNote.objects.filter(
+                season_id=session.season_id, episode_number=session.episode_number
+            )
+            .values("pk", "note", "rating")
+            .first()
+        )
+
+    try:
+        session, note = session_service.amend(session, **amend_kwargs)
+    except ValidationError as exc:
+        return _error(exc)
+
+    if not session.season_id:
+        episode_note_change = "unchanged"
+    elif before_note is None and note is not None:
+        episode_note_change = "created"
+    elif before_note is not None and note is None:
+        episode_note_change = "deleted"
+    elif before_note is not None and note is not None and (
+        before_note["note"] != note.note or before_note["rating"] != note.rating
+    ):
+        episode_note_change = "updated"
+    else:
+        episode_note_change = "unchanged"
+
+    return {
+        "success": True,
+        "session": _session_dict(session),
+        "episode_note_id": note.pk if note else None,
+        "episode_note_change": episode_note_change,
+    }
+
+
+@sync_to_async
+def unlog_episode(session_id: int) -> dict[str, Any]:
+    """
+    Undo a finished watch session: puts release progress and status back and removes any note
+    text that session added, then deletes the session. Refuses an open (unfinished) session.
+
+    Args:
+        session_id: ID of the finished WatchSession to undo.
+    """
+    session = WatchSession.objects.select_related("season__series", "movie__series").filter(pk=session_id).first()
+    if session is None:
+        return {"success": False, "error": f"Watch session with ID {session_id} not found."}
+
+    is_season = bool(session.season_id)
+    try:
+        release = session_service.unlog(session)
+    except ValidationError as exc:
+        return _error(exc)
+
+    return {
+        "success": True,
+        "release_type": "season" if is_season else "movie",
+        "release_id": release.pk,
+        "release_progress": release.progress if is_season else release.progress_minutes,
+        "release_status": release.status,
     }
 
 

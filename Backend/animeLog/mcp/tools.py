@@ -15,6 +15,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
+from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from animeLog.models import (
     AnimeMovie,
@@ -32,13 +33,29 @@ from animeLog.models import (
     Rewatch,
     Studio,
 )
+from animeLog.serializers import AnimeMovieSerializer, AnimeSeriesSerializer
 from animeLog.services import undo
+from animeLog.services.journal import DEFAULT_LIMIT, JOURNAL_KINDS, journal_feed
+from animeLog.services.stats import journal_stats
 from animeLog.services.activity import (
     record_character_activity,
     record_episode_note_activity,
     record_release_activity,
     record_rewatch_activity,
 )
+
+
+def _format_serializer_errors(errors: Any, prefix: str = "") -> str:
+    if isinstance(errors, dict):
+        parts = []
+        for field, value in errors.items():
+            key = f"{prefix}.{field}" if prefix and field != "non_field_errors" else (prefix or str(field))
+            parts.append(_format_serializer_errors(value, key))
+        return "; ".join(p for p in parts if p)
+    if isinstance(errors, list):
+        msg = " ".join(str(item) for item in errors)
+        return f"{prefix}: {msg}" if prefix else msg
+    return f"{prefix}: {errors}" if prefix else str(errors)
 
 
 def _get_or_create_genres(genre_names: list[str] | None) -> list[Genre]:
@@ -155,30 +172,77 @@ def search_journal(query: str = "", media_type: str = "all") -> list[dict[str, A
 
 
 @sync_to_async
+def get_journal(
+    kind: str | None = None,
+    q: str = "",
+    series_id: int | None = None,
+    limit: int = DEFAULT_LIMIT,
+    offset: int = 0,
+) -> dict[str, Any]:
+    """
+    Read the unified Journal feed: episode thoughts, season/movie lessons, moment whys,
+    character whys, and rewatch notes, newest first.
+
+    Args:
+        kind: Optional kind or comma-separated kinds ('episode', 'lesson', 'moment', 'character', 'rewatch').
+        q: Optional search text matched against the entry text, series title, or character name.
+        series_id: Optional AnimeSeries ID to filter to one show.
+        limit: Maximum entries to return (default 50, max 200).
+        offset: Number of entries to skip for pagination (default 0).
+    """
+    kinds = None
+    if kind is not None and kind.strip():
+        kinds = [part.strip().lower() for part in kind.split(",") if part.strip()]
+        unknown = [k for k in kinds if k not in JOURNAL_KINDS]
+        if unknown:
+            return {
+                "success": False,
+                "error": f"Unknown kind(s): {', '.join(unknown)}. Valid kinds: {', '.join(JOURNAL_KINDS)}.",
+            }
+
+    if series_id is not None and series_id < 1:
+        return {"success": False, "error": "series_id must be an integer >= 1."}
+    if limit < 1:
+        return {"success": False, "error": "limit must be an integer >= 1."}
+    if offset < 0:
+        return {"success": False, "error": "offset must be an integer >= 0."}
+
+    feed = journal_feed(kinds=kinds, q=q, series_id=series_id, limit=limit, offset=offset)
+    return {
+        "success": True,
+        "count": feed["count"],
+        "has_more": (offset + len(feed["results"])) < feed["count"],
+        "results": feed["results"],
+    }
+
+
+@sync_to_async
+def get_stats() -> dict[str, Any]:
+    """
+    Return the full journal statistics shown on Me: active watching, completed, lessons,
+    rewatches, characters, episodes/minutes watched, moment counts, score spread, top genres
+    and top studios (matching GET /api/stats/).
+    """
+    return journal_stats()
+
+
+@sync_to_async
 def get_journal_overview() -> dict[str, Any]:
     """
     Get high-level summary statistics and currently active anime.
     """
     active_anime_seasons = AnimeSeason.objects.filter(status=AnimeStatus.WATCHING).select_related("series")
     active_anime_movies = AnimeMovie.objects.filter(status=AnimeStatus.WATCHING).select_related("series")
-
-    completed_seasons = AnimeSeason.objects.filter(status=AnimeStatus.COMPLETED).count()
-    completed_movies = AnimeMovie.objects.filter(status=AnimeStatus.COMPLETED).count()
-
-    lessons_count = (
-        AnimeSeason.objects.exclude(notes__isnull=True).exclude(notes="").count()
-        + AnimeMovie.objects.exclude(notes__isnull=True).exclude(notes="").count()
-        + Rewatch.objects.exclude(notes__isnull=True).exclude(notes="").count()
-        + EpisodeNote.objects.exclude(note="").count()
-    )
+    stats = journal_stats()
 
     return {
         "stats": {
-            "active_watching_count": active_anime_seasons.count() + active_anime_movies.count(),
-            "total_completed": completed_seasons + completed_movies,
-            "total_lessons_count": lessons_count,
-            "rewatches_count": Rewatch.objects.count(),
-            "favorite_characters_count": FavoriteCharacter.objects.count(),
+            **stats,
+            "active_watching_count": stats["activeWatching"],
+            "total_completed": stats["totalCompleted"],
+            "total_lessons_count": stats["totalLessons"],
+            "rewatches_count": stats["rewatchesCount"],
+            "favorite_characters_count": stats["charactersCount"],
         },
         "active_watching": [
             {
@@ -352,9 +416,15 @@ def log_anime_series(
     initial_season_rating: int | None = None,
     initial_season_notes: str | None = None,
     studios: list[str] | None = None,
+    initial_season_progress: int = 0,
 ) -> dict[str, Any]:
     """
-    Create a new Anime Series franchise and automatically create its initial Season 1.
+    Create a new Anime Series franchise and automatically create its initial Season 1
+    following the app's status rules:
+    - PLAN_TO_WATCH: no score (rating must be None), progress 0
+    - WATCHING: progress is the current episode (0..total_episodes)
+    - COMPLETED: progress completes to total_episodes (if known) and finish_date is set
+    - progress may never exceed total_episodes
 
     Args:
         title: Title of the anime series (e.g. 'Frieren: Beyond Journey's End')
@@ -364,40 +434,39 @@ def log_anime_series(
         initial_season_title: Title for Season 1 (default: 'Season 1')
         initial_season_episodes: Total episode count if known (e.g. 28)
         initial_season_status: Status ('WATCHING', 'COMPLETED', 'ON_HOLD', 'DROPPED', 'PLAN_TO_WATCH')
-        initial_season_rating: Rating 1-10 (optional)
+        initial_season_rating: Rating 1-10 (optional; disallowed for PLAN_TO_WATCH at progress 0)
         initial_season_notes: Personal lesson/reflection/memory note (optional)
         studios: List of studio names (e.g. ['Madhouse'])
+        initial_season_progress: Current episode progress (default: 0)
     """
-    status_val = initial_season_status.upper().strip()
-    if status_val not in AnimeStatus.values:
-        status_val = AnimeStatus.PLAN_TO_WATCH
-
-    with transaction.atomic():
-        series = AnimeSeries.objects.create(
-            title=title.strip(),
-            japanese_title=japanese_title.strip() if japanese_title else None,
-            romaji_title=romaji_title.strip() if romaji_title else None,
-        )
-        if genres:
+    status_val = (initial_season_status or "PLAN_TO_WATCH").upper().strip()
+    try:
+        with transaction.atomic():
             genre_objs = _get_or_create_genres(genres)
-            series.genres.set(genre_objs)
-
-        season = AnimeSeason.objects.create(
-            series=series,
-            title=initial_season_title.strip() or "Season 1",
-            season_number=1,
-            status=status_val,
-            total_episodes=initial_season_episodes,
-            progress=initial_season_episodes if status_val == AnimeStatus.COMPLETED and initial_season_episodes else 0,
-            rating=initial_season_rating,
-            notes=initial_season_notes.strip() if initial_season_notes else None,
-            finish_date=date.today() if status_val == AnimeStatus.COMPLETED else None,
-        )
-        if studios:
             studio_objs = _get_or_create_studios(studios)
-            season.studios.set(studio_objs)
-
-        record_release_activity(season, prev_progress=0, prev_status="", prev_notes="")
+            payload = {
+                "title": (title or "").strip(),
+                "japanese_title": japanese_title.strip() if japanese_title else None,
+                "romaji_title": romaji_title.strip() if romaji_title else None,
+                "genres": [g.pk for g in genre_objs],
+                "initial_season": {
+                    "title": (initial_season_title or "").strip() or "Season 1",
+                    "season_number": 1,
+                    "status": status_val,
+                    "progress": initial_season_progress,
+                    "total_episodes": initial_season_episodes,
+                    "rating": initial_season_rating,
+                    "notes": initial_season_notes.strip() if initial_season_notes else None,
+                    "studios": [s.pk for s in studio_objs],
+                },
+            }
+            serializer = AnimeSeriesSerializer(data=payload)
+            serializer.is_valid(raise_exception=True)
+            series = serializer.save()
+            season = series.seasons.get(season_number=1)
+            record_release_activity(season, prev_progress=0, prev_status="", prev_notes="")
+    except DRFValidationError as exc:
+        return {"success": False, "error": _format_serializer_errors(exc.detail)}
 
     return {
         "success": True,
@@ -405,6 +474,7 @@ def log_anime_series(
         "series_id": series.id,
         "season_id": season.id,
         "status": season.status,
+        "progress": season.progress,
     }
 
 
@@ -541,7 +611,10 @@ def update_anime_progress(
     notes: str | None = None,
 ) -> dict[str, Any]:
     """
-    Update watch progress (episodes or minutes), rating, and notes on an anime season or movie.
+    Corrects progress (episodes or minutes), status, rating, or the season/movie note on an anime season or movie.
+    Use this for manual corrections; a watched episode should go through `log_episode` (followed by
+    `amend_episode` for score/thought) or a watch session (`start_watch_session` / `finish_watch_session`)
+    so it counts as logged and can be undone with `unlog_episode`.
     Automatically handles status transitions (e.g. PLAN_TO_WATCH -> WATCHING, or WATCHING -> COMPLETED).
 
     Args:
@@ -651,7 +724,9 @@ def add_episode_note(
     rating: int | None = None,
 ) -> dict[str, Any]:
     """
-    Log an episode-specific memory, thought, or reflection.
+    Create or update an episode-specific memory, thought, or reflection without changing watch progress.
+    For a newly watched episode, prefer `log_episode` followed by `amend_episode` so the episode
+    counts as logged and stays undoable.
 
     Args:
         season_id: ID of the AnimeSeason
@@ -1170,16 +1245,22 @@ def smart_log_anime(
     status: str = "WATCHING",
     rating: int | None = None,
     notes: str | None = None,
+    progress: int = 0,
 ) -> dict[str, Any]:
     """
     Search MyAnimeList via Jikan, fetch official metadata, download the high-res poster artwork,
-    and create the anime franchise with Season 1 in a single call.
+    and create the anime franchise with Season 1 (or Movie) following the app's status rules:
+    - PLAN_TO_WATCH: no score (rating must be None), progress 0
+    - WATCHING: progress is the current episode (or minutes for a movie)
+    - COMPLETED: progress completes to total (if known) and finish_date is set
+    - progress may never exceed the total
 
     Args:
         query: Anime title to look up on MyAnimeList (e.g. 'Frieren', 'Vinland Saga')
         status: Status ('WATCHING', 'COMPLETED', 'ON_HOLD', 'DROPPED', 'PLAN_TO_WATCH')
-        rating: Optional rating score 1-10
+        rating: Optional personal rating score 1-10 (disallowed for PLAN_TO_WATCH at progress 0)
         notes: Personal reflection, memory, or life lesson
+        progress: Current episode count (or minutes for a movie), default 0
     """
     from animeLog.services.metadata_lookup import import_remote_image, search_anime_metadata
 
@@ -1188,77 +1269,85 @@ def smart_log_anime(
         return {"success": False, "error": f"No anime matches found on MyAnimeList for '{query}'."}
 
     match = matches[0]
-    cover_image_obj = None
-    if match.get("cover_url"):
-        try:
-            cover_image_obj = import_remote_image(
-                url=match["cover_url"],
-                title=match["title"],
-                folder_name="Anime Covers",
-            )
-        except Exception:
-            pass
+    status_val = (status or "WATCHING").upper().strip()
+    # The note is the user's own lesson; never fill it with the MyAnimeList synopsis.
+    release_notes = notes.strip() if notes and notes.strip() else None
+    is_movie = match.get("media_type") == "movie"
 
-    status_val = status.upper().strip()
-    if status_val not in AnimeStatus.values:
-        status_val = AnimeStatus.WATCHING
+    try:
+        with transaction.atomic():
+            genre_objs = _get_or_create_genres(match.get("genres"))
+            studio_objs = _get_or_create_studios(match.get("studios"))
+            series_payload: dict[str, Any] = {
+                "title": match["title"],
+                "japanese_title": match.get("japanese_title"),
+                "romaji_title": match.get("romaji_title"),
+                "genres": [g.pk for g in genre_objs],
+            }
+            if not is_movie:
+                series_payload["initial_season"] = {
+                    "title": "Season 1",
+                    "season_number": 1,
+                    "status": status_val,
+                    "progress": progress,
+                    "total_episodes": match.get("total_episodes"),
+                    "rating": rating,
+                    "notes": release_notes,
+                    "studios": [s.pk for s in studio_objs],
+                }
 
-    with transaction.atomic():
-        series = AnimeSeries.objects.create(
-            title=match["title"],
-            japanese_title=match.get("japanese_title"),
-            romaji_title=match.get("romaji_title"),
-            cover_image=cover_image_obj,
-        )
-        if match.get("genres"):
-            genres = _get_or_create_genres(match["genres"])
-            series.genres.set(genres)
+            series_serializer = AnimeSeriesSerializer(data=series_payload)
+            series_serializer.is_valid(raise_exception=True)
+            series = series_serializer.save()
 
-        if match.get("media_type") == "movie":
-            movie = AnimeMovie.objects.create(
-                series=series,
-                title=match["title"],
-                cover_image=cover_image_obj,
-                status=status_val,
-                total_minutes=match.get("total_minutes"),
-                progress_minutes=match.get("total_minutes") if status_val == AnimeStatus.COMPLETED and match.get("total_minutes") else 0,
-                rating=rating or (int(round(match["score"])) if match.get("score") else None),
-                notes=notes.strip() if notes else match.get("synopsis"),
-                finish_date=date.today() if status_val == AnimeStatus.COMPLETED else None,
-            )
-            if match.get("studios"):
-                studios = _get_or_create_studios(match["studios"])
-                movie.studios.set(studios)
-            record_release_activity(movie, prev_progress=0, prev_status="", prev_notes="")
-            release_id = movie.id
-            release_type = "movie"
-        else:
-            season = AnimeSeason.objects.create(
-                series=series,
-                title="Season 1",
-                season_number=1,
-                cover_image=cover_image_obj,
-                status=status_val,
-                total_episodes=match.get("total_episodes"),
-                progress=match.get("total_episodes") if status_val == AnimeStatus.COMPLETED and match.get("total_episodes") else 0,
-                rating=rating or (int(round(match["score"])) if match.get("score") else None),
-                notes=notes.strip() if notes else match.get("synopsis"),
-                finish_date=date.today() if status_val == AnimeStatus.COMPLETED else None,
-            )
-            if match.get("studios"):
-                studios = _get_or_create_studios(match["studios"])
-                season.studios.set(studios)
-            record_release_activity(season, prev_progress=0, prev_status="", prev_notes="")
-            release_id = season.id
-            release_type = "season"
+            if is_movie:
+                movie_serializer = AnimeMovieSerializer(
+                    data={
+                        "series": series.pk,
+                        "title": match["title"],
+                        "status": status_val,
+                        "progress_minutes": progress,
+                        "total_minutes": match.get("total_minutes") or None,
+                        "rating": rating,
+                        "notes": release_notes,
+                        "studios": [s.pk for s in studio_objs],
+                    }
+                )
+                movie_serializer.is_valid(raise_exception=True)
+                release = movie_serializer.save()
+                release_type = "movie"
+                release_progress = release.progress_minutes
+            else:
+                release = series.seasons.get(season_number=1)
+                release_type = "season"
+                release_progress = release.progress
+
+            if match.get("cover_url"):
+                try:
+                    cover_image_obj = import_remote_image(
+                        url=match["cover_url"],
+                        title=match["title"],
+                        folder_name="Anime Covers",
+                    )
+                    series.cover_image = cover_image_obj
+                    series.save(update_fields=["cover_image"])
+                    release.cover_image = cover_image_obj
+                    release.save(update_fields=["cover_image"])
+                except Exception:
+                    pass
+
+            record_release_activity(release, prev_progress=0, prev_status="", prev_notes="")
+    except DRFValidationError as exc:
+        return {"success": False, "error": _format_serializer_errors(exc.detail)}
 
     return {
         "success": True,
         "message": f"Successfully auto-logged '{series.title}' from MyAnimeList with cover artwork.",
         "series_id": series.id,
         "release_type": release_type,
-        "release_id": release_id,
-        "status": status_val,
+        "release_id": release.id,
+        "status": release.status,
+        "progress": release_progress,
     }
 
 
