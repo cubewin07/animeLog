@@ -4,7 +4,7 @@ Export service for AnimeLog personal journal.
 Generates:
 1. Unified Obsidian-ready single-document Markdown with YAML frontmatter,
    proper multi-line blockquotes, and [[wikilinks]].
-2. Multi-file Obsidian vault structure for archive/zip downloads.
+2. Version 2.0 JSON journal backup payload shared by GET /api/export/ and MCP.
 """
 
 from datetime import date

@@ -444,6 +444,9 @@ class MCPToolsTestCase(TestCase):
         self.assertIn("A true warrior needs no sword.", md)
 
     async def test_export_journal_backup_matches_rest_export(self):
+        from mcp.server.mcpserver.utilities.func_metadata import func_metadata
+        from animeLog.services.importer import import_journal_json
+
         s_res = await tools.log_anime_series(
             title="Frieren",
             initial_season_episodes=28,
@@ -452,11 +455,18 @@ class MCPToolsTestCase(TestCase):
             studios=["Madhouse"],
         )
         series_id = s_res["series_id"]
+        season_id = s_res["season_id"]
+        movie_res = await tools.add_anime_movie(series_id=series_id, title="Frieren Movie")
         await tools.add_favorite_character(series_id=series_id, name="Himmel", why="True kindness.")
         await moment_tools.add_moment(series_id=series_id, kind="line", text="It wasn't even a tenth of my life.")
         await moment_tools.place_in_ranking("anime", "series", series_id)
         rl_res = await moment_tools.create_rank_list("anime", "Comfort")
         await moment_tools.add_to_rank_list(rl_res["list"]["id"], "series", series_id)
+
+        # Finished watch session is exported; an open session is excluded.
+        await moment_tools.start_watch_session(season_id=season_id, episode_number=1)
+        await moment_tools.finish_watch_session(episode_score=9, thought="Quiet beginning.")
+        await moment_tools.start_watch_session(movie_id=movie_res["movie_id"])
 
         backup = await tools.export_journal_backup()
         self.assertEqual(backup["version"], "2.0")
@@ -465,12 +475,33 @@ class MCPToolsTestCase(TestCase):
         self.assertEqual(backup["series"][0]["title"], "Frieren")
         self.assertEqual(backup["moments"][0]["text"], "It wasn't even a tenth of my life.")
         self.assertEqual(backup["rank_lists"][0]["name"], "Comfort")
-        # Must be cleanly JSON-serializable for MCP transport
+        self.assertEqual(len(backup["sessions"]), 1)
+        self.assertEqual(backup["sessions"][0]["thought"], "Quiet beginning.")
+
+        # Must be cleanly JSON-serializable and pass MCP wire conversion
         serialized = json.dumps(backup)
+        wire = func_metadata(tools.export_journal_backup).convert_result(backup)
+        self.assertFalse(wire.is_error)
+        self.assertEqual(json.loads(wire.content[0].text), json.loads(serialized))
 
         rest_res = await sync_to_async(APIClient().get)("/api/export/")
         self.assertEqual(rest_res.status_code, 200)
         self.assertEqual(json.loads(serialized), rest_res.json())
+
+        # Round-trip restore into an empty journal
+        await AnimeSeries.objects.all().adelete()
+        await RankList.objects.all().adelete()
+        await Genre.objects.all().adelete()
+        restored = await sync_to_async(import_journal_json)(json.loads(serialized))
+        imported = restored["imported"]
+        self.assertEqual(imported["series"], 1)
+        self.assertEqual(imported["moments"], 1)
+        self.assertEqual(imported["ranked"], 1)
+        self.assertEqual(imported["lists"], 1)
+        self.assertEqual(imported["sessions"], 1)
+        self.assertEqual(await AnimeSeries.objects.acount(), 1)
+        self.assertEqual(await Moment.objects.acount(), 1)
+        self.assertEqual(await RankList.objects.acount(), 1)
 
     def test_new_mcp_prompts_and_resources(self):
         socratic = prompts.get_socratic_reflection_prompt("Frieren")
