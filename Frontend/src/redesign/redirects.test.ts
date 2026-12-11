@@ -14,14 +14,13 @@ describe('redirectFor', () => {
     ['/notes', '/journal'],
     ['/reflections', '/journal'],
     ['/rewatches', '/journal'],
-    ['/settings/find-art', '/settings'],
     ['/media', '/settings'],
   ])('sends %s to %s', (from, to) => {
     expect(redirectFor(from)).toBe(to);
   });
 
   it('leaves the new addresses alone', () => {
-    for (const path of ['/', '/library', '/characters', '/character/7', '/show/1', '/journal', '/me', '/settings', '/newish', '/animes']) {
+    for (const path of ['/', '/library', '/characters', '/character/7', '/show/1', '/journal', '/me', '/me/recap/2026', '/settings', '/settings/find-art', '/newish', '/animes']) {
       expect(redirectFor(path)).toBeNull();
     }
   });

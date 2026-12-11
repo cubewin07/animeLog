@@ -64,6 +64,8 @@ Spawn `backend` / `frontend` for independent slices. Keep contract work (seriali
 - Keep `AnimeStatus` values identical on the frontend.
 - Deleting anything the app shows must be undoable: use `services/undo.py` on the backend and `useDeletedToast` on the frontend.
 - Books were removed in the moments redesign (D5). Migration 0014 writes them to `Backend/backups/books-*.json` before dropping the table. Don't bring books back.
+- XP, level, streak and achievements show only on Me (`/me`) and in the top-bar level chip, and Settings → *Show XP and streak* hides them (M7 in `docs/plans/afterglow-merge/DESIGN.md`, which replaces the moments redesign's D1). Never put XP on the finale or a logging screen.
+- Logging an episode is one call, `POST /api/sessions/log/`, and must stay undoable through `POST /api/sessions/{id}/unlog/`, which restores the progress it replaced.
 - Rating is 1–10 or null. Progress is a count (episodes, or a movie's minutes), not a percentage.
 - CORS is required once the SPA talks to Django; configure it in Django, not by disabling the browser.
 - Do not commit `.venv`, `__pycache__`, `node_modules`, or `db.sqlite3` going forward.
