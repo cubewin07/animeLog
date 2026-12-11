@@ -1,3 +1,5 @@
+import { useEffect, useMemo, useState } from 'react';
+
 export type Theme = 'dark' | 'light';
 
 export interface ShowTint {
@@ -317,4 +319,35 @@ export function readAverageColor(url: string): Promise<string | null> {
 
   inFlight.set(sampleUrl, promise);
   return promise;
+}
+
+export interface TintSeries {
+  title: string;
+  image_url?: string | null;
+}
+
+/**
+ * Returns the show's hash palette immediately and upgrades to the cover's
+ * average colour once it has been sampled and cached.
+ */
+export function useShowTint(series: TintSeries | null | undefined, theme: Theme): ShowTint {
+  const title = series?.title ?? '';
+  const imageUrl = series?.image_url ?? null;
+  const cached = imageUrl ? peekCachedColor(imageUrl) : null;
+  const [loaded, setLoaded] = useState<{ url: string; hex: string } | null>(null);
+
+  useEffect(() => {
+    if (!imageUrl || peekCachedColor(imageUrl)) return;
+    let cancelled = false;
+    void readAverageColor(imageUrl).then((hex) => {
+      if (!cancelled && hex) setLoaded({ url: imageUrl, hex });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [imageUrl]);
+
+  const coverHex = cached ?? (imageUrl && loaded?.url === imageUrl ? loaded.hex : null);
+  const base = coverHex ?? hashTint(title);
+  return useMemo(() => tintPalette(base, theme), [base, theme]);
 }

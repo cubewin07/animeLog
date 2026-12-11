@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sized } from './images';
 import {
@@ -9,7 +11,10 @@ import {
   readAverageColor,
   resetTintCache,
   tintPalette,
+  useShowTint,
+  type ShowTint,
   type Theme,
+  type TintSeries,
 } from './tint';
 
 function hexToHsl(hex: string): [number, number, number] {
@@ -280,5 +285,57 @@ describe('readAverageColor', () => {
     }
     expect(saved[`${CLOUD}/w_1,h_1,c_scale/v1/show-5.jpg`]).toBe('#7FA6C9');
     expect(saved[`${CLOUD}/w_1,h_1,c_scale/v1/show-${total - 1}.jpg`]).toBe('#7FA6C9');
+  });
+});
+
+function renderTint(series: TintSeries | null | undefined, theme: Theme): ShowTint {
+  let result!: ShowTint;
+  function Probe() {
+    result = useShowTint(series, theme);
+    return null;
+  }
+  renderToStaticMarkup(createElement(Probe));
+  return result;
+}
+
+describe('useShowTint', () => {
+  beforeEach(() => {
+    resetTintCache();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('returns the hash palette immediately when uncached or missing cover art', () => {
+    const url = `${CLOUD}/v1/frieren.jpg`;
+    expect(renderTint({ title: 'Frieren', image_url: null }, 'dark')).toEqual(
+      tintPalette(hashTint('Frieren'), 'dark')
+    );
+    expect(renderTint({ title: 'Frieren', image_url: url }, 'dark')).toEqual(
+      tintPalette(hashTint('Frieren'), 'dark')
+    );
+  });
+
+  it('falls back to the neutral palette when series is null or undefined', () => {
+    expect(renderTint(null, 'light')).toEqual(tintPalette('#5F6B7A', 'light'));
+    expect(renderTint(undefined, 'light')).toEqual(tintPalette('#5F6B7A', 'light'));
+  });
+
+  it('returns the cover palette immediately once readAverageColor has cached it', async () => {
+    const storage = createMemoryStorage();
+    vi.stubGlobal('localStorage', storage);
+    stubCanvasAndImage({ pixel: [52, 80, 106, 255] });
+
+    const url = `${CLOUD}/v1/frieren.jpg`;
+    const coverHex = await readAverageColor(url);
+    expect(coverHex).toBe('#34506A');
+
+    expect(renderTint({ title: 'Frieren', image_url: url }, 'dark')).toEqual(
+      tintPalette('#34506A', 'dark')
+    );
+    expect(renderTint({ title: 'Frieren', image_url: url }, 'light')).toEqual(
+      tintPalette('#34506A', 'light')
+    );
   });
 });
