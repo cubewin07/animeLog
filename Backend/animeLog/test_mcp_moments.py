@@ -174,6 +174,36 @@ class MomentMCPToolTests(TestCase):
         self.assertIsNone((await moment_tools.get_current_watch_session())["session"])
         self.assertFalse((await moment_tools.finish_watch_session())["success"])
 
+    async def test_log_episode(self):
+        # Open session on another show does not block logging self.season.
+        other_season = await AnimeSeason.objects.acreate(
+            series=self.other, title="Season 1", season_number=1, total_episodes=28
+        )
+        await moment_tools.start_watch_session(season_id=other_season.pk)
+
+        res = await moment_tools.log_episode(season_id=self.season.pk, client_id="mcp-log-1")
+        self.assertTrue(res["success"], res)
+        self.assertTrue(res["created"])
+        self.assertEqual(res["session"]["episode_number"], 2)
+        self.assertEqual(res["session"]["elapsed_seconds"], 0)
+        self.assertEqual(res["release_progress"], 2)
+        self.assertEqual(res["release_status"], AnimeStatus.COMPLETED)
+        self.assertTrue(res["completed_release"])
+
+        again = await moment_tools.log_episode(season_id=self.season.pk, client_id="mcp-log-1")
+        self.assertTrue(again["success"])
+        self.assertFalse(again["created"])
+        self.assertEqual(again["session"]["id"], res["session"]["id"])
+
+        # Open session on the same season returns conflict.
+        clash = await moment_tools.log_episode(season_id=other_season.pk)
+        self.assertFalse(clash["success"])
+        self.assertIn("open_session", clash)
+
+        # Validation and missing-target errors.
+        self.assertFalse((await moment_tools.log_episode())["success"])
+        self.assertFalse((await moment_tools.log_episode(season_id=999999))["success"])
+
     async def test_rankings(self):
         first = await moment_tools.place_in_ranking("anime", "series", self.show.pk)
         self.assertEqual(first["rank"], 1)
@@ -294,6 +324,7 @@ class MomentMCPToolTests(TestCase):
             "start_watch_session",
             "get_current_watch_session",
             "finish_watch_session",
+            "log_episode",
             "get_ranking",
             "place_in_ranking",
             "remove_from_ranking",
@@ -307,4 +338,4 @@ class MomentMCPToolTests(TestCase):
             "export_journal_backup",
         }
         self.assertTrue(expected <= names, expected - names)
-        self.assertEqual(len(names), 39)
+        self.assertEqual(len(names), 40)

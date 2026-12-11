@@ -384,6 +384,60 @@ def finish_watch_session(
     }
 
 
+@sync_to_async
+def log_episode(
+    season_id: int | None = None,
+    movie_id: int | None = None,
+    episode_number: int | None = None,
+    client_id: str | None = None,
+) -> dict[str, Any]:
+    """
+    Log a finished episode (or movie) immediately without running the clock.
+    Blocked only when a watch session is currently open for that same season or movie.
+
+    Args:
+        season_id: The season being logged (or give movie_id).
+        movie_id: The movie being logged.
+        episode_number: Episode number. Defaults to the episode after the season's progress.
+        client_id: Optional idempotency key.
+    """
+    season = movie = None
+    try:
+        if season_id:
+            season = AnimeSeason.objects.select_related("series").get(pk=season_id)
+        if movie_id:
+            movie = AnimeMovie.objects.select_related("series").get(pk=movie_id)
+    except (AnimeSeason.DoesNotExist, AnimeMovie.DoesNotExist):
+        return {"success": False, "error": "Season or movie not found."}
+    if bool(season) == bool(movie):
+        return {"success": False, "error": "Give a season_id or a movie_id."}
+    try:
+        session, release, completed_now, note, created = session_service.log(
+            season=season,
+            movie=movie,
+            episode_number=episode_number,
+            source=CaptureSource.MCP,
+            client_id=client_id,
+        )
+    except session_service.SessionConflict as conflict:
+        result: dict[str, Any] = {"success": False, "error": str(conflict)}
+        if conflict.open_session is not None:
+            result["open_session"] = _session_dict(conflict.open_session)
+        return result
+    except ValidationError as exc:
+        return _error(exc)
+    progress = release.progress if session.season_id else release.progress_minutes
+    return {
+        "success": True,
+        "created": created,
+        "session": _session_dict(session),
+        "release_progress": progress,
+        "release_status": release.status,
+        "completed_release": completed_now,
+        "episode_note_id": note.pk if note else None,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Rankings
 # ---------------------------------------------------------------------------

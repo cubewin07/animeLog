@@ -27,9 +27,9 @@ Shipped:
 - Moments redesign, Stage 6: books removed after a JSON backup (migration 0014, D5). Old JSON backups still import; their books are skipped and counted (`skipped_books`).
 - Moments redesign, Stages 2–3: `Moment` + `MomentImage`, `AnimeSeries.gallery_images`, `WatchSession`, `RankEntry` / `RankList` / `RankListItem`, and their API: `/api/moments/`, `/api/sessions/`, `/api/rankings/`, `/api/rank-lists/`, `/api/gallery/`, `/api/search/`, plus gallery and character-page actions on `/api/series/` and `/api/characters/`. Views live in `animeLog/views_moments.py`, serializers in `animeLog/serializers_moments.py`, rules in `animeLog/services/` (`moments`, `sessions`, `rankings`, `progress`, `gallery`, `search`, `images`). Full list: `docs/plans/moments-redesign/README.md` §7.
 - DRF ViewSets & REST API under `/api/` (series, seasons, movies — including atomic `/seasons/{id}/progress/` and `/movies/{id}/progress/` — rewatches, characters, episode-notes, images, folders, activity, stats, lookup, export, import).
-- Streamable HTTP MCP Server (`Backend/animeLog/mcp/`, v1.2.0) with 39 tools (14 for moments, sessions, rankings and rank lists in `moment_tools.py`, plus undoable deletes, `undo_delete`, and `export_journal_backup` in `tools.py`), 5 resources, 5 prompts.
+- Streamable HTTP MCP Server (`Backend/animeLog/mcp/`, v1.3.0) with 40 tools (15 for moments, sessions, rankings and rank lists in `moment_tools.py`, plus undoable deletes, `undo_delete`, and `export_journal_backup` in `tools.py`), 5 resources, 5 prompts.
 - Cloudinary media integration & local image fallback.
-- Full automated test suite (206 passing tests under `python manage.py test animeLog`). Redesign tests live in `test_moments*.py`, `test_sessions*.py`, `test_rankings*.py`, `test_gallery_api.py`, `test_search_api.py`, `test_mcp_moments.py`, `test_undo.py` and `test_backup.py`.
+- Full automated test suite (237 passing tests under `python manage.py test animeLog`). Redesign tests live in `test_moments*.py`, `test_sessions*.py`, `test_rankings*.py`, `test_gallery_api.py`, `test_search_api.py`, `test_mcp_moments.py`, `test_undo.py` and `test_backup.py`.
 
 ## Domain rules
 
