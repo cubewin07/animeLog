@@ -78,7 +78,7 @@ export function useStartWatching() {
 
 /** After a session ends, everything that shows progress, notes or the live pill is out of date. */
 export function refreshAfterSession() {
-  return invalidate('/sessions/', '/series/', '/search/', '/moments/', '/activity/');
+  return invalidate('/sessions/', '/series/', '/search/', '/moments/', '/activity/', '/journal/');
 }
 
 /** Quick-log an episode or movie and refresh every cached slice that shows progress or notes. */

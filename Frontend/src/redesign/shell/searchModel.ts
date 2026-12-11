@@ -5,7 +5,7 @@ import { PLACES } from './nav';
 
 export const ACTION_PLACES = [...PLACES, { label: 'Settings', to: '/settings' }] as const;
 
-export type SearchGroup = 'Actions' | 'Shows' | 'Characters' | 'Moments' | 'Notes';
+export type SearchGroup = 'Actions' | 'Shows' | 'Characters' | 'Moments' | 'Journal';
 
 export type SearchAction =
   | {
@@ -285,7 +285,7 @@ export function toOptions(results: SearchResults): SearchOption[] {
     })),
     ...results.notes.map<SearchOption>((note) => ({
       id: `note-${note.type}-${note.id}`,
-      group: 'Notes',
+      group: 'Journal',
       title: note.snippet,
       detail: `${note.series.title} · ${note.title}`,
       href: `/show/${note.series.id}`,

@@ -76,8 +76,9 @@ export const paths = {
   genres: () => '/genres/',
   studios: () => '/studios/',
   activity: (since?: string) => withQuery('/activity/', { since }),
-  journal: (params: { kind?: JournalEntryKind | string; q?: string; before?: string; limit?: number } = {}) =>
-    withQuery('/journal/', params as Query),
+  journal: (
+    params: { kind?: JournalEntryKind | string; q?: string; series?: number; limit?: number; offset?: number } = {}
+  ) => withQuery('/journal/', params as Query),
   search: (q: string) => withQuery('/search/', { q }),
 };
 
@@ -198,7 +199,7 @@ export const api = {
 
   journal: {
     list: (
-      params: { kind?: JournalEntryKind | string; q?: string; before?: string; limit?: number } = {},
+      params: { kind?: JournalEntryKind | string; q?: string; series?: number; limit?: number; offset?: number } = {},
       signal?: AbortSignal
     ) => http.get<JournalPageResponse>(paths.journal(params), undefined, signal),
   },

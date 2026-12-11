@@ -1,8 +1,8 @@
 import type { RouteObject } from 'react-router-dom';
 import { GalleryPage } from './gallery/GalleryPage';
 import { FavoritesPage } from './pages/FavoritesPage';
+import { JournalPage } from './pages/JournalPage';
 import { LibraryPage } from './pages/LibraryPage';
-import { NotesPage } from './pages/NotesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { NotFound } from './pages/PlacePage';
 import { WatchPage } from './pages/WatchPage';
@@ -30,7 +30,7 @@ export const routes: RouteObject[] = [
       { path: '/character/:characterId/*', element: <CharacterPage /> },
       { path: '/gallery/:showId?', element: <GalleryPage /> },
       { path: '/favorites/:kind?', element: <FavoritesPage /> },
-      { path: '/notes', element: <NotesPage /> },
+      { path: '/journal', element: <JournalPage /> },
       { path: '/settings', element: <SettingsPage /> },
       { path: '*', element: <NotFound /> },
     ],

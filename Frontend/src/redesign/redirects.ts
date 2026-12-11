@@ -8,8 +8,8 @@ const RULES: [RegExp, (match: RegExpMatchArray) => string][] = [
   [/^\/anime\/(\d+)\/?$/, (m) => `/show/${m[1]}`],
   [/^\/books(\/.*)?$/, () => '/library'],
   [/^\/characters\/(\d+)\/?$/, (m) => `/character/${m[1]}`],
-  [/^\/(journal|reflections|rewatches)\/?$/, () => '/notes'],
-  [/^\/me(\/.*)?$/, () => '/notes'],
+  [/^\/(notes|reflections|rewatches)\/?$/, () => '/journal'],
+  [/^\/me(\/.*)?$/, () => '/journal'],
   [/^\/settings\/find-art\/?$/, () => '/settings'],
   [/^\/media\/?$/, () => '/settings'],
 ];

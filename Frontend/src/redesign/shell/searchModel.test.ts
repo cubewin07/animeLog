@@ -73,7 +73,7 @@ describe('toOptions', () => {
       ['Shows', '/show/1'],
       ['Characters', '/character/2'],
       ['Moments', '/show/1/moments?moment=3'],
-      ['Notes', '/show/1'],
+      ['Journal', '/show/1'],
     ]);
     expect(options[2].detail).toBe('Frieren · Ep 4');
   });
