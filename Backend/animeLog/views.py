@@ -378,7 +378,7 @@ class EpisodeNoteViewSet(viewsets.ModelViewSet):
         record_episode_note_activity(ep_note, prev_note=prev_note)
 
 
-class RewatchViewSet(viewsets.ModelViewSet):
+class RewatchViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
     serializer_class = RewatchSerializer
 
     def get_queryset(self):
