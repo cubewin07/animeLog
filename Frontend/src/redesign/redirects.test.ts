@@ -14,8 +14,6 @@ describe('redirectFor', () => {
     ['/notes', '/journal'],
     ['/reflections', '/journal'],
     ['/rewatches', '/journal'],
-    ['/me', '/journal'],
-    ['/me/recap/2025', '/journal'],
     ['/settings/find-art', '/settings'],
     ['/media', '/settings'],
   ])('sends %s to %s', (from, to) => {
@@ -23,7 +21,7 @@ describe('redirectFor', () => {
   });
 
   it('leaves the new addresses alone', () => {
-    for (const path of ['/', '/library', '/characters', '/character/7', '/show/1', '/journal', '/settings', '/newish', '/animes']) {
+    for (const path of ['/', '/library', '/characters', '/character/7', '/show/1', '/journal', '/me', '/settings', '/newish', '/animes']) {
       expect(redirectFor(path)).toBeNull();
     }
   });

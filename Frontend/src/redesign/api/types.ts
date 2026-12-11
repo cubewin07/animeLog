@@ -322,3 +322,26 @@ export interface JournalPageResponse {
   count: number;
   results: JournalEntry[];
 }
+
+export interface NamedCount {
+  name: string;
+  count: number;
+}
+
+export interface JournalStats {
+  activeWatching: number;
+  totalCompleted: number;
+  totalLessons: number;
+  rewatchesCount: number;
+  charactersCount: number;
+  episodesWatched: number;
+  minutesWatched: number;
+  momentCounts: {
+    scene: number;
+    line: number;
+    character: number;
+  };
+  scoreSpread: number[];
+  topGenres: NamedCount[];
+  topStudios: NamedCount[];
+}

@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { buildHeatmap, formatHoursWatched, nextLevelName, scoreBars } from './me';
+import type { ActivityEvent } from './progression/journal';
+
+function makeEvent(overrides: Partial<ActivityEvent> = {}): ActivityEvent {
+  return {
+    id: 1,
+    kind: 'EPISODE_PROGRESS',
+    target_type: 'season',
+    target_id: 1,
+    title: 'Frieren',
+    delta: 1,
+    backfilled: false,
+    created_at: '2026-06-15T12:00:00Z',
+    ...overrides,
+  };
+}
+
+describe('buildHeatmap', () => {
+  const today = new Date(2026, 5, 15); // 2026-06-15
+
+  it('builds 182 cells ending on today, skips backfilled events, and buckets intensity 0..3', () => {
+    const events: ActivityEvent[] = [
+      makeEvent({ id: 1, delta: 1, created_at: '2026-06-15' }),
+      makeEvent({ id: 2, delta: 2, created_at: '2026-06-14' }),
+      makeEvent({ id: 3, delta: 5, created_at: '2026-06-13' }),
+      makeEvent({ id: 4, delta: 4, backfilled: true, created_at: '2026-06-12' }),
+      makeEvent({ id: 5, delta: 1, created_at: '2026-06-11' }),
+      makeEvent({ id: 6, delta: -1, created_at: '2026-06-11' }),
+    ];
+
+    const result = buildHeatmap(events, today, 26);
+    expect(result.cells).toHaveLength(182);
+    expect(result.cells[result.cells.length - 1]).toEqual({ date: '2026-06-15', count: 1, level: 1 });
+    expect(result.cells[result.cells.length - 2]).toEqual({ date: '2026-06-14', count: 2, level: 2 });
+    expect(result.cells[result.cells.length - 3]).toEqual({ date: '2026-06-13', count: 5, level: 3 });
+    expect(result.cells[result.cells.length - 4]).toEqual({ date: '2026-06-12', count: 0, level: 0 });
+    expect(result.cells[result.cells.length - 5]).toEqual({ date: '2026-06-11', count: 0, level: 0 });
+    expect(result.activeDays).toBe(3);
+    expect(result.totalEvents).toBe(8);
+    expect(result.summary).toBe('Activity calendar for the last 26 weeks: 3 active days, 8 entries.');
+  });
+});
+
+describe('formatHoursWatched', () => {
+  it('formats minutes to rounded hours with 0 h and 1 h floors', () => {
+    expect(formatHoursWatched(0)).toBe('0 h');
+    expect(formatHoursWatched(24)).toBe('1 h');
+    expect(formatHoursWatched(149)).toBe('2 h');
+    expect(formatHoursWatched(4440)).toBe('74 h');
+  });
+});
+
+describe('scoreBars and nextLevelName', () => {
+  it('scales score bars 1..10 against the max count and handles empty spreads', () => {
+    expect(scoreBars([0, 0, 0, 0, 0, 0, 0, 0, 2, 4])).toEqual([
+      { score: 1, count: 0, pct: 0 },
+      { score: 2, count: 0, pct: 0 },
+      { score: 3, count: 0, pct: 0 },
+      { score: 4, count: 0, pct: 0 },
+      { score: 5, count: 0, pct: 0 },
+      { score: 6, count: 0, pct: 0 },
+      { score: 7, count: 0, pct: 0 },
+      { score: 8, count: 0, pct: 0 },
+      { score: 9, count: 2, pct: 50 },
+      { score: 10, count: 4, pct: 100 },
+    ]);
+
+    expect(scoreBars([]).every((b) => b.count === 0 && b.pct === 0)).toBe(true);
+  });
+
+  it('returns the next level title or null at top level', () => {
+    expect(nextLevelName(1)).toBe('Regular');
+    expect(nextLevelName(6)).toBeNull();
+  });
+});

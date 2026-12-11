@@ -9,7 +9,6 @@ const RULES: [RegExp, (match: RegExpMatchArray) => string][] = [
   [/^\/books(\/.*)?$/, () => '/library'],
   [/^\/characters\/(\d+)\/?$/, (m) => `/character/${m[1]}`],
   [/^\/(notes|reflections|rewatches)\/?$/, () => '/journal'],
-  [/^\/me(\/.*)?$/, () => '/journal'],
   [/^\/settings\/find-art\/?$/, () => '/settings'],
   [/^\/media\/?$/, () => '/settings'],
 ];
