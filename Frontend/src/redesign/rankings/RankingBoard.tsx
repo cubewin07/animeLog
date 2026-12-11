@@ -1,3 +1,4 @@
+import { GeneratedPortrait } from '../ui/GeneratedPortrait';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, paths } from '../api/endpoints';
@@ -226,6 +227,13 @@ function AddToList({ kind, list, members }: { kind: RankKindSlug; list: RankList
                     />
                   ) : target.type !== 'character' && target.type !== 'moment' ? (
                     <GeneratedCover title={target.title} slot="compact" className="board-thumb" decorative />
+                  ) : target.type === 'character' ? (
+                    <GeneratedPortrait
+                      name={target.title}
+                      showTitle={target.subtitle}
+                      className="board-thumb"
+                      decorative
+                    />
                   ) : (
                     <span className="board-thumb hold" aria-hidden="true" />
                   )}

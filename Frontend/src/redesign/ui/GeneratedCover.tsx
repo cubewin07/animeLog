@@ -30,7 +30,9 @@ export function GeneratedCover({
     '--cover-ink': palette.coverInk,
   } as CSSProperties;
   const jp = japaneseTitle?.trim() || '';
-  const showText = slot !== 'swatch';
+  // Too small for a title: one glyph, and the name sits beside it anyway.
+  const mono = slot === 'compact';
+  const showText = slot !== 'swatch' && !mono;
   const showEnglish = showText && (!jp || showEnglishSubtitle);
 
   return (
@@ -40,6 +42,11 @@ export function GeneratedCover({
       {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': `${title} cover` })}
     >
       <span className="gen-cover-shade" aria-hidden="true" />
+      {mono && (
+        <span className="gen-cover-mono" lang={jp ? 'ja' : undefined} aria-hidden="true">
+          {Array.from(jp || title.trim())[0]?.toUpperCase() ?? ''}
+        </span>
+      )}
       {showText && jp && (
         <span className="gen-cover-jp" lang="ja" aria-hidden="true">
           {jp}

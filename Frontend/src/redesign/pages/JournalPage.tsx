@@ -1,3 +1,4 @@
+import { GeneratedPortrait } from '../ui/GeneratedPortrait';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, paths } from '../api/endpoints';
@@ -31,7 +32,12 @@ function EntryThumb({ entry }: { entry: JournalEntry }) {
         aria-hidden="true"
       />
     ) : (
-      <span className="journal-thumb is-portrait hold" aria-hidden="true" />
+      <GeneratedPortrait
+        name={entry.character?.name ?? entry.series.title}
+        showTitle={entry.series.title}
+        className="journal-thumb is-portrait"
+        decorative
+      />
     );
   }
 

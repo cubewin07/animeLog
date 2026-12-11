@@ -1,3 +1,4 @@
+import { GeneratedPortrait } from '../../ui/GeneratedPortrait';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, paths } from '../../api/endpoints';
@@ -139,9 +140,7 @@ function Characters({ series }: { series: Series }) {
             {person.image_url ? (
               <span className="im" style={bg(sized(person.image_url, SLOT.small))} aria-hidden="true" />
             ) : (
-              <span className="hold" aria-hidden="true">
-                No portrait
-              </span>
+              <GeneratedPortrait name={person.name} showTitle={series.title} decorative />
             )}
             <span>{person.name}</span>
           </Link>

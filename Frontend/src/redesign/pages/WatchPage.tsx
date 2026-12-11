@@ -1,3 +1,4 @@
+import { GeneratedCover } from '../ui/GeneratedCover';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, paths } from '../api/endpoints';
@@ -144,7 +145,12 @@ function OpenSession({
             aria-label={`${session.series_title} cover`}
           />
         ) : (
-          <span className="session-cover hold" aria-hidden="true" />
+          <GeneratedCover
+            title={session.series_title}
+            japaneseTitle={release?.series.japanese_title}
+            slot="hero"
+            className="session-cover"
+          />
         )}
         <div>
           <p className="eyebrow">

@@ -95,19 +95,33 @@
   font-size: 14px;
 }
 
-.gen-cover.is-compact .gen-cover-jp {
-  top: 6px;
-  right: 6px;
-  max-height: calc(100% - 12px);
-  font-size: 16px;
-  letter-spacing: 0.04em;
+.gen-cover.is-compact,
+.gen-portrait {
+  container-type: inline-size;
 }
 
-.gen-cover.is-compact .gen-cover-en {
-  left: 5px;
-  right: 5px;
-  bottom: 5px;
-  font-size: 11px;
-  line-height: 1.2;
-  -webkit-line-clamp: 2;
+/* Compact covers and portraits: one glyph (or initials) sized to the slot. */
+.gen-cover-mono,
+.gen-portrait-initials {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 1;
+  opacity: 0.92;
+}
+
+.gen-cover-mono {
+  font-size: 52cqw;
+}
+
+.gen-portrait {
+  aspect-ratio: var(--ratio-portrait);
+}
+
+.gen-portrait-initials {
+  font-size: 34cqw;
+  letter-spacing: 0.04em;
 }

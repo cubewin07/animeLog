@@ -1,3 +1,4 @@
+import { GeneratedPortrait } from './GeneratedPortrait';
 import { Fragment, useState, type PointerEvent, type ReactNode } from 'react';
 import type { RankTarget, TargetKey } from '../api/types';
 import { ordinal } from './format';
@@ -73,6 +74,9 @@ function Thumb({ target, large }: { target: RankTarget; large: boolean }) {
   if (!target.image_url) {
     if (shape === 'is-cover') {
       return <GeneratedCover title={target.title} slot="compact" className={className} decorative />;
+    }
+    if (target.type === 'character') {
+      return <GeneratedPortrait name={target.title} showTitle={target.subtitle} className={className} decorative />;
     }
     return <span className={`${className} hold`} aria-hidden="true" />;
   }

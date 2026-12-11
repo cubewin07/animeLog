@@ -1,3 +1,4 @@
+import { GeneratedPortrait } from '../../ui/GeneratedPortrait';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, paths } from '../../api/endpoints';
@@ -121,8 +122,9 @@ function Hero({ person }: { person: CharacterOverview }) {
             aria-label={`${person.name} portrait`}
           />
         ) : (
-          <button type="button" className="show-hero-cover is-portrait hold" onClick={() => setChoosing(true)}>
-            + Add a portrait
+          <button type="button" className="show-hero-cover is-portrait is-generated" onClick={() => setChoosing(true)}>
+            <GeneratedPortrait name={person.name} showTitle={person.series_title} decorative />
+            <span className="show-hero-cover-chip">+ Choose a portrait</span>
           </button>
         )}
         <div>

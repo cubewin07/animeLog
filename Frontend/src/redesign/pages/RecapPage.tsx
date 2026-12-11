@@ -1,3 +1,4 @@
+import { GeneratedPortrait } from '../ui/GeneratedPortrait';
 import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { paths } from '../api/endpoints';
@@ -124,9 +125,16 @@ function SlideVisual({ slide, year }: { slide: Slide; year: number }) {
       return (
         <>
           <div className="recap-portrait-wrap">
-            <div className={`recap-portrait im${portraitUrl ? '' : ' hold'}`} style={bg(portraitUrl)}>
-              {!portraitUrl && <span>No portrait yet</span>}
-            </div>
+            {portraitUrl ? (
+              <div className="recap-portrait im" style={bg(portraitUrl)} />
+            ) : (
+              <GeneratedPortrait
+                name={character.name}
+                showTitle={character.series.title}
+                className="recap-portrait"
+                decorative
+              />
+            )}
           </div>
           <div className="recap-attribution">
             <b className="recap-subject display">{character.name}</b>
