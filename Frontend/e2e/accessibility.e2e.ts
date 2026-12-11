@@ -74,7 +74,8 @@ for (const scheme of ['light', 'dark'] as const) {
         '/gallery',
         '/favorites',
         '/favorites/scenes',
-        '/notes',
+        '/journal',
+        '/me',
         '/settings',
       ]) {
         await check(page, url);

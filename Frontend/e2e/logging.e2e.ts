@@ -35,7 +35,7 @@ test('quick log three episodes in a row, amend one, and undo the last', async ({
   await expect(page.getByText('Episode 13 of 28')).toBeVisible();
   await expect.poll(async () => (await journal.get<{ progress: number }>(`/seasons/${show.season}/`)).progress).toBe(12);
 
-  await page.goto('/notes');
+  await page.goto('/journal');
   await expect(page.getByText('Great dialogue.')).toBeVisible();
 });
 
