@@ -54,3 +54,90 @@ The four tint custom properties (`--tint`, `--tint-glow`, `--cover-bg`, `--cover
   - When `japanese_title` is set: rendered vertically (`writing-mode: vertical-rl`) top-right in `--font-display`, weight 800, scaled to the slot (40 px Finale, 32 px Show hero, 26 px Watching card, 22 px Library wall, 16 px Up next and compact thumbnails; omitted on tiny swatches under 40 px wide such as 26 px ⌘K icons, where `--cover-bg` and the shade alone act as the swatch). On standalone large covers (such as the Watching card), the English title may sit bottom-left in `--font-ui` 700, 13 px; on Library cards where the title already appears directly below, keep the cover clean with `japanese_title` only.
   - When `japanese_title` is absent: set the English `title` horizontally at the bottom in `--font-ui` 700 (clamped to 2–3 lines) in `var(--cover-ink)`.
 - **Accessible name:** `<Show title> cover`, or `aria-hidden="true"` when inside a link or card whose visible heading already names the show.
+
+## 4. Components
+
+Components from [the Moments spec](../moments-redesign/DESIGN.md) not listed below (buttons, tabs, segments, library and character cards, moment cards, ranking rows, dialogs, dropzones, toasts) carry over with the Afterglow tokens.
+
+The top bar keeps the Moments `記` hanko mark and `AnimeLog` wordmark, lists the six places (**Watching · Library · Characters · Gallery · Favorites · Journal**), followed by the search/action trigger, the **level chip**, and the **live-session pill** when an episode clock is running.
+
+### `StatusDot`
+
+Status is always a **shape** plus its word, never colour alone. The dot is an 8–10 px inline SVG (`aria-hidden="true"`) paired beside the status text:
+
+| Backend `AnimeStatus` | UI label | Shape | Colour token |
+|-----------------------|----------|-------|--------------|
+| `WATCHING` | Watching | Filled circle | `--st-watching` |
+| `COMPLETED` | Finished | Filled circle | `--ink-2` |
+| `PLAN_TO_WATCH` | Plan to watch | Hollow ring (1.5 px stroke) | `--ink-2` |
+| `ON_HOLD` | On hold | Half-filled circle (left half filled, outer ring) | `--ink-2` |
+| `DROPPED` | Dropped | Dashed ring (1.5 px dashed stroke) | `--ink-2` |
+
+`AnimeStatus` values on the frontend remain identical to the Django `TextChoices` (`WATCHING`, `COMPLETED`, `ON_HOLD`, `DROPPED`, `PLAN_TO_WATCH`). Moments' display labels *Not started* and *Paused* update to *Plan to watch* and *On hold*.
+
+### `TintedHero`
+
+A container wrapping any of the five allowed glow surfaces. It resolves `--tint`, `--tint-glow`, `--cover-bg`, and `--cover-ink` from the given `series` (falling back to `:root` defaults when no show is supplied) and applies them as CSS custom properties on that element only.
+
+- **Card variant** (Watching now, Journal read mode): `background: var(--tint-glow), var(--paper); border: 1px solid var(--rule);`
+- **Full-width variant** (Show hero, Character hero, Finale, Recap): `background: var(--tint-glow), var(--bg);` (with `border-bottom: 1px solid var(--rule)` on Show and Character heroes).
+- **Contrast guard:** Text inside `TintedHero` uses `--ink` (or a contrast-checked colour at 4.5:1 or better on the top stop of `--tint-glow` in both themes) rather than unchecked `--ink-2`.
+
+### `EpisodeLoggedBar`
+
+Replaces `FinishPanel` in `WatchPage` and attaches directly underneath the **Watching now** card after clicking *Log episode N*. Surface is `--paper` with `1px solid var(--rule)` (top border omitted when attached below a Watching card, `--radius-lg` bottom corners).
+
+- **Controls:** status heading (`Episode N logged`), 1–10 score toggle buttons (`aria-pressed`, at least 44×44 px hit area), `One thought (optional)` text input (16 px, saves on blur or Enter), `+ Scene` (`--blue`), `+ Line` (`--red`), `+ Character` (`--ochre`), `Undo` (triggers undoable `DELETE` on the quick-logged session), and `×` Dismiss (`aria-label="Dismiss"`).
+- **Five states:**
+  1. **Just logged:** shows `Episode N logged`, unselected 1–10 score buttons, empty thought field, moment buttons, `Undo`, and `Dismiss`.
+  2. **Scored:** chosen score button flips to filled `--ink` with `--bg` text (`aria-pressed="true"`) and saves immediately via `PATCH`. Clicking the active score clears it back to null.
+  3. **Thought saved:** displays a quiet inline `Saved` status in `--ink-2` (announced via polite live region); the input stays editable to revise.
+  4. **Undone:** the bar closes, release progress reverts by 1, any episode note created by that log is removed, and a polite toast confirms `Episode N undone`.
+  5. **Last episode:** logging the final episode of a season (or finishing a movie) skips the inline bar and opens the **Finale** screen instead.
+- **Accessibility and lifecycle:** `role="region"` with `aria-label="Episode N logged"`, keyboard-reachable in natural tab order right after the card or session action, never blocks the rest of the page or traps focus, and stays open until you dismiss it, undo it, or log the next episode.
+
+### `EpisodeMap`
+
+A compact grid of episode `<button>` tiles on the Show page Overview (`grid-template-columns: repeat(auto-fill, minmax(44px, 1fr))`, up to 14 columns on desktop, 6 px gap).
+
+- **Size and type:** every tile is at least **44×44 px** (`min-width: 44px; min-height: 44px`) with centered episode numerals in `font-variant-numeric: tabular-nums`.
+- **Visual states (combinable):**
+  - **Unwatched:** `--hold` fill, `--ink-on-hold` numeral.
+  - **Lit (watched):** `--tint` fill, numeral in `--on-accent` (with a luminance guard in light mode so bright hues fall back to `--ink` and stay at 4.5:1 or better).
+  - **Dot (has moments):** 6 px `--red` circle at top-right (`4 px` inset).
+  - **Ring (has a note):** `inset 0 0 0 2px var(--ochre)` inner border.
+- **Legend:** shown right-aligned in the section header: `Lit: watched · dot: has moments · ring: has a note`.
+- **Accessible name (WCAG 2.5.3):** visible number plus visually-hidden context (e.g. `Episode 16, has a note, has moments` or `Episode 20, not watched yet`). Clicking any tile opens `EpisodeDialog` for that episode.
+
+### Finale layout
+
+Full-screen `TintedHero` page (replaces the `FinishedShow` dialog) shown when logging or finishing the last episode of a season or finishing a movie.
+
+- **Top strip:** release progress summary (`Season 1 · 28 of 28 episodes`) on the left and a quiet `Later` button (44 px tall) on the right that returns to Watching or the Show page without discarding the logged episode.
+- **Main two-column layout (`max-width: 1180px`, 48 px gap):**
+  - **Left column (300 px):** large `2:3` cover (or `GeneratedCover`), `Cover: pick one of your images` label, 4-column thumbnail picker (`aria-pressed`, `2px solid var(--ink)` chosen outline), and an upload slot when no gallery images exist yet.
+  - **Right column (`flex: 1 1 520px`):** `You finished` lead-in, display `h1` show title (`clamp(36px, 5vw, 60px)`), metadata summary (`Started <date> · N moments · N lines · N characters`), **Your score** 1–10 button fieldset (all ten scores 1–10, 44×44 px each), **What stayed with you?** textarea (`--font-display` 600, 20 px, `--field` bottom rule), two-column placement row (**Place it all-time** inline `RankingList` with dashed `--red` *Place here* slots on the left, **Add to your lists** checkboxes with 44 px row height and `+ New list` on the right), and a top-ruled action row with primary `Save` and secondary `Save and make a share card` (52 px tall).
+- **No XP (M7):** the finale shows no XP earned, level progress, or achievement banners.
+
+### ⌘K *Actions* group
+
+Extends the existing `shell/Search` dialog (`searchModel.ts`) rather than adding a second modal.
+
+- **Surface:** centered dialog (`max-width: 700px`), `--paper` background, `1px solid var(--rule)`, `--shade-pop`, 60 px top input (`Search or run an action`, `Esc` badge), and keyboard footer (`↑ ↓ move · ↵ run or open · On any page: S scene · L line · C character moment`).
+- **Group order:** **Actions**, then **Shows and characters** (plus Moments), then **Journal** (renamed from Notes).
+- **Actions list:** populated contextually for the active show (the show on the current route, else the latest `WATCHING` show) when the input is empty, and filtered by title/action as you type:
+  - `Log <Show> episode <N>` (`+`)
+  - `Watch <Show> episode <N> with the clock` (`●` `--red`)
+  - `Add a scene to <Show>` (`S` `--blue`)
+  - `Add a line to <Show>` (`L` `--red`)
+  - `Add a character moment to <Show>` (`C` `--ochre`)
+  - `Open <Show>`
+  - `Go to <Place>` (Watching, Library, Characters, Gallery, Favorites, Journal, Me, Settings)
+- **Active row:** `--hold` background, `2px` `--ink` left bar, and `↵` key hint.
+
+### Level chip
+
+Links to `/me` from the right side of the top bar (after the search/action trigger).
+
+- **Appearance:** `--paper` background, `--radius` (3 px), 40 px height on desktop (at least 44 px tap height on phones), displaying `Level <N>` in bold `--ink` and `· <X>-day streak` in `--ink-2` (streak segment omitted when streak is 0).
+- **Visibility (M7):** controlled by Settings → *Show XP and streak*. When turned off, the level chip is hidden and `/me` stays reachable from the footer `Me` link and ⌘K *Go to Me*.
