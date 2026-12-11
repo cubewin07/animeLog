@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import type { Moment, Movie, Season, Series } from '../api/types';
+import type { JournalEntry, Moment, Movie, Season, Series } from '../api/types';
 import type { ActivityEvent } from './progression/journal';
-import { countPlanned, daysAgoIso, todayIsoDate, upNext, upNextMeta, weeklyCounts, weeklySummary } from './watching';
+import {
+  countPlanned,
+  daysAgoIso,
+  formatRelativeAge,
+  journalAttribution,
+  journalKindLabel,
+  pickJournalEntry,
+  todayIsoDate,
+  upNext,
+  upNextMeta,
+  weeklyCounts,
+  weeklySummary,
+} from './watching';
 
 function makeSeason(overrides: Partial<Season> = {}): Season {
   return {
@@ -185,5 +197,57 @@ describe('weeklyCounts and weeklySummary', () => {
     ).toBeNull();
 
     expect(weeklySummary({ activity: [], moments: [], now })).toBeNull();
+  });
+});
+
+function makeJournalEntry(overrides: Partial<JournalEntry> = {}): JournalEntry {
+  return {
+    id: 'lesson-1',
+    kind: 'lesson',
+    text: 'You have no enemies.',
+    date: '2026-03-10',
+    rating: 9,
+    series: { id: 1, title: 'Vinland Saga', japanese_title: null, cover_url: null },
+    release: { type: 'season', id: 10, title: 'Season 1' },
+    episode_number: null,
+    moment: null,
+    character: null,
+    ...overrides,
+  };
+}
+
+describe('journal resurfacing helpers', () => {
+  const today = new Date(2026, 5, 15); // 2026-06-15
+
+  it('skips null-date entries and passes series.id to pickResurfaced', () => {
+    const entries: JournalEntry[] = [
+      makeJournalEntry({ id: 'no-date', date: null, series: { id: 2, title: 'Frieren', japanese_title: null, cover_url: null } }),
+      makeJournalEntry({ id: 'recent', date: '2026-06-01', series: { id: 2, title: 'Frieren', japanese_title: null, cover_url: null } }),
+      makeJournalEntry({ id: 'old-frieren', date: '2026-04-01', series: { id: 2, title: 'Frieren', japanese_title: null, cover_url: null } }),
+      makeJournalEntry({ id: 'old-other', date: '2026-02-01', series: { id: 3, title: 'Mushishi', japanese_title: null, cover_url: null } }),
+    ];
+
+    expect(pickJournalEntry(entries, today, 2)?.id).toBe('old-frieren');
+    expect(pickJournalEntry([entries[0], entries[1]], today, 2)).toBeNull();
+  });
+
+  it('formats kind labels, attributions, and relative ages', () => {
+    const lesson = makeJournalEntry();
+    expect(journalKindLabel(lesson)).toEqual({ label: 'Lesson', tone: 'line' });
+    expect(journalAttribution(lesson)).toBe('Vinland Saga, Season 1');
+
+    const line = makeJournalEntry({
+      kind: 'moment',
+      episode_number: 24,
+      series: { id: 4, title: 'Steins;Gate', japanese_title: null, cover_url: null },
+      release: null,
+      moment: { id: 9, kind: 'LINE', text: 'El Psy Kongroo.', timestamp_seconds: null, image_url: null },
+      character: { id: 5, name: 'Rintaro Okabe', image_url: null },
+    });
+    expect(journalKindLabel(line)).toEqual({ label: 'Line · Rintaro Okabe', tone: 'line' });
+    expect(journalAttribution(line)).toBe('Steins;Gate · Episode 24');
+
+    expect(formatRelativeAge('2025-06-15', today)).toBe('1 year ago');
+    expect(formatRelativeAge('2026-03-10', today)).toBe('3 months ago');
   });
 });

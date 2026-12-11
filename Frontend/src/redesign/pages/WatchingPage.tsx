@@ -2,7 +2,14 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, paths } from '../api/endpoints';
 import { describeError } from '../api/http';
-import type { LoggedSession, Moment, MomentKind, Series, WatchSession } from '../api/types';
+import type {
+  JournalPageResponse,
+  LoggedSession,
+  Moment,
+  MomentKind,
+  Series,
+  WatchSession,
+} from '../api/types';
 import {
   WATCHING,
   coverOf,
@@ -18,7 +25,18 @@ import type { ActivityEvent } from '../data/progression/journal';
 import { useLogEpisode, useStartWatching } from '../data/sessions';
 import { invalidate } from '../data/store';
 import { useApi } from '../data/useApi';
-import { countPlanned, daysAgoIso, todayIsoDate, upNext, upNextMeta, weeklySummary } from '../data/watching';
+import {
+  countPlanned,
+  daysAgoIso,
+  formatRelativeAge,
+  journalAttribution,
+  journalKindLabel,
+  pickJournalEntry,
+  todayIsoDate,
+  upNext,
+  upNextMeta,
+  weeklySummary,
+} from '../data/watching';
 import { useMomentOpener } from '../moments/useMomentOpener';
 import { EpisodeLoggedBar } from '../ui/EpisodeLoggedBar';
 import { MomentCard, MomentGrid } from '../ui/MomentCard';
@@ -221,6 +239,35 @@ function UpNext({ seriesList }: { seriesList: readonly Series[] }) {
   );
 }
 
+function FromYourJournal({ currentSeriesId }: { currentSeriesId: number | null }) {
+  const journal = useApi<JournalPageResponse>(paths.journal({ limit: 200 }));
+  const today = useMemo(() => new Date(), []);
+
+  if (!journal.data) return null;
+  const picked = pickJournalEntry(journal.data.results, today, currentSeriesId);
+  if (!picked || !picked.date) return null;
+
+  const { label, tone } = journalKindLabel(picked);
+  return (
+    <section className="watching-resurface">
+      <h2>
+        From your journal <Link to={`/show/${picked.series.id}`}>Read more</Link>
+      </h2>
+      <Link className="resurface-card" to={`/show/${picked.series.id}`}>
+        <div className="resurface-frame">
+          <span>{picked.text}</span>
+        </div>
+        <div className="resurface-meta">
+          <span>
+            <b className={`resurface-kind is-${tone}`}>{label}</b> · {journalAttribution(picked)}
+          </span>
+          <span>{formatRelativeAge(picked.date, today)}</span>
+        </div>
+      </Link>
+    </section>
+  );
+}
+
 function SavedLately() {
   const moments = useApi<Moment[]>(paths.moments());
   const opener = useMomentOpener();
@@ -325,6 +372,7 @@ export function WatchingPage() {
       </Async>
       <div className="watching-band">
         <UpNext seriesList={shows.data ?? []} />
+        <FromYourJournal currentSeriesId={inProgress(shows.data ?? [])[0]?.series.id ?? null} />
       </div>
       <SavedLately />
       {opener.element}

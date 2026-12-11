@@ -13,6 +13,9 @@ import type {
   Gallery,
   GallerySource,
   Genre,
+  JournalEntry,
+  JournalEntryKind,
+  JournalPageResponse,
   LoggedSession,
   Moment,
   MomentInput,
@@ -73,6 +76,8 @@ export const paths = {
   genres: () => '/genres/',
   studios: () => '/studios/',
   activity: (since?: string) => withQuery('/activity/', { since }),
+  journal: (params: { kind?: JournalEntryKind | string; q?: string; before?: string; limit?: number } = {}) =>
+    withQuery('/journal/', params as Query),
   search: (q: string) => withQuery('/search/', { q }),
 };
 
@@ -190,6 +195,13 @@ export const api = {
     setPortrait: (id: number, imageId: number | null) =>
       http.patch<Character>(`/characters/${id}/`, { cover_image: imageId }),
   },
+
+  journal: {
+    list: (
+      params: { kind?: JournalEntryKind | string; q?: string; before?: string; limit?: number } = {},
+      signal?: AbortSignal
+    ) => http.get<JournalPageResponse>(paths.journal(params), undefined, signal),
+  },
 };
 
 export type {
@@ -198,6 +210,9 @@ export type {
   CharacterOverview,
   Gallery,
   Genre,
+  JournalEntry,
+  JournalEntryKind,
+  JournalPageResponse,
   LoggedSession,
   Moment,
   RankingSummary,

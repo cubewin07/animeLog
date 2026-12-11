@@ -1,6 +1,7 @@
-import type { Moment, Series } from '../api/types';
+import type { JournalEntry, Moment, Series } from '../api/types';
 import { releaseOf, releasesOf, statusOf, type Release } from './library';
 import type { ActivityEvent } from './progression/journal';
+import { pickResurfaced } from './resurface';
 
 export const PLAN_TO_WATCH = 'PLAN_TO_WATCH';
 
@@ -120,4 +121,91 @@ export function weeklySummary(input: {
   if (moments > 0) parts.push(`${moments} moment${moments === 1 ? '' : 's'} saved`);
   if (thoughts > 0) parts.push(`${thoughts} thought${thoughts === 1 ? '' : 's'} written`);
   return parts.length > 0 ? `This week: ${parts.join(', ')}.` : null;
+}
+
+/** Picks one dated, non-blank journal entry >= 30 days old to resurface on Watching. */
+export function pickJournalEntry(
+  entries: readonly JournalEntry[],
+  today: Date,
+  currentSeriesId?: number | null
+): JournalEntry | null {
+  const candidates = entries
+    .filter((entry): entry is JournalEntry & { date: string } => Boolean(entry.date && entry.text.trim()))
+    .map((entry) => ({
+      id: entry.id,
+      seriesId: entry.series.id,
+      date: entry.date,
+      entry,
+    }));
+  return pickResurfaced(candidates, today, currentSeriesId)?.entry ?? null;
+}
+
+export function journalKindLabel(entry: JournalEntry): {
+  label: string;
+  tone: 'scene' | 'line' | 'character' | 'neutral';
+} {
+  if (entry.kind === 'lesson') return { label: 'Lesson', tone: 'line' };
+  if (entry.kind === 'episode') return { label: 'Episode thought', tone: 'neutral' };
+  if (entry.kind === 'rewatch') return { label: 'Rewatch', tone: 'neutral' };
+  if (entry.kind === 'character') {
+    return {
+      label: entry.character ? `Character · ${entry.character.name}` : 'Character',
+      tone: 'character',
+    };
+  }
+  if (entry.moment?.kind === 'SCENE') return { label: 'Scene', tone: 'scene' };
+  if (entry.moment?.kind === 'LINE') {
+    return { label: entry.character ? `Line · ${entry.character.name}` : 'Line', tone: 'line' };
+  }
+  if (entry.moment?.kind === 'CHARACTER') {
+    return {
+      label: entry.character ? `Character moment · ${entry.character.name}` : 'Character moment',
+      tone: 'character',
+    };
+  }
+  return { label: 'Moment', tone: 'neutral' };
+}
+
+export function journalAttribution(entry: JournalEntry): string {
+  let base = entry.release ? `${entry.series.title}, ${entry.release.title}` : entry.series.title;
+  if (entry.episode_number != null) {
+    base = `${base} · Episode ${entry.episode_number}`;
+  }
+  return base;
+}
+
+function calendarDayNum(date: Date | string): number | null {
+  if (date instanceof Date) {
+    if (Number.isNaN(date.getTime())) return null;
+    return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / MS_PER_DAY);
+  }
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim());
+  if (match) {
+    return Math.floor(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) / MS_PER_DAY);
+  }
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return Math.floor(Date.UTC(parsed.getFullYear(), parsed.getMonth(), parsed.getDate()) / MS_PER_DAY);
+}
+
+/** Human-friendly relative age for a resurfaced journal date. */
+export function formatRelativeAge(isoDate: string, today: Date): string {
+  const entryDay = calendarDayNum(isoDate);
+  const todayDay = calendarDayNum(today);
+  if (entryDay === null || todayDay === null) return '';
+  const days = Math.max(0, todayDay - entryDay);
+  if (days >= 365) {
+    const years = Math.floor(days / 365);
+    return years === 1 ? '1 year ago' : `${years} years ago`;
+  }
+  if (days >= 30) {
+    const months = Math.floor(days / 30);
+    return months === 1 ? '1 month ago' : `${months} months ago`;
+  }
+  if (days >= 7) {
+    const weeks = Math.floor(days / 7);
+    return weeks === 1 ? '1 week ago' : `${weeks} weeks ago`;
+  }
+  if (days >= 1) return days === 1 ? '1 day ago' : `${days} days ago`;
+  return 'Today';
 }

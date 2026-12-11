@@ -283,3 +283,42 @@ export interface CharacterOverview extends Character {
   best_moments: Moment[];
   gallery_preview: GalleryItem[];
 }
+
+export type JournalEntryKind = 'episode' | 'lesson' | 'moment' | 'character' | 'rewatch';
+
+export interface JournalEntry {
+  id: string;
+  kind: JournalEntryKind;
+  text: string;
+  date: string | null;
+  rating: number | null;
+  series: {
+    id: number;
+    title: string;
+    japanese_title: string | null;
+    cover_url: string | null;
+  };
+  release: {
+    type: 'season' | 'movie';
+    id: number;
+    title: string;
+  } | null;
+  episode_number: number | null;
+  moment: {
+    id: number;
+    kind: MomentKind;
+    text: string;
+    timestamp_seconds: number | null;
+    image_url: string | null;
+  } | null;
+  character: {
+    id: number;
+    name: string;
+    image_url: string | null;
+  } | null;
+}
+
+export interface JournalPageResponse {
+  count: number;
+  results: JournalEntry[];
+}
