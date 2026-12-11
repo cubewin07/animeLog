@@ -16,21 +16,23 @@ Last updated: 2026-12-11. Plan: [README.md](./README.md).
 | # | Stage | Status | You check |
 |---|-------|--------|-----------|
 | 0 | Lock the design | Done ([DESIGN.md](./DESIGN.md), [design/tokens.css](./design/tokens.css)) | Updated canvas and DESIGN.md |
-| 1 | The look | Components and heroes merged; Watching card and snapshots left (A2 8–9) | Watching and a show page, both themes |
-| 2 | One logging flow | Done (B1, C2, C3; 18 e2e flows pass) | Three episodes in under ten seconds; Undo |
-| 3 | Library and show depth | Merged (A3, B3); release switcher tablist fix open | Plan → start → finish a season; a rewatch |
-| 4 | Journal and Me | Merged (C4 1–5); e2e update (C4 6) uncommitted in `.worktrees/logic` | Numbers match your data |
-| 5 | Recap, share cards, Find art | Recap merged (B4 1–3); share cards in progress, Find art not started | Your 2026 recap |
-| 6 | Polish and release | | Ready to merge |
+| 1 | The look | Done (A2; tinted Watching card in A4) | Watching and a show page, both themes |
+| 2 | One logging flow | Done (B1, C2, C3) | Three episodes in under ten seconds; Undo |
+| 3 | Library and show depth | Done (A3, B3; release switcher is a proper tablist) | Plan → start → finish a season; a rewatch |
+| 4 | Journal and Me | Done (C4, e2e included) | Numbers match your data |
+| 5 | Recap, share cards, Find art | Done (B4; finale share card and Find art in A4) | Your 2026 recap; Find art on your real library |
+| 6 | Polish and release | Done: axe on every new screen, new e2e flows, phone fixes, docs, visual baselines | Ready to merge |
 
-## Paused
+Final checks on `design/afterglow-merge`: 258 backend tests, `makemigrations --check` clean, typecheck, lint, 195 unit tests, build, and 45 Playwright tests (flows, axe in both themes, visual).
 
-2026-12-11 ~20:50: all three agy agents hit their usage quota (resets in about 4 h 13 min). Open work:
+## How it finished
 
-- **agy-a:** release switcher tablist fix, then A2 commits 8–9 (tinted Watching card, visual snapshots).
-- **agy-b:** B4 commit 4 (share cards, partly written in `.worktrees/backend`) and 5 (Find art); wiring *Save and make a share card* in the finale.
-- **agy-c:** C4 commit 6 (e2e for Journal and Me, written but not committed in `.worktrees/logic`).
-- **Then Stage 6:** polish and release.
+2026-12-11 ~20:50: all three agy agents hit their usage quota. The orchestrator committed their written-but-uncommitted work (C4 e2e, B4 share cards) on their branches, merged them, and finished the rest itself on `afterglow/finish` ([A4](./tasks/A4-fixes-and-watching-card.md) and Stage 6), one small commit at a time.
+
+Left for later, on purpose:
+
+- The spec's *All N* link under Moments lately: no page lists every moment yet, so it links to Favorites (noted in DESIGN.md).
+- Logging from ⌘K answers with an Undo toast, not the bar (noted in DESIGN.md).
 
 ## Tasks
 
@@ -41,9 +43,10 @@ Last updated: 2026-12-11. Plan: [README.md](./README.md).
 | [C1 Tint and resurfacing logic](./tasks/C1-tint-and-resurface.md) | agy-c (`wE:p8`) | `afterglow/c1-tint-logic` | Merged |
 | [C2 Logging flow UI](./tasks/C2-logging-ui.md) | agy-c | `afterglow/c2-logging-ui` | Merged |
 | [B2 Journal API, stats, unlog fix](./tasks/B2-journal-api.md) | agy-b | `afterglow/b2-journal-api` | Merged (251 backend tests) |
-| [A2 The look](./tasks/A2-the-look.md) | agy-a | `afterglow/a2-the-look` | Commits 1–7 merged; 8–9 wait for A3 |
+| [A2 The look](./tasks/A2-the-look.md) | agy-a | `afterglow/a2-the-look` | Merged; 8–9 done in A4 |
 | [C3 Watching bands and logging e2e](./tasks/C3-watching-bands-and-e2e.md) | agy-c | `afterglow/c3-watching` | Merged |
 | [B3 Recap API, add-show statuses](./tasks/B3-recap-api.md) | agy-b | `afterglow/b3-recap-api` | Merged (258 backend tests) |
-| [A3 Library and show depth](./tasks/A3-library-and-show.md) | agy-a | `afterglow/a3-library-show` | Merged; tablist fix open |
-| [C4 Journal and Me](./tasks/C4-journal-and-me.md) | agy-c | `afterglow/c4-journal-me` | 1–5 merged; 6 (e2e) uncommitted |
-| [B4 Recap page, share cards, Find art](./tasks/B4-recap-share-findart.md) | agy-b | `afterglow/b4-recap-ui` | 1–3 merged; 4 (share cards) uncommitted, 5 (Find art) not started |
+| [A3 Library and show depth](./tasks/A3-library-and-show.md) | agy-a | `afterglow/a3-library-show` | Merged; tablist fix in A4 |
+| [C4 Journal and Me](./tasks/C4-journal-and-me.md) | agy-c | `afterglow/c4-journal-me` | Merged |
+| [B4 Recap page, share cards, Find art](./tasks/B4-recap-share-findart.md) | agy-b | `afterglow/b4-recap-ui` | Merged; finale wiring and Find art in A4 |
+| [A4 Fixes, Watching card, finish](./tasks/A4-fixes-and-watching-card.md) | orchestrator | `afterglow/finish` | Merged |
