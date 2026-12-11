@@ -117,6 +117,10 @@
   outline-offset: 3px;
 }
 
+.picker-cover.gen-cover {
+  display: block;
+}
+
 .picker-all {
   border: 1px solid var(--rule-2);
   background: var(--paper);

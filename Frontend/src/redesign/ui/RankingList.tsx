@@ -1,6 +1,7 @@
 import { Fragment, useState, type PointerEvent, type ReactNode } from 'react';
 import type { RankTarget, TargetKey } from '../api/types';
 import { ordinal } from './format';
+import { GeneratedCover } from './GeneratedCover';
 import { ArrowDownIcon, ArrowUpIcon, CloseIcon, GripIcon } from './icons';
 import './ranking.css';
 import { SLOT, sized, useLazyBackground } from './images';
@@ -69,7 +70,12 @@ function Thumb({ target, large }: { target: RankTarget; large: boolean }) {
         ? 'is-frame'
         : 'is-cover';
   const className = `rank-thumb ${shape}${large ? ' is-large' : ''}`;
-  if (!target.image_url) return <span className={`${className} hold`} aria-hidden="true" />;
+  if (!target.image_url) {
+    if (shape === 'is-cover') {
+      return <GeneratedCover title={target.title} slot="compact" className={className} decorative />;
+    }
+    return <span className={`${className} hold`} aria-hidden="true" />;
+  }
   return <span ref={ref} className={`${className} im`} style={style} aria-hidden="true" />;
 }
 

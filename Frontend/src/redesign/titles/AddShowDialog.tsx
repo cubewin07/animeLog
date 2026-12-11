@@ -6,6 +6,7 @@ import type { AnimeLookup, Series } from '../api/types';
 import { useApi } from '../data/useApi';
 import { Dialog } from '../ui/Dialog';
 import { Dropzone } from '../ui/Dropzone';
+import { GeneratedCover } from '../ui/GeneratedCover';
 import { useToast } from '../ui/Toast';
 import { GenrePicker, ReleaseFields } from './fields';
 import { MalSearch } from './MalSearch';
@@ -231,12 +232,17 @@ export function AddShowDialog({ onClose }: { onClose: () => void }) {
           <div>
             <span className="label">Cover</span>
             <div className="show-card">
-              <span
-                className={`show-card-cover ${coverUrl ? 'im' : 'hold'}`}
-                style={coverUrl ? { backgroundImage: `url(${coverUrl})` } : undefined}
-              >
-                {!coverUrl && 'No cover yet'}
-              </span>
+              {coverUrl ? (
+                <span className="show-card-cover im" style={{ backgroundImage: `url(${coverUrl})` }} />
+              ) : (
+                <GeneratedCover
+                  title={show.title.trim() || 'Show name'}
+                  japaneseTitle={show.japaneseTitle}
+                  slot="wall"
+                  className="show-card-cover"
+                  decorative
+                />
+              )}
               <b className="show-card-name">{show.title.trim() || 'Show name'}</b>
               <span className="show-card-line">
                 {release.title.trim() || (release.type === 'movie' ? 'Movie' : 'Season')}

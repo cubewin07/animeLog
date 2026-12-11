@@ -17,6 +17,7 @@ import { useApi } from '../../data/useApi';
 import { CoverPicker } from '../../gallery/CoverPicker';
 import { ShowDetailsDialog } from '../../titles/ShowDetailsDialog';
 import { Dialog } from '../../ui/Dialog';
+import { GeneratedCover } from '../../ui/GeneratedCover';
 import { ErrorState, Loading } from '../../ui/states';
 import { NotFound } from '../PlacePage';
 import { ShowEpisodes } from './ShowEpisodes';
@@ -102,8 +103,9 @@ function Hero({ series }: { series: Series }) {
           aria-label={`${series.title} cover`}
         />
       ) : (
-        <button type="button" className="show-hero-cover hold" onClick={() => setChoosingCover(true)}>
-          + Choose a cover
+        <button type="button" className="show-hero-cover is-generated" onClick={() => setChoosingCover(true)}>
+          <GeneratedCover title={series.title} japaneseTitle={series.japanese_title} slot="hero" decorative />
+          <span className="show-hero-cover-chip">+ Choose a cover</span>
         </button>
       )}
       <div>

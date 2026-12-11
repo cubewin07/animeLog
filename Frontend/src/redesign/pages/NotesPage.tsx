@@ -6,6 +6,7 @@ import { notesOf } from '../data/notes';
 import { useApi } from '../data/useApi';
 import { computeProgression } from '../data/progression';
 import type { ActivityEvent, AnimeSeries, FavoriteCharacter, Rewatch } from '../data/progression/journal';
+import { GeneratedCover } from '../ui/GeneratedCover';
 import { Async } from '../ui/states';
 import './notes.css';
 import { SLOT, bg, sized } from '../ui/images';
@@ -79,10 +80,19 @@ export function NotesPage() {
                     </time>
                     <Link
                       to={note.kind === 'episode' ? `/show/${note.series.id}/episodes` : `/show/${note.series.id}`}
-                      className={`note-cover ${note.series.cover ? 'im' : 'hold'}`}
-                      style={bg(sized(note.series.cover, SLOT.small))}
+                      className={note.series.cover ? 'note-cover im' : 'note-cover'}
+                      style={note.series.cover ? bg(sized(note.series.cover, SLOT.small)) : undefined}
                       aria-label={`Open ${note.series.title}`}
-                    />
+                    >
+                      {!note.series.cover && (
+                        <GeneratedCover
+                          title={note.series.title}
+                          japaneseTitle={note.series.japanese_title}
+                          slot="compact"
+                          decorative
+                        />
+                      )}
+                    </Link>
                     <div>
                       <p className="note-where">
                         <b>{note.series.title}</b> <span className="dim">· {note.where}</span>
