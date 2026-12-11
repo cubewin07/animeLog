@@ -324,3 +324,54 @@ def amend(session, *, episode_score=_UNSET, thought=_UNSET):
                 release.save(update_fields=["rating"])
 
     return session, episode_note
+
+
+@transaction.atomic
+def unlog(session):
+    """Revert what a finished session logged: progress, note text/creation, and the session itself."""
+    session = _locked(session)
+    if session.is_open:
+        raise ValidationError("Only a finished session can be unlogged.")
+
+    if session.season_id:
+        release = AnimeSeason.objects.select_for_update().select_related("series").get(pk=session.season_id)
+        if release.progress == session.episode_number:
+            try:
+                apply_progress_delta(release, -1)
+            except ProgressError as exc:
+                raise ValidationError({exc.field: exc.message})
+
+        thought = (session.thought or "").strip()
+        if thought:
+            note = EpisodeNote.objects.filter(
+                season_id=session.season_id, episode_number=session.episode_number
+            ).first()
+            if note is not None:
+                text = note.note or ""
+                if text == thought:
+                    note.delete()
+                else:
+                    stripped = _strip_thought(text, thought)
+                    if stripped != text:
+                        note.note = stripped
+                        note.save(update_fields=["note"])
+    else:
+        release = AnimeMovie.objects.select_for_update().select_related("series").get(pk=session.movie_id)
+        if release.total_minutes and release.progress_minutes == release.total_minutes:
+            try:
+                apply_progress_delta(
+                    release,
+                    -release.progress_minutes,
+                    progress_field="progress_minutes",
+                    total_field="total_minutes",
+                    response_field="progress_minutes",
+                    total_label="total minutes",
+                )
+            except ProgressError as exc:
+                raise ValidationError({exc.field: exc.message})
+        if session.episode_score is not None and release.rating == session.episode_score:
+            release.rating = None
+            release.save(update_fields=["rating"])
+
+    session.delete()
+    return release

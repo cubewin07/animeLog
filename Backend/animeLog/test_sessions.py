@@ -275,3 +275,75 @@ class SessionServiceAmendTests(TestCase):
         open_session.save(update_fields=["finished_at"])
         with self.assertRaises(ValidationError):
             session_service.amend(open_session, episode_score=11)
+
+
+class SessionServiceUnlogTests(TestCase):
+    def setUp(self):
+        self.series = AnimeSeries.objects.create(title="Frieren")
+        self.season = AnimeSeason.objects.create(
+            series=self.series, title="Season 1", season_number=1, total_episodes=2, progress=1,
+            status=AnimeStatus.WATCHING,
+        )
+        self.movie = AnimeMovie.objects.create(series=self.series, title="The Movie", total_minutes=100)
+
+    def test_unlog_reverts_progress_and_reopens_completed_season(self):
+        session, release, completed, _, _ = session_service.log(season=self.season)
+        self.assertTrue(completed)
+        self.assertEqual(release.status, AnimeStatus.COMPLETED)
+
+        reverted = session_service.unlog(session)
+        self.assertEqual(reverted.progress, 1)
+        self.assertEqual(reverted.status, AnimeStatus.WATCHING)
+        self.assertFalse(WatchSession.objects.filter(pk=session.pk).exists())
+
+    def test_unlog_deletes_note_created_by_log(self):
+        session, _, _, _, _ = session_service.log(season=self.season)
+        session, note = session_service.amend(session, episode_score=9, thought="Great finale.")
+        self.assertIsNotNone(note)
+
+        session_service.unlog(session)
+        self.assertFalse(EpisodeNote.objects.exists())
+
+    def test_unlog_strips_appended_thought_and_keeps_older_text(self):
+        EpisodeNote.objects.create(season=self.season, episode_number=2, note="Older note.")
+        session, _, _, _, _ = session_service.log(season=self.season)
+        session, _ = session_service.amend(session, thought="New thought.")
+
+        session_service.unlog(session)
+        note = EpisodeNote.objects.get(season=self.season, episode_number=2)
+        self.assertEqual(note.note, "Older note.")
+
+    def test_unlog_leaves_manually_modified_note_alone(self):
+        session, _, _, _, _ = session_service.log(season=self.season)
+        session, note = session_service.amend(session, thought="Initial thought.")
+        note.note = "Rewritten by hand."
+        note.save(update_fields=["note"])
+
+        session_service.unlog(session)
+        note.refresh_from_db()
+        self.assertEqual(note.note, "Rewritten by hand.")
+
+    def test_unlog_leaves_progress_alone_if_progress_moved_past(self):
+        s2, _, _, _, _ = session_service.log(season=self.season)
+        # Progress is 2; another log moves it to 3 (on an open-ended season or total=3).
+        self.season.total_episodes = 3
+        self.season.save(update_fields=["total_episodes"])
+        session_service.log(season=self.season)
+
+        reverted = session_service.unlog(s2)
+        self.assertEqual(reverted.progress, 3)
+
+    def test_unlog_movie_reverts_minutes_status_and_session_rating(self):
+        session, release, _, _, _ = session_service.log(movie=self.movie)
+        session, _ = session_service.amend(session, episode_score=8)
+        self.movie.refresh_from_db()
+        self.assertEqual((self.movie.progress_minutes, self.movie.status, self.movie.rating), (100, AnimeStatus.COMPLETED, 8))
+
+        reverted = session_service.unlog(session)
+        self.assertEqual((reverted.progress_minutes, reverted.status, reverted.rating), (0, AnimeStatus.WATCHING, None))
+        self.assertFalse(WatchSession.objects.filter(pk=session.pk).exists())
+
+    def test_unlog_rejects_open_session(self):
+        open_session, _ = session_service.start(season=self.season, episode_number=2)
+        with self.assertRaises(ValidationError):
+            session_service.unlog(open_session)
