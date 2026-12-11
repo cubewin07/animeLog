@@ -33,6 +33,7 @@ from animeLog.models import (
     Studio,
 )
 from animeLog.services import undo
+from animeLog.services.journal import DEFAULT_LIMIT, JOURNAL_KINDS, journal_feed
 from animeLog.services.activity import (
     record_character_activity,
     record_episode_note_activity,
@@ -152,6 +153,51 @@ def search_journal(query: str = "", media_type: str = "all") -> list[dict[str, A
             })
 
     return results
+
+
+@sync_to_async
+def get_journal(
+    kind: str | None = None,
+    q: str = "",
+    series_id: int | None = None,
+    limit: int = DEFAULT_LIMIT,
+    offset: int = 0,
+) -> dict[str, Any]:
+    """
+    Read the unified Journal feed: episode thoughts, season/movie lessons, moment whys,
+    character whys, and rewatch notes, newest first.
+
+    Args:
+        kind: Optional kind or comma-separated kinds ('episode', 'lesson', 'moment', 'character', 'rewatch').
+        q: Optional search text matched against the entry text, series title, or character name.
+        series_id: Optional AnimeSeries ID to filter to one show.
+        limit: Maximum entries to return (default 50, max 200).
+        offset: Number of entries to skip for pagination (default 0).
+    """
+    kinds = None
+    if kind is not None and kind.strip():
+        kinds = [part.strip().lower() for part in kind.split(",") if part.strip()]
+        unknown = [k for k in kinds if k not in JOURNAL_KINDS]
+        if unknown:
+            return {
+                "success": False,
+                "error": f"Unknown kind(s): {', '.join(unknown)}. Valid kinds: {', '.join(JOURNAL_KINDS)}.",
+            }
+
+    if series_id is not None and series_id < 1:
+        return {"success": False, "error": "series_id must be an integer >= 1."}
+    if limit < 1:
+        return {"success": False, "error": "limit must be an integer >= 1."}
+    if offset < 0:
+        return {"success": False, "error": "offset must be an integer >= 0."}
+
+    feed = journal_feed(kinds=kinds, q=q, series_id=series_id, limit=limit, offset=offset)
+    return {
+        "success": True,
+        "count": feed["count"],
+        "has_more": (offset + len(feed["results"])) < feed["count"],
+        "results": feed["results"],
+    }
 
 
 @sync_to_async

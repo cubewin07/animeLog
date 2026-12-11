@@ -172,12 +172,106 @@ class MCPToolsTestCase(TestCase):
         self.assertGreaterEqual(overview["stats"]["total_lessons_count"], 1)
         self.assertNotIn("active_reading_count", overview["stats"])
 
+    async def test_get_journal_and_lessons_resource(self):
+        from animeLog.services.journal import JOURNAL_KINDS
+
+        s1 = await tools.log_anime_series(
+            title="Frieren",
+            initial_season_episodes=28,
+            initial_season_notes="Time feels different when you slow down.",
+        )
+        series_id = s1["series_id"]
+        season_id = s1["season_id"]
+        await tools.add_episode_note(
+            season_id=season_id,
+            episode_number=1,
+            note="The journey begins after the quest ends.",
+            rating=9,
+        )
+        await moment_tools.add_moment(
+            series_id=series_id,
+            kind="line",
+            text="It was a mere ten years.",
+            why="Perspective on fleeting human lives.",
+            season_id=season_id,
+            episode_number=1,
+        )
+        await tools.add_favorite_character(
+            series_id=series_id,
+            name="Himmel",
+            why="Kindness remembered outlives a hero.",
+        )
+        await tools.log_rewatch(
+            target_type="season",
+            target_id=season_id,
+            rating=10,
+            notes="Second pass reveals quiet foreshadowing.",
+        )
+
+        # Extra show to test series_id filter and paging.
+        s2 = await tools.log_anime_series(
+            title="Mushishi",
+            initial_season_notes="Quiet coexistence with nature.",
+        )
+
+        # All five kinds come back.
+        all_feed = await tools.get_journal()
+        self.assertTrue(all_feed["success"], all_feed)
+        self.assertEqual(all_feed["count"], 6)
+        self.assertFalse(all_feed["has_more"])
+        self.assertEqual(
+            {entry["kind"] for entry in all_feed["results"]},
+            set(JOURNAL_KINDS),
+        )
+
+        # Kind filter (single and comma-separated) and invalid kind rejection.
+        ep_only = await tools.get_journal(kind="episode")
+        self.assertTrue(ep_only["success"])
+        self.assertEqual([e["kind"] for e in ep_only["results"]], ["episode"])
+
+        combo = await tools.get_journal(kind="moment, character")
+        self.assertTrue(combo["success"])
+        self.assertEqual({e["kind"] for e in combo["results"]}, {"moment", "character"})
+
+        bad_kind = await tools.get_journal(kind="episode,bogus")
+        self.assertFalse(bad_kind["success"])
+        for valid in JOURNAL_KINDS:
+            self.assertIn(valid, bad_kind["error"])
+
+        # Query and series_id filters.
+        q_res = await tools.get_journal(q="fleeting")
+        self.assertEqual(q_res["count"], 1)
+        self.assertEqual(q_res["results"][0]["kind"], "moment")
+
+        series_res = await tools.get_journal(series_id=s2["series_id"])
+        self.assertEqual(series_res["count"], 1)
+        self.assertEqual(series_res["results"][0]["series"]["title"], "Mushishi")
+
+        # Paging.
+        page1 = await tools.get_journal(limit=2, offset=0)
+        self.assertTrue(page1["has_more"])
+        self.assertEqual(len(page1["results"]), 2)
+        page3 = await tools.get_journal(limit=2, offset=4)
+        self.assertFalse(page3["has_more"])
+        self.assertEqual(len(page3["results"]), 2)
+        self.assertFalse((await tools.get_journal(limit=0))["success"])
+        self.assertFalse((await tools.get_journal(offset=-1))["success"])
+
+        # journal://lessons includes episode thought and moment's why.
+        lessons_payload = json.loads(await resources.get_lessons_resource())
+        self.assertEqual(lessons_payload["count"], 6)
+        texts_by_kind = {entry["kind"]: entry["text"] for entry in lessons_payload["results"]}
+        self.assertEqual(texts_by_kind["episode"], "The journey begins after the quest ends.")
+        self.assertEqual(texts_by_kind["moment"], "Perspective on fleeting human lives.")
+
     async def test_mcp_resources_and_prompts(self):
         stats_str = await resources.get_stats_resource()
         self.assertIn("total_series", stats_str)
 
         lessons_str = await resources.get_lessons_resource()
-        self.assertIn("anime_seasons", lessons_str)
+        lessons_data = json.loads(lessons_str)
+        self.assertIn("count", lessons_data)
+        self.assertIn("results", lessons_data)
 
         reflect_prompt = prompts.get_reflect_prompt(theme="courage")
         self.assertIn("courage", reflect_prompt)

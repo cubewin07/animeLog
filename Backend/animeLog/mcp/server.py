@@ -36,6 +36,7 @@ mcp_server = MCPServer(
 
 # Exploration & Search
 mcp_server.add_tool(tools.search_journal)
+mcp_server.add_tool(tools.get_journal)
 mcp_server.add_tool(tools.get_journal_overview)
 mcp_server.add_tool(tools.get_series_detail)
 mcp_server.add_tool(tools.list_genres_and_studios)
@@ -107,7 +108,7 @@ async def resource_active() -> str:
 
 @mcp_server.resource("journal://lessons")
 async def resource_lessons() -> str:
-    """All reflection notes and life lessons recorded across anime, characters, and rewatches."""
+    """Unified Journal feed: episode thoughts, season/movie lessons, moment whys, character whys and rewatch notes."""
     return await resources.get_lessons_resource()
 
 

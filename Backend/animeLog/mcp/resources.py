@@ -10,10 +10,10 @@ from animeLog.models import (
     AnimeSeason,
     AnimeSeries,
     AnimeStatus,
-    EpisodeNote,
     FavoriteCharacter,
     Rewatch,
 )
+from animeLog.services.journal import MAX_LIMIT, journal_feed
 
 
 @sync_to_async
@@ -62,29 +62,8 @@ def get_active_resource() -> str:
 
 @sync_to_async
 def get_lessons_resource() -> str:
-    """Return JSON string of all lessons and reflections logged across anime."""
-    seasons = [
-        {"source": f"{s.series.title} - {s.title}", "rating": s.rating, "lesson": s.notes}
-        for s in AnimeSeason.objects.exclude(notes__isnull=True).exclude(notes="").select_related("series")
-    ]
-    movies = [
-        {"source": f"{m.series.title} - {m.title} (Movie)", "rating": m.rating, "lesson": m.notes}
-        for m in AnimeMovie.objects.exclude(notes__isnull=True).exclude(notes="").select_related("series")
-    ]
-    characters = [
-        {"source": f"Character: {c.name} ({c.series.title})", "why_lesson": c.why}
-        for c in FavoriteCharacter.objects.exclude(why__isnull=True).exclude(why="").select_related("series")
-    ]
-    rewatches = [
-        {"source": f"Rewatch: {r.release_title}", "rating": r.rating, "lesson": r.notes}
-        for r in Rewatch.objects.exclude(notes__isnull=True).exclude(notes="")
-    ]
-    return json.dumps({
-        "anime_seasons": seasons,
-        "anime_movies": movies,
-        "characters": characters,
-        "rewatches": rewatches,
-    }, indent=2)
+    """Return JSON string of the unified Journal feed (episodes, lessons, moments, characters, rewatches)."""
+    return json.dumps(journal_feed(limit=MAX_LIMIT), indent=2)
 
 
 @sync_to_async
