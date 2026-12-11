@@ -28,11 +28,13 @@ export function ReleaseDialog({
   series,
   release,
   type = 'season',
+  allowTypeSwitch = false,
   onClose,
 }: {
   series: Series;
   release?: Release;
   type?: ReleaseType;
+  allowTypeSwitch?: boolean;
   onClose: () => void;
 }) {
   const toast = useToast();
@@ -123,6 +125,24 @@ export function ReleaseDialog({
         </>
       }
     >
+      {!editing && allowTypeSwitch && (
+        <div className="segments" role="group" aria-label="Release type">
+          <button
+            type="button"
+            aria-pressed={draft.type === 'season'}
+            onClick={() => draft.type !== 'season' && setDraft(newRelease('season', series))}
+          >
+            A season
+          </button>
+          <button
+            type="button"
+            aria-pressed={draft.type === 'movie'}
+            onClick={() => draft.type !== 'movie' && setDraft(newRelease('movie', series))}
+          >
+            A movie
+          </button>
+        </div>
+      )}
       {!editing &&
         (looking ? (
           <MalSearch

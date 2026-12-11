@@ -22,7 +22,7 @@ export function episodeCount(season: Season, series: Series, moments: Moment[]) 
   return Math.max(season.progress, ...saved, 1);
 }
 
-function EpisodeDialog({
+export function EpisodeDialog({
   series,
   season,
   episode,

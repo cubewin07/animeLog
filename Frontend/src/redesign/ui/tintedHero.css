@@ -8,6 +8,9 @@
 
 .tinted-hero.is-full {
   background: var(--tint-glow), var(--bg);
+}
+
+.tinted-hero.is-full.is-bordered {
   border-bottom: 1px solid var(--rule);
 }
 

@@ -271,7 +271,9 @@ export interface Series {
   romaji_title: string | null;
   cover_image: number | null;
   image_url: string | null;
+  created_at?: string;
   genres: Genre[];
+  studios?: Genre[];
   seasons: Season[];
   movies: Movie[];
   favorite_characters: Character[];
@@ -321,4 +323,32 @@ export interface JournalEntry {
 export interface JournalPageResponse {
   count: number;
   results: JournalEntry[];
+}
+
+export type RewatchTargetType = 'series' | 'season' | 'movie' | 'episode';
+
+export interface Rewatch {
+  id: number;
+  target_type: RewatchTargetType;
+  target_id: number;
+  release_title?: string;
+  series_title?: string;
+  episode_number?: number | null;
+  episode_title?: string | null;
+  series_id?: number | null;
+  season_id?: number | null;
+  movie_id?: number | null;
+  start_date: string | null;
+  finish_date: string | null;
+  rating: number | null;
+  notes: string | null;
+}
+
+export interface RewatchInput {
+  target_type?: RewatchTargetType;
+  target_id?: number;
+  start_date?: string | null;
+  finish_date?: string | null;
+  rating?: number | null;
+  notes?: string | null;
 }

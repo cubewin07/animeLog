@@ -18,19 +18,21 @@ describe('TintedHero', () => {
     expect(cardHtml).toContain('<span>Card body</span>');
 
     const fullHtml = renderToStaticMarkup(
-      <TintedHero series={{ title: 'Steins;Gate', image_url: null }} variant="full" as="div">
+      <TintedHero series={{ title: 'Steins;Gate', image_url: null }} variant="full" as="div" bordered>
         Hero body
       </TintedHero>
     );
-    expect(fullHtml.startsWith('<div class="tinted-hero is-full"')).toBe(true);
+    expect(fullHtml.startsWith('<div class="tinted-hero is-full is-bordered"')).toBe(true);
   });
 
-  it('renders cleanly when series is null or undefined', () => {
+  it('renders cleanly when series is null or undefined and omits is-bordered by default', () => {
     const nullHtml = renderToStaticMarkup(
-      <TintedHero series={null} variant="full">
+      <TintedHero series={null} variant="full" as="main">
         Fallback
       </TintedHero>
     );
+    expect(nullHtml.startsWith('<main class="tinted-hero is-full"')).toBe(true);
+    expect(nullHtml).not.toContain('is-bordered');
     expect(nullHtml).toContain('--tint:#');
     expect(nullHtml).toContain('Fallback');
   });
