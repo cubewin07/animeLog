@@ -332,10 +332,10 @@ class MCPToolsTestCase(TestCase):
         self.assertTrue(m_undo["success"], m_undo)
         self.assertTrue(await Moment.objects.filter(pk=moment.pk).aexists())
 
-        rl_del = await tools.delete_journal_entry("rank_list", rl.pk)
+        rl_del = await tools.delete_journal_entry("rank-list", rl.pk)
         self.assertTrue(rl_del["success"], rl_del)
         self.assertFalse(await RankList.objects.filter(pk=rl.pk).aexists())
-        rl_undo = await tools.undo_delete(rl_del["undo_token"])
+        rl_undo = await tools.undo_delete(f"  {rl_del['undo_token']}  ")
         self.assertTrue(rl_undo["success"], rl_undo)
         self.assertTrue(await RankList.objects.filter(pk=rl.pk).aexists())
 

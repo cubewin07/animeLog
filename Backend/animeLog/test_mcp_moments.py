@@ -181,9 +181,9 @@ class MomentMCPToolTests(TestCase):
         self.assertEqual(top["rank"], 1)
         res = await moment_tools.get_ranking("anime")
         self.assertEqual([e["title"] for e in res["entries"]], ["Frieren", "Steins;Gate"])
-        res = await moment_tools.get_ranking("anime", genre="fantasy")
+        res = await moment_tools.get_ranking("anime", genre=" fantasy ")
         self.assertEqual([e["title"] for e in res["entries"]], ["Frieren"])
-        removed = await moment_tools.remove_from_ranking("anime", "series", self.other.pk)
+        removed = await moment_tools.remove_from_ranking("anime", " series ", self.other.pk)
         self.assertTrue(removed["success"])
         self.assertTrue(removed["undo_token"])
         res = await moment_tools.get_ranking("anime")
@@ -197,6 +197,7 @@ class MomentMCPToolTests(TestCase):
         unranked_remove = await moment_tools.remove_from_ranking("anime", "season", self.season.pk)
         self.assertTrue(unranked_remove["success"])
         self.assertIsNone(unranked_remove["undo_token"])
+        self.assertIn("not in", unranked_remove["message"])
 
     async def test_ranking_errors(self):
         self.assertFalse((await moment_tools.get_ranking("books"))["success"])
@@ -247,6 +248,14 @@ class MomentMCPToolTests(TestCase):
         anime_lists = await moment_tools.list_rank_lists(kind="anime")
         self.assertEqual(anime_lists["lists"], [{"id": list_id, "name": "Comfort", "kind": "anime", "item_count": 1}])
         self.assertFalse((await moment_tools.list_rank_lists(kind="books"))["success"])
+
+        # get_ranking filtered by list_id (and error checks)
+        by_list_id = await moment_tools.get_ranking("anime", list_id=list_id)
+        self.assertTrue(by_list_id["success"], by_list_id)
+        self.assertEqual([u["title"] for u in by_list_id["unranked"]], ["Steins;Gate"])
+        self.assertFalse((await moment_tools.get_ranking("anime", list_id=other_kind["list"]["id"]))["success"])
+        self.assertFalse((await moment_tools.get_ranking("anime", list_id=999999))["success"])
+        self.assertFalse((await moment_tools.get_ranking("anime", list_id=list_id, list_name="Comfort"))["success"])
 
         # Rename
         await moment_tools.create_rank_list("anime", "All-time")

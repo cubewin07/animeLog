@@ -88,7 +88,7 @@ def _rank_kind(kind):
 
 
 def _target(target_type, target_id):
-    model = TARGET_MODELS.get((target_type or "").lower())
+    model = TARGET_MODELS.get((target_type or "").lower().strip())
     if model is None:
         raise ValidationError("target_type must be one of: series, season, movie, moment, character.")
     try:
@@ -396,6 +396,7 @@ def get_ranking(
     series_id: int | None = None,
     list_name: str | None = None,
     limit: int = 50,
+    list_id: int | None = None,
 ) -> dict[str, Any]:
     """
     Read a ranking, best first. There is one all-time order per kind; genre, show and
@@ -407,21 +408,33 @@ def get_ranking(
         series_id: Optional show to narrow to.
         list_name: Optional name of one of the user's lists of this kind.
         limit: Most entries to return (default 50).
+        list_id: Optional ID of one of the user's lists of this kind.
     """
     try:
         rank_kind = _rank_kind(kind)
     except ValidationError as exc:
         return _error(exc)
     slice_kwargs = {"series": series_id}
-    if genre:
-        found = Genre.objects.filter(name__iexact=genre).first()
+    clean_genre = (genre or "").strip()
+    if clean_genre:
+        found = Genre.objects.filter(name__iexact=clean_genre).first()
         if found is None:
-            return {"success": False, "error": f"No genre named {genre}."}
+            return {"success": False, "error": f"No genre named {clean_genre}."}
         slice_kwargs["genre"] = found
-    if list_name:
-        found = RankList.objects.filter(kind=rank_kind, name__iexact=list_name).first()
+    clean_list_name = (list_name or "").strip()
+    if list_id is not None and clean_list_name:
+        return {"success": False, "error": "Give either list_id or list_name, not both."}
+    if list_id is not None:
+        found = RankList.objects.filter(pk=list_id).first()
         if found is None:
-            return {"success": False, "error": f"No {SLUG_FOR_RANK_KIND[rank_kind]} list named {list_name}."}
+            return {"success": False, "error": f"Rank list with ID {list_id} not found."}
+        if found.kind != rank_kind:
+            return {"success": False, "error": "That list belongs to a different ranking."}
+        slice_kwargs["rank_list"] = found
+    elif clean_list_name:
+        found = RankList.objects.filter(kind=rank_kind, name__iexact=clean_list_name).first()
+        if found is None:
+            return {"success": False, "error": f"No {SLUG_FOR_RANK_KIND[rank_kind]} list named {clean_list_name}."}
         slice_kwargs["rank_list"] = found
     entries = rankings.ranked(rank_kind, **slice_kwargs)[: max(1, min(limit, 500))]
     unranked = rankings.unranked_in(rank_kind, **slice_kwargs)
@@ -488,9 +501,15 @@ def remove_from_ranking(kind: str, target_type: str, target_id: int) -> dict[str
         entries = rankings.entries_for(rank_kind, target)
         token = undo.delete_with_undo(entries, label=f"{rank_kind} rank: {target}") if entries.exists() else None
         rankings.close_gaps(rank_kind)
+    kind_label = RankKind(rank_kind).label.lower()
+    message = (
+        f"Removed from the {kind_label} ranking."
+        if token is not None
+        else f"Item was not in the {kind_label} ranking."
+    )
     return {
         "success": True,
-        "message": f"Removed from the {RankKind(rank_kind).label.lower()} ranking.",
+        "message": message,
         "undo_token": token,
     }
 
@@ -622,6 +641,7 @@ def remove_from_rank_list(list_id: int, target_type: str, target_id: int) -> dic
         target = _target(target_type, target_id)
     except ValidationError as exc:
         return _error(exc)
-    items = rankings.list_items_for(rank_list, target)
-    token = undo.delete_with_undo(items, label=f"{target} from {rank_list}") if items.exists() else None
+    with transaction.atomic():
+        items = rankings.list_items_for(rank_list, target)
+        token = undo.delete_with_undo(items, label=f"{target} from {rank_list}") if items.exists() else None
     return {"success": True, "list": _rank_list_dict(rank_list), "undo_token": token}

@@ -552,7 +552,7 @@ def update_anime_progress(
         rating: Optional rating 1-10
         notes: Optional lesson / reflection notes update
     """
-    norm_type = target_type.lower().strip()
+    norm_type = (target_type or "").lower().strip().replace("-", "_")
     if norm_type == "season":
         try:
             item = AnimeSeason.objects.select_related("series").get(pk=target_id)
@@ -720,7 +720,7 @@ def log_rewatch(
         start_date: 'YYYY-MM-DD' (defaults to today if finish_date is set or not provided)
         finish_date: 'YYYY-MM-DD'
     """
-    norm_type = target_type.lower().strip()
+    norm_type = (target_type or "").lower().strip().replace("-", "_")
     target_map = {
         "series": AnimeSeries,
         "season": AnimeSeason,
@@ -1083,7 +1083,7 @@ def delete_journal_entry(target_type: str, target_id: int) -> dict[str, Any]:
         target_type: One of 'series', 'season', 'movie', 'episode_note', 'rewatch', 'character', 'moment', 'rank_list'
         target_id: ID of the record to delete
     """
-    norm_type = target_type.lower().strip()
+    norm_type = (target_type or "").lower().strip().replace("-", "_")
     type_map = {
         "series": AnimeSeries,
         "season": AnimeSeason,
@@ -1127,7 +1127,7 @@ def undo_delete(undo_token: str) -> dict[str, Any]:
         undo_token: Token returned by a recent delete or removal tool.
     """
     try:
-        batch = undo.restore(undo_token)
+        batch = undo.restore((undo_token or "").strip())
     except (DeletedBatch.DoesNotExist, DjangoValidationError):
         return {"success": False, "error": "It's too late to undo that."}
     except undo.CannotRestore:
