@@ -80,7 +80,7 @@ describe('toOptions', () => {
 });
 
 describe('toActions', () => {
-  it('builds Log, Watch, moment, and Open actions for matching watching shows (case-insensitive)', () => {
+  it('puts Open <Show> first when a typed query matches a watching show', () => {
     const watching = [
       makeWatchingRelease(1, 'Frieren', { id: 10, progress: 14, total_episodes: 28 }),
       makeWatchingRelease(2, 'Vinland Saga', { id: 20, progress: 3, total_episodes: 24 }),
@@ -89,26 +89,27 @@ describe('toActions', () => {
     const actions = toActions('FRIE', { watching });
     expect(actions.every((a) => a.group === 'Actions')).toBe(true);
     expect(actions.map((a) => a.title)).toEqual([
+      'Open Frieren',
       'Log Frieren episode 15',
       'Watch Frieren episode 15 with the clock',
       'Add a scene to Frieren',
       'Add a line to Frieren',
       'Add a character moment to Frieren',
-      'Open Frieren',
     ]);
-    expect(actions[0].action).toEqual({
+    expect(actions[0].href).toBe('/show/1');
+    expect(actions[1].action).toEqual({
       type: 'log',
       seriesId: 1,
       seriesTitle: 'Frieren',
       seasonId: 10,
       episodeNumber: 15,
     });
-    expect(actions[1].action).toEqual({
+    expect(actions[2].action).toEqual({
       type: 'watch',
       seasonId: 10,
       episodeNumber: 15,
     });
-    expect(actions[3].action).toEqual({
+    expect(actions[4].action).toEqual({
       type: 'moment',
       kind: 'LINE',
       seriesId: 1,
@@ -116,10 +117,9 @@ describe('toActions', () => {
       seasonId: 10,
       episodeNumber: 14,
     });
-    expect(actions[5].href).toBe('/show/1');
   });
 
-  it('shows active-show actions and routed places when the input is empty', () => {
+  it('keeps Log first when the input is empty and includes routed places', () => {
     const watching = [makeWatchingRelease(1, 'Frieren', { id: 10, progress: 14, total_episodes: 28 })];
 
     const fromWatching = toActions('', { watching });
@@ -162,7 +162,7 @@ describe('toActions', () => {
     expect(toActions('cowboy', { watching })).toEqual([]);
   });
 
-  it('deduplicates moment and Open actions when a show has multiple watching seasons', () => {
+  it('deduplicates Open and moment actions when a show has multiple watching seasons', () => {
     const s1 = makeSeason({ id: 11, series: 1, title: 'Season 1', season_number: 1, progress: 10 });
     const s2 = makeSeason({ id: 12, series: 1, title: 'Season 2', season_number: 2, progress: 2 });
     const series: Series = {
@@ -184,12 +184,12 @@ describe('toActions', () => {
 
     const titles = toActions('frieren', { watching, places: [] }).map((a) => a.title);
     expect(titles).toEqual([
+      'Open Frieren',
       'Log Frieren episode 11',
       'Watch Frieren episode 11 with the clock',
       'Add a scene to Frieren',
       'Add a line to Frieren',
       'Add a character moment to Frieren',
-      'Open Frieren',
       'Log Frieren episode 3',
       'Watch Frieren episode 3 with the clock',
     ]);

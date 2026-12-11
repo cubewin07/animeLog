@@ -123,8 +123,21 @@ function releaseLogWatchActions(release: Release): SearchOption[] {
   ];
 }
 
-function seriesMomentAndOpenActions(target: CaptureTarget): SearchOption[] {
-  const options: SearchOption[] = MOMENT_ACTIONS.map((item) => ({
+function openShowAction(seriesId: number, seriesTitle: string): SearchOption {
+  return {
+    id: `action-open-${seriesId}`,
+    group: 'Actions',
+    title: `Open ${seriesTitle}`,
+    detail: 'Show',
+    href: `/show/${seriesId}`,
+    image: null,
+    shape: 'cover',
+    badge: '→',
+  };
+}
+
+function momentActions(target: CaptureTarget): SearchOption[] {
+  return MOMENT_ACTIONS.map((item) => ({
     id: `action-moment-${target.seriesId}-${item.kind}`,
     group: 'Actions',
     title: `${item.label} ${target.seriesTitle}`,
@@ -144,17 +157,6 @@ function seriesMomentAndOpenActions(target: CaptureTarget): SearchOption[] {
       who: target.who,
     },
   }));
-  options.push({
-    id: `action-open-${target.seriesId}`,
-    group: 'Actions',
-    title: `Open ${target.seriesTitle}`,
-    detail: 'Show',
-    href: `/show/${target.seriesId}`,
-    image: null,
-    shape: 'cover',
-    badge: '→',
-  });
-  return options;
 }
 
 function targetFromRelease(release: Release): CaptureTarget {
@@ -216,7 +218,7 @@ export function toActions(
       for (const release of matchingWatching) {
         options.push(...releaseLogWatchActions(release));
       }
-      options.push(...seriesMomentAndOpenActions(target));
+      options.push(...momentActions(target), openShowAction(target.seriesId, target.seriesTitle));
     }
     for (const place of places) {
       options.push(placeOption(place));
@@ -229,11 +231,14 @@ export function toActions(
 
   for (const release of context.watching) {
     if (!release.series.title.toLowerCase().includes(needle)) continue;
-    options.push(...releaseLogWatchActions(release));
-
-    if (!seenSeries.has(release.series.id)) {
+    const firstForSeries = !seenSeries.has(release.series.id);
+    if (firstForSeries) {
       seenSeries.add(release.series.id);
-      options.push(...seriesMomentAndOpenActions(targetFromRelease(release)));
+      options.push(openShowAction(release.series.id, release.series.title));
+    }
+    options.push(...releaseLogWatchActions(release));
+    if (firstForSeries) {
+      options.push(...momentActions(targetFromRelease(release)));
     }
   }
 
