@@ -13,7 +13,9 @@ function LevelChipLink() {
     <Link className="level-chip" to="/me">
       <b>Level {level}</b>
       {currentStreak > 0 && (
-        <span className="level-chip-streak num"> · {currentStreak}-day streak</span>
+        <span className="level-chip-streak num">
+          <span aria-hidden="true">·</span> {currentStreak}-day streak
+        </span>
       )}
     </Link>
   );

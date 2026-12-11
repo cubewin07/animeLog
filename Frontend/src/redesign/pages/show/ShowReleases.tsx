@@ -35,8 +35,8 @@ export function ShowReleases({ series }: { series: Series }) {
                     <StatusDot status={item.status} /> · {lengthLine(release)}
                   </span>
                 </span>
-                <span className="release-score num" aria-label={item.rating ? `Score ${item.rating}` : 'No score'}>
-                  {item.rating ?? '—'}
+                <span className={`release-score num${item.rating ? '' : ' dim'}`} aria-label={item.rating ? `Score ${item.rating} out of 10` : undefined}>
+                  {item.rating ? `${item.rating}/10` : 'No score'}
                 </span>
                 <button
                   type="button"

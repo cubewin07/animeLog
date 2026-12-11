@@ -51,7 +51,7 @@ function ReleaseNote({ selected }: { selected: Release | null }) {
   const existing = item.notes?.trim() ?? '';
   const meta = [
     item.title,
-    item.finish_date ? `finished ${item.finish_date}` : null,
+    item.finish_date ? `finished ${formatWatchDate(item.finish_date)}` : null,
     item.rating != null ? `${item.rating} / 10` : null,
   ]
     .filter(Boolean)
@@ -193,7 +193,7 @@ function RewatchPreview({ series, selected }: { series: Series; selected: Releas
   return (
     <section>
       <h2>
-        Rewatches <Link to={withReleaseParam(`/show/${series.id}/rewatches`, selected)}>Open</Link>
+        Rewatches <Link to={withReleaseParam(`/show/${series.id}/rewatches`, selected)}>All rewatches</Link>
       </h2>
       <div className="rewatch-card">
         <span className="dim then-now-label">{thenWatch.title} · watched again</span>

@@ -46,7 +46,7 @@ describe('EpisodeLoggedBar', () => {
 
     expect(html).toContain('role="region"');
     expect(html).toContain('aria-label="Episode 14 logged"');
-    expect(html).toContain('role="group" aria-label="Score"');
+    expect(html).toMatch(/role="group" aria-labelledby="([^"]+)"><span id="\1" class="logged-bar-label">Score</);
     expect(html).toContain('placeholder="One thought (optional)"');
     expect(html).toContain('role="status"');
     expect(html).toContain('aria-live="polite"');

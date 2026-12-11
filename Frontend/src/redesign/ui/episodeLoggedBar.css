@@ -22,6 +22,12 @@
   gap: var(--space-1);
 }
 
+.logged-bar-label {
+  margin-right: var(--space-1);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
 .logged-bar-score {
   min-width: var(--target);
   min-height: var(--target);

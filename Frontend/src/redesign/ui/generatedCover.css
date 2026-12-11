@@ -52,10 +52,15 @@
   font-size: 18px;
 }
 
+.gen-cover.is-hero {
+  container-type: inline-size;
+}
+
+/* The hero cover shrinks to 140px on a phone: the title shrinks with it to stay one column. */
 .gen-cover.is-hero .gen-cover-jp {
   top: 20px;
   right: 18px;
-  font-size: 32px;
+  font-size: clamp(18px, 12.5cqw, 32px);
   letter-spacing: 0.08em;
 }
 

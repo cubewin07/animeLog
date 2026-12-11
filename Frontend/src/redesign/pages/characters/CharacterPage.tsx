@@ -122,9 +122,14 @@ function Hero({ person }: { person: CharacterOverview }) {
             aria-label={`${person.name} portrait`}
           />
         ) : (
-          <button type="button" className="show-hero-cover is-portrait is-generated" onClick={() => setChoosing(true)}>
+          <button
+            type="button"
+            className="show-hero-cover is-portrait is-generated"
+            tabIndex={-1}
+            aria-hidden="true"
+            onClick={() => setChoosing(true)}
+          >
             <GeneratedPortrait name={person.name} showTitle={person.series_title} decorative />
-            <span className="show-hero-cover-chip">+ Choose a portrait</span>
           </button>
         )}
         <div>
@@ -133,10 +138,12 @@ function Hero({ person }: { person: CharacterOverview }) {
           </p>
           <h1>{person.name}</h1>
           <dl className="stats">
-            <div>
-              <dt>My ranking</dt>
-              <dd className={person.rank === 1 ? 'is-first' : undefined}>{person.rank ? `#${person.rank}` : '—'}</dd>
-            </div>
+            {person.rank && (
+              <div>
+                <dt>My ranking</dt>
+                <dd className={person.rank === 1 ? 'is-first' : undefined}>#{person.rank}</dd>
+              </div>
+            )}
             <div>
               <dt>Moments</dt>
               <dd>{person.counts.character_moments + person.counts.scenes}</dd>
@@ -152,7 +159,7 @@ function Hero({ person }: { person: CharacterOverview }) {
           </dl>
           <div className="actions">
             <button type="button" className="btn" onClick={() => setChoosing(true)}>
-              Change portrait
+              {person.image_url ? 'Change portrait' : 'Choose a portrait'}
             </button>
             <Link className="btn btn-quiet" to="/characters">
               All characters

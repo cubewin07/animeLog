@@ -32,6 +32,7 @@ const MOMENT_BUTTONS: { kind: MomentKind; label: string; className: string }[] =
  */
 export function EpisodeLoggedBar({ session, onUndone, onAddMoment, onDismiss }: EpisodeLoggedBarProps) {
   const inputId = useId();
+  const scoreId = useId();
   const toast = useToast();
   const [syncedId, setSyncedId] = useState(session.id);
   const [score, setScore] = useState<number | null>(session.episode_score);
@@ -124,7 +125,10 @@ export function EpisodeLoggedBar({ session, onUndone, onAddMoment, onDismiss }: 
     <div className="logged-bar" role="region" aria-label={heading} onKeyDown={onBarKeyDown}>
       <b className="logged-bar-title">{heading}</b>
 
-      <div className="logged-bar-scores" role="group" aria-label="Score">
+      <div className="logged-bar-scores" role="group" aria-labelledby={scoreId}>
+        <span id={scoreId} className="logged-bar-label">
+          Score
+        </span>
         {SCORES.map((n) => (
           <button
             key={n}

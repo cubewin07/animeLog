@@ -202,9 +202,14 @@ function Hero({
               aria-label={`${series.title} cover`}
             />
           ) : (
-            <button type="button" className="show-hero-cover is-generated" onClick={() => setChoosingCover(true)}>
+            <button
+              type="button"
+              className="show-hero-cover is-generated"
+              tabIndex={-1}
+              aria-hidden="true"
+              onClick={() => setChoosingCover(true)}
+            >
               <GeneratedCover title={series.title} japaneseTitle={series.japanese_title} slot="hero" decorative />
-              <span className="show-hero-cover-chip">+ Choose a cover</span>
             </button>
           )}
           <div>
@@ -223,10 +228,12 @@ function Hero({
                 <dt>Score</dt>
                 <dd>{score ?? '—'}</dd>
               </div>
-              <div>
-                <dt>All-time</dt>
-                <dd className={rank === 1 ? 'is-first' : undefined}>{rank ? `#${rank}` : '—'}</dd>
-              </div>
+              {rank && (
+                <div>
+                  <dt>All-time</dt>
+                  <dd className={rank === 1 ? 'is-first' : undefined}>#{rank}</dd>
+                </div>
+              )}
               {bestGenre && (
                 <div>
                   <dt>{bestGenre.genre.name}</dt>
@@ -241,7 +248,7 @@ function Hero({
             <div className="actions">
               <ReleaseActions series={series} selected={selected} onLogged={onLogged} />
               <button type="button" className="btn" onClick={() => setChoosingCover(true)}>
-                Change cover
+                {cover ? 'Change cover' : 'Choose a cover'}
               </button>
               <button type="button" className="btn btn-quiet" onClick={() => setEditing(true)}>
                 Edit show
