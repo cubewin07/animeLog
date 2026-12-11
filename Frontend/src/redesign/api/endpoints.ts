@@ -72,6 +72,7 @@ export const paths = {
   characterGallery: (id: number) => `/characters/${id}/gallery/`,
   genres: () => '/genres/',
   studios: () => '/studios/',
+  activity: (since?: string) => withQuery('/activity/', { since }),
   search: (q: string) => withQuery('/search/', { q }),
 };
 

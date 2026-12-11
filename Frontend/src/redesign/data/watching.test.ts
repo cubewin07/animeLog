@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Movie, Season, Series } from '../api/types';
-import { countPlanned, todayIsoDate, upNext, upNextMeta } from './watching';
+import type { Moment, Movie, Season, Series } from '../api/types';
+import type { ActivityEvent } from './progression/journal';
+import { countPlanned, daysAgoIso, todayIsoDate, upNext, upNextMeta, weeklyCounts, weeklySummary } from './watching';
 
 function makeSeason(overrides: Partial<Season> = {}): Season {
   return {
@@ -99,5 +100,90 @@ describe('upNextMeta', () => {
 describe('todayIsoDate', () => {
   it('formats local YYYY-MM-DD', () => {
     expect(todayIsoDate(new Date(2026, 0, 5, 22, 15))).toBe('2026-01-05');
+    expect(daysAgoIso(7, new Date(2026, 5, 15, 12, 0))).toBe('2026-06-08');
+  });
+});
+
+function makeEvent(overrides: Partial<ActivityEvent> = {}): ActivityEvent {
+  return {
+    id: 1,
+    kind: 'EPISODE_PROGRESS',
+    target_type: 'season',
+    target_id: 10,
+    title: 'Frieren · Season 1',
+    delta: 1,
+    backfilled: false,
+    created_at: '2026-06-14T10:00:00Z',
+    ...overrides,
+  };
+}
+
+function makeMoment(id: number, createdAt: string): Moment {
+  return {
+    id,
+    uuid: `u-${id}`,
+    kind: 'SCENE',
+    series: 1,
+    series_title: 'Frieren',
+    season: 10,
+    movie: null,
+    episode_number: 1,
+    timestamp_seconds: null,
+    text: 'Scene',
+    why: '',
+    characters: [],
+    images: [],
+    rank: null,
+    source: 'MANUAL',
+    client_id: null,
+    created_at: createdAt,
+    updated_at: createdAt,
+  };
+}
+
+describe('weeklyCounts and weeklySummary', () => {
+  const now = new Date('2026-06-15T12:00:00Z');
+
+  it('formats all non-zero counts over the last 7 days', () => {
+    const activity: ActivityEvent[] = [
+      makeEvent({ id: 1, kind: 'EPISODE_PROGRESS', delta: 4, created_at: '2026-06-14T10:00:00Z' }),
+      makeEvent({ id: 2, kind: 'NOTE_WRITTEN', delta: 1, created_at: '2026-06-13T10:00:00Z' }),
+      makeEvent({ id: 3, kind: 'EPISODE_PROGRESS', delta: 5, backfilled: true, created_at: '2026-06-14T10:00:00Z' }),
+      makeEvent({ id: 4, kind: 'EPISODE_PROGRESS', delta: 9, created_at: '2026-06-01T10:00:00Z' }),
+    ];
+    const moments: Moment[] = [
+      makeMoment(1, '2026-06-14T08:00:00Z'),
+      makeMoment(2, '2026-06-12T08:00:00Z'),
+      makeMoment(3, '2026-06-08T12:00:00Z'),
+      makeMoment(4, '2026-06-08T11:59:59Z'),
+    ];
+
+    expect(weeklyCounts({ activity, moments, now })).toEqual({ episodes: 4, moments: 3, thoughts: 1 });
+    expect(weeklySummary({ activity, moments, now })).toBe(
+      'This week: 4 episodes, 3 moments saved, 1 thought written.'
+    );
+  });
+
+  it('omits zero parts, handles singulars, clamps undo deltas, and returns null when empty', () => {
+    expect(
+      weeklySummary({
+        activity: [makeEvent({ kind: 'EPISODE_PROGRESS', delta: 1, created_at: '2026-06-15T10:00:00Z' })],
+        moments: [],
+        now,
+      })
+    ).toBe('This week: 1 episode.');
+
+    expect(
+      weeklySummary({
+        activity: [
+          makeEvent({ id: 1, kind: 'EPISODE_PROGRESS', delta: 1, created_at: '2026-06-15T10:00:00Z' }),
+          makeEvent({ id: 2, kind: 'EPISODE_PROGRESS', delta: -1, created_at: '2026-06-15T10:01:00Z' }),
+        ],
+        moments: [],
+        now,
+      })
+    ).toBeNull();
+
+    expect(weeklySummary({ activity: [], moments: [], now })).toBeNull();
   });
 });

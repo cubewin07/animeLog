@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, paths } from '../api/endpoints';
 import { describeError } from '../api/http';
@@ -14,10 +14,11 @@ import {
   releaseOf,
   type Release,
 } from '../data/library';
+import type { ActivityEvent } from '../data/progression/journal';
 import { useLogEpisode, useStartWatching } from '../data/sessions';
 import { invalidate } from '../data/store';
 import { useApi } from '../data/useApi';
-import { countPlanned, todayIsoDate, upNext, upNextMeta } from '../data/watching';
+import { countPlanned, daysAgoIso, todayIsoDate, upNext, upNextMeta, weeklySummary } from '../data/watching';
 import { useMomentOpener } from '../moments/useMomentOpener';
 import { EpisodeLoggedBar } from '../ui/EpisodeLoggedBar';
 import { MomentCard, MomentGrid } from '../ui/MomentCard';
@@ -246,15 +247,18 @@ function SavedLately() {
   );
 }
 
-/** Watching: shows in progress as large cover cards, then the last moments you saved (README §3). */
+/** Watching: shows in progress as large cover cards, Up next & journal resurface, then recent moments. */
 export function WatchingPage() {
   const shows = useApi<Series[]>(paths.series());
   const { data: session } = useApi<WatchSession | null>(paths.currentSession());
+  const since = useMemo(() => daysAgoIso(8), []);
+  const activity = useApi<ActivityEvent[]>(paths.activity(since));
+  const moments = useApi<Moment[]>(paths.moments());
   const { log, logging } = useLogEpisode();
   const opener = useMomentOpener();
   const [logged, setLogged] = useState<LoggedSession | null>(null);
   const [conflict, setConflict] = useState<CardConflict | null>(null);
-  const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const summary = weeklySummary({ activity: activity.data, moments: moments.data });
 
   const logRelease = async (release: Release) => {
     const key = releaseKey(release);
@@ -273,8 +277,10 @@ export function WatchingPage() {
 
   return (
     <main className="page">
-      <p className="eyebrow">{today}</p>
-      <h1>Continue watching</h1>
+      <header className="watching-head">
+        <h1>Watching</h1>
+        {summary && <p className="watching-summary">{summary}</p>}
+      </header>
       <Async
         resource={shows}
         empty={

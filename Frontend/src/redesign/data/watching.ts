@@ -1,9 +1,11 @@
-import type { Series } from '../api/types';
+import type { Moment, Series } from '../api/types';
 import { releaseOf, releasesOf, statusOf, type Release } from './library';
+import type { ActivityEvent } from './progression/journal';
 
 export const PLAN_TO_WATCH = 'PLAN_TO_WATCH';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MS_PER_DAY = 86_400_000;
 
 /** `PLAN_TO_WATCH` seasons and movies, newest added first, capped at `limit`. */
 export function upNext(seriesList: readonly Series[], limit = 4): Release[] {
@@ -66,4 +68,56 @@ export function todayIsoDate(now: Date = new Date()): string {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+/** Local YYYY-MM-DD for `days` days before `now`. */
+export function daysAgoIso(days: number, now: Date = new Date()): string {
+  return todayIsoDate(new Date(now.getTime() - days * MS_PER_DAY));
+}
+
+/** Counts episodes watched, moments saved, and thoughts written in the last 7 days. */
+export function weeklyCounts(input: {
+  activity?: readonly ActivityEvent[] | null;
+  moments?: readonly Moment[] | null;
+  now?: Date;
+}): { episodes: number; moments: number; thoughts: number } {
+  const now = input.now ?? new Date();
+  const cutoffMs = now.getTime() - 7 * MS_PER_DAY;
+  let episodes = 0;
+  let thoughts = 0;
+
+  for (const event of input.activity ?? []) {
+    if (event.backfilled) continue;
+    const at = Date.parse(event.created_at);
+    if (Number.isNaN(at) || at < cutoffMs) continue;
+    if (event.kind === 'EPISODE_PROGRESS') episodes += event.delta;
+    else if (event.kind === 'NOTE_WRITTEN') thoughts += event.delta;
+  }
+
+  let moments = 0;
+  for (const moment of input.moments ?? []) {
+    const at = Date.parse(moment.created_at);
+    if (Number.isNaN(at) || at < cutoffMs) continue;
+    moments += 1;
+  }
+
+  return {
+    episodes: Math.max(0, episodes),
+    moments,
+    thoughts: Math.max(0, thoughts),
+  };
+}
+
+/** e.g. "This week: 4 episodes, 3 moments saved, 1 thought written.", or null when all zero. */
+export function weeklySummary(input: {
+  activity?: readonly ActivityEvent[] | null;
+  moments?: readonly Moment[] | null;
+  now?: Date;
+}): string | null {
+  const { episodes, moments, thoughts } = weeklyCounts(input);
+  const parts: string[] = [];
+  if (episodes > 0) parts.push(`${episodes} episode${episodes === 1 ? '' : 's'}`);
+  if (moments > 0) parts.push(`${moments} moment${moments === 1 ? '' : 's'} saved`);
+  if (thoughts > 0) parts.push(`${thoughts} thought${thoughts === 1 ? '' : 's'} written`);
+  return parts.length > 0 ? `This week: ${parts.join(', ')}.` : null;
 }
