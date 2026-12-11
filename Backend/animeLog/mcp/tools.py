@@ -541,7 +541,10 @@ def update_anime_progress(
     notes: str | None = None,
 ) -> dict[str, Any]:
     """
-    Update watch progress (episodes or minutes), rating, and notes on an anime season or movie.
+    Corrects progress (episodes or minutes), status, rating, or the season/movie note on an anime season or movie.
+    Use this for manual corrections; a watched episode should go through `log_episode` (followed by
+    `amend_episode` for score/thought) or a watch session (`start_watch_session` / `finish_watch_session`)
+    so it counts as logged and can be undone with `unlog_episode`.
     Automatically handles status transitions (e.g. PLAN_TO_WATCH -> WATCHING, or WATCHING -> COMPLETED).
 
     Args:
@@ -651,7 +654,9 @@ def add_episode_note(
     rating: int | None = None,
 ) -> dict[str, Any]:
     """
-    Log an episode-specific memory, thought, or reflection.
+    Create or update an episode-specific memory, thought, or reflection without changing watch progress.
+    For a newly watched episode, prefer `log_episode` followed by `amend_episode` so the episode
+    counts as logged and stays undoable.
 
     Args:
         season_id: ID of the AnimeSeason

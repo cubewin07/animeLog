@@ -507,12 +507,24 @@ class MCPToolsTestCase(TestCase):
         socratic = prompts.get_socratic_reflection_prompt("Frieren")
         self.assertIn("Turning Point", socratic)
         self.assertIn("Real-World Parallel", socratic)
+        self.assertIn("log_episode", socratic)
+        self.assertIn("amend_episode", socratic)
+        self.assertIn("update_anime_season", socratic)
+        self.assertIn("update_anime_movie", socratic)
+        self.assertIn("log_rewatch", socratic)
+        self.assertIn("add_favorite_character", socratic)
+        self.assertNotIn("update_anime_progress", socratic)
+
+        self.assertIn("corrects", (tools.update_anime_progress.__doc__ or "").lower())
+        self.assertIn("log_episode", tools.update_anime_progress.__doc__ or "")
 
         rewatch_diff = prompts.get_rewatch_perspective_diff_prompt("Steins;Gate")
         self.assertIn("Perspective Diff", rewatch_diff)
+        self.assertIn("log_rewatch", rewatch_diff)
 
         char_virtue = prompts.get_character_virtue_prompt("Himmel")
         self.assertIn("core virtue", char_virtue)
+        self.assertIn("add_favorite_character", char_virtue)
 
 
     def test_asgi_streamable_http_handshake(self):
