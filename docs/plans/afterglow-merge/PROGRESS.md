@@ -34,6 +34,17 @@ Left for later, on purpose:
 - The spec's *All N* link under Moments lately: no page lists every moment yet, so it links to Favorites (noted in DESIGN.md).
 - Logging from ⌘K answers with an Undo toast, not the bar (noted in DESIGN.md).
 
+## Polish pass (2026-12-12)
+
+The user asked for more polish to the UI and workflow, committed in phases on this branch (PR #33):
+
+1. **No empty picture boxes.** `GeneratedPortrait` stands in for a missing character portrait everywhere. The watch session gets a generated cover, and compact generated covers show one glyph instead of a clipped title.
+2. **Show page and shell.** One cover action (*Choose a cover*, then *Change cover*). *All-time* and *My ranking* show only once the show or character is placed. Dates read like words, the seasons list shows `10/10` or *No score*, the Rewatches band links to *All rewatches* and the logged bar has a visible *Score* label. On a phone the hero cover is 140px wide and the bottom tabs are six equal slots. The level chip no longer runs into its streak text.
+3. **Watch flow.** After *Finish episode* the page offers *Watch episode N+1 with clock* and *Back to Watching* instead of ending there.
+4. A `<p>` inside a `<p>` in the Rewatches empty state, and new phone visual baselines.
+
+Seen but left alone: Me's 26-week grid skips `backfilled` events on purpose, so a journal built mostly from imported history looks empty there until new logging fills it in.
+
 ## Tasks
 
 | Task | Agent | Branch | Status |
