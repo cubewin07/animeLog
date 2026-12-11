@@ -23,12 +23,15 @@ function normalizeStatus(status: AnyStatus): CanonicalStatus | null {
     case 'finished':
       return 'COMPLETED';
     case 'PLAN_TO_WATCH':
+    case 'plan_to_watch':
     case 'planned':
       return 'PLAN_TO_WATCH';
     case 'ON_HOLD':
+    case 'on_hold':
     case 'paused':
       return 'ON_HOLD';
     case 'DROPPED':
+    case 'dropped':
       return 'DROPPED';
     default:
       return null;

@@ -1,18 +1,25 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { paths } from '../api/endpoints';
-import type { Moment, Ranking, Series } from '../api/types';
+import type { Moment, Ranking, Series, WatchSession } from '../api/types';
 import {
   coverOf,
   episodeCounts,
+  filterAndSortShows,
+  LIBRARY_FILTERS,
+  LIBRARY_SORTS,
+  parseLibraryFilter,
+  parseLibrarySort,
+  progressOf,
   releasesOf,
   seasonLine,
   showScore,
   showStatus,
-  STATUS_WORD,
+  statusCounts,
   statusOf,
   WATCHING,
-  progressOf,
+  type LibraryFilter,
+  type LibrarySort,
 } from '../data/library';
 import { useApi } from '../data/useApi';
 import { AddShowDialog } from '../titles/AddShowDialog';
@@ -21,15 +28,6 @@ import { Async } from '../ui/states';
 import { StatusDot } from '../ui/StatusDot';
 import './library.css';
 import { SLOT, sized, useLazyBackground } from '../ui/images';
-
-type Filter = 'all' | 'watching' | 'finished';
-type Sort = 'rank' | 'score' | 'az';
-
-const FILTERS: { key: Filter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'watching', label: 'Watching' },
-  { key: 'finished', label: 'Finished' },
-];
 
 function countBySeries(moments: Moment[] | undefined) {
   const counts = new Map<number, number>();
@@ -90,12 +88,13 @@ function ShowCard({ series, rank, moments }: { series: Series; rank: number | nu
         </GeneratedCover>
       )}
       <b className="show-card-name">{series.title}</b>
-      <span className="show-card-line num">{seasonLine(series)}</span>
+      <span className="show-card-line num">
+        <StatusDot status={status} /> · {seasonLine(series)}
+      </span>
       <span className="visually-hidden">
         {[
           score !== null && `Score ${score}`,
           rank !== null && `number ${rank} all-time`,
-          STATUS_WORD[status],
           total ? `${watched} of ${total} episodes` : null,
         ]
           .filter(Boolean)
@@ -105,15 +104,16 @@ function ShowCard({ series, rank, moments }: { series: Series; rank: number | nu
   );
 }
 
-/** Library: a wall of covers. Filter All / Watching / Finished, sort by rank, score or A–Z (README §3). */
+/** Library: a wall of covers with five status filters, counts and sort in the URL (DESIGN §5.5). */
 export function LibraryPage() {
   const [params, setParams] = useSearchParams();
   const [adding, setAdding] = useState(false);
-  const filter = (['watching', 'finished'].includes(params.get('show') ?? '') ? params.get('show') : 'all') as Filter;
-  const sort = (['score', 'az'].includes(params.get('sort') ?? '') ? params.get('sort') : 'rank') as Sort;
+  const filter = parseLibraryFilter(params.get('status') ?? params.get('show'));
+  const sort = parseLibrarySort(params.get('sort'));
   const shows = useApi<Series[]>(paths.series());
   const ranking = useApi<Ranking>(paths.ranking('anime'));
   const moments = useApi<Moment[]>(paths.moments());
+  const sessions = useApi<WatchSession[]>(paths.finishedSessions());
 
   const ranks = useMemo(() => {
     const map = new Map<number, number>();
@@ -124,10 +124,18 @@ export function LibraryPage() {
   }, [ranking.data]);
   const counts = useMemo(() => countBySeries(moments.data), [moments.data]);
 
-  const setParam = (key: string, value: string, fallback: string) => {
+  const setFilter = (nextFilter: LibraryFilter) => {
     const next = new URLSearchParams(params);
-    if (value === fallback) next.delete(key);
-    else next.set(key, value);
+    next.delete('show');
+    if (nextFilter === 'all') next.delete('status');
+    else next.set('status', nextFilter);
+    setParams(next, { replace: true });
+  };
+
+  const setSort = (nextSort: LibrarySort) => {
+    const next = new URLSearchParams(params);
+    if (nextSort === 'rank') next.delete('sort');
+    else next.set('sort', nextSort);
     setParams(next, { replace: true });
   };
 
@@ -144,9 +152,9 @@ export function LibraryPage() {
         resource={shows}
         empty={
           <>
-            No shows yet.{' '}
+            No shows in your library yet.{' '}
             <button type="button" className="link-btn" onClick={() => setAdding(true)}>
-              Add your first one
+              Add your first show
             </button>
             .
           </>
@@ -154,47 +162,47 @@ export function LibraryPage() {
         isEmpty={(list) => list.length === 0}
       >
         {(list) => {
-          const visible = list.filter((series) => filter === 'all' || showStatus(series) === filter);
-          const rankOf = (s: Series) => ranks.get(s.id) ?? Number.MAX_SAFE_INTEGER;
-          visible.sort((a, b) => {
-            if (sort === 'score') return (showScore(b) ?? -1) - (showScore(a) ?? -1) || a.title.localeCompare(b.title);
-            if (sort === 'az') return a.title.localeCompare(b.title);
-            return rankOf(a) - rankOf(b) || a.title.localeCompare(b.title);
-          });
-          const count = (key: Filter) =>
-            key === 'all' ? list.length : list.filter((s) => showStatus(s) === key).length;
+          const byStatus = statusCounts(list);
+          const visible = filterAndSortShows(list, { filter, sort, ranks, sessions: sessions.data });
           return (
             <>
-              <div className="toolbar">
-                <div className="segments" role="group" aria-label="Show">
-                  {FILTERS.map(({ key, label }) => (
+              <div className="toolbar library-bar">
+                <div className="segments" role="group" aria-label="Status">
+                  {LIBRARY_FILTERS.map(({ key, label }) => (
                     <button
                       key={key}
                       type="button"
                       aria-pressed={filter === key}
-                      onClick={() => setParam('show', key, 'all')}
+                      onClick={() => setFilter(key)}
                     >
                       {key === 'all' ? label : <StatusDot status={key} label={label} />}{' '}
-                      <span className="dim num">{count(key)}</span>
+                      <span className="dim num">{byStatus[key]}</span>
                     </button>
                   ))}
                 </div>
-                <label className="visually-hidden" htmlFor="library-sort">
-                  Sort
+                <label className="library-sort" htmlFor="library-sort">
+                  <span className="dim">Sort</span>
+                  <select
+                    id="library-sort"
+                    className="select"
+                    value={sort}
+                    onChange={(event) => setSort(parseLibrarySort(event.target.value))}
+                  >
+                    {LIBRARY_SORTS.map((option) => (
+                      <option key={option.key} value={option.key}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
                 </label>
-                <select
-                  id="library-sort"
-                  className="select"
-                  value={sort}
-                  onChange={(event) => setParam('sort', event.target.value, 'rank')}
-                >
-                  <option value="rank">Sort by my rank</option>
-                  <option value="score">Sort by score</option>
-                  <option value="az">Sort A–Z</option>
-                </select>
               </div>
               {visible.length === 0 ? (
-                <p className="empty">Nothing here yet.</p>
+                <p className="empty">
+                  No shows with this status.{' '}
+                  <button type="button" className="link-btn" onClick={() => setFilter('all')}>
+                    Show all
+                  </button>
+                </p>
               ) : (
                 <div className="wall">
                   {visible.map((series) => (

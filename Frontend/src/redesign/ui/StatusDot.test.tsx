@@ -29,6 +29,9 @@ describe('StatusDot', () => {
   });
 
   it('accepts ShowStatus values with the updated labels', () => {
+    expect(renderToStaticMarkup(createElement(StatusDot, { status: 'plan_to_watch' }))).toContain('Plan to watch');
+    expect(renderToStaticMarkup(createElement(StatusDot, { status: 'on_hold' }))).toContain('On hold');
+    expect(renderToStaticMarkup(createElement(StatusDot, { status: 'dropped' }))).toContain('Dropped');
     expect(renderToStaticMarkup(createElement(StatusDot, { status: 'planned' }))).toContain('Plan to watch');
     expect(renderToStaticMarkup(createElement(StatusDot, { status: 'paused' }))).toContain('On hold');
   });

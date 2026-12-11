@@ -271,7 +271,9 @@ export interface Series {
   romaji_title: string | null;
   cover_image: number | null;
   image_url: string | null;
+  created_at?: string;
   genres: Genre[];
+  studios?: Genre[];
   seasons: Season[];
   movies: Movie[];
   favorite_characters: Character[];

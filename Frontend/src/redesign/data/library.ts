@@ -2,7 +2,7 @@
  * Plain helpers over the /api/series/ payload: what's in progress, what comes next,
  * which picture stands for a show. No fetching here, so they are easy to test.
  */
-import type { Movie, Season, Series } from '../api/types';
+import type { Movie, Season, Series, WatchSession } from '../api/types';
 
 export type Release =
   { type: 'season'; series: Series; season: Season } | { type: 'movie'; series: Series; movie: Movie };
@@ -81,23 +81,149 @@ export function findRelease(series: Series, type: 'season' | 'movie', id: number
   return releasesOf(series).find((release) => release.type === type && releaseOf(release).id === id);
 }
 
-export type ShowStatus = 'watching' | 'finished' | 'planned' | 'paused';
+export type ShowStatus = 'watching' | 'plan_to_watch' | 'on_hold' | 'dropped' | 'finished';
 
-/** Watching if any release is; finished when every release is; otherwise planned or paused. */
+export type LibraryFilter = 'all' | ShowStatus;
+export type LibrarySort = 'rank' | 'score' | 'recent' | 'az';
+
+export const LIBRARY_FILTERS: { key: LibraryFilter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'watching', label: 'Watching' },
+  { key: 'plan_to_watch', label: 'Plan to watch' },
+  { key: 'on_hold', label: 'On hold' },
+  { key: 'dropped', label: 'Dropped' },
+  { key: 'finished', label: 'Finished' },
+];
+
+export const LIBRARY_SORTS: { key: LibrarySort; label: string }[] = [
+  { key: 'rank', label: 'My rank' },
+  { key: 'score', label: 'Score' },
+  { key: 'recent', label: 'Last watched' },
+  { key: 'az', label: 'A–Z' },
+];
+
+function mapReleaseStatus(status: string): ShowStatus {
+  switch (status) {
+    case 'WATCHING':
+      return 'watching';
+    case 'COMPLETED':
+      return 'finished';
+    case 'ON_HOLD':
+      return 'on_hold';
+    case 'DROPPED':
+      return 'dropped';
+    case 'PLAN_TO_WATCH':
+    default:
+      return 'plan_to_watch';
+  }
+}
+
+/**
+ * Derive one Library status for a series (which has no status column of its own):
+ * 1. `watching` if any release is WATCHING;
+ * 2. `finished` when there is at least one release and every release is COMPLETED;
+ * 3. otherwise the latest release's status (ordered by season number, then movies);
+ * 4. `plan_to_watch` when no releases exist yet.
+ */
 export function showStatus(series: Series): ShowStatus {
-  const statuses = releasesOf(series).map(statusOf);
+  const releases = releasesOf(series);
+  if (!releases.length) return 'plan_to_watch';
+  const statuses = releases.map(statusOf);
   if (statuses.includes(WATCHING)) return 'watching';
-  if (statuses.length && statuses.every((s) => s === COMPLETED)) return 'finished';
-  if (statuses.some((s) => s === COMPLETED || s === 'ON_HOLD' || s === 'DROPPED')) return 'paused';
-  return 'planned';
+  if (statuses.every((s) => s === COMPLETED)) return 'finished';
+  return mapReleaseStatus(statuses[statuses.length - 1]);
 }
 
 export const STATUS_WORD: Record<ShowStatus, string> = {
   watching: 'Watching',
+  plan_to_watch: 'Plan to watch',
+  on_hold: 'On hold',
+  dropped: 'Dropped',
   finished: 'Finished',
-  planned: 'Plan to watch',
-  paused: 'On hold',
 };
+
+export function parseLibraryFilter(value: string | null): LibraryFilter {
+  if (value === 'planned') return 'plan_to_watch';
+  if (value === 'paused') return 'on_hold';
+  if (value && LIBRARY_FILTERS.some((f) => f.key === value)) return value as LibraryFilter;
+  return 'all';
+}
+
+export function parseLibrarySort(value: string | null): LibrarySort {
+  if (value && LIBRARY_SORTS.some((s) => s.key === value)) return value as LibrarySort;
+  return 'rank';
+}
+
+export function statusCounts(list: Series[]): Record<LibraryFilter, number> {
+  const counts: Record<LibraryFilter, number> = {
+    all: list.length,
+    watching: 0,
+    plan_to_watch: 0,
+    on_hold: 0,
+    dropped: 0,
+    finished: 0,
+  };
+  for (const series of list) counts[showStatus(series)] += 1;
+  return counts;
+}
+
+function dateTimestamp(value: string | null | undefined): string {
+  if (!value) return '';
+  return value.length === 10 ? `${value}T00:00:00Z` : value;
+}
+
+/** Latest activity timestamp for a show across finished sessions, release dates, notes and creation. */
+export function lastWatchedAt(
+  series: Series,
+  sessions?: Pick<WatchSession, 'series' | 'finished_at' | 'started_at'>[]
+): string {
+  let latest = dateTimestamp(series.created_at);
+  const bump = (candidate: string | null | undefined) => {
+    const ts = dateTimestamp(candidate);
+    if (ts > latest) latest = ts;
+  };
+  for (const session of sessions ?? []) {
+    if (session.series === series.id) bump(session.finished_at ?? session.started_at);
+  }
+  for (const season of series.seasons) {
+    bump(season.finish_date);
+    bump(season.start_date);
+    bump(season.created_at);
+    for (const note of season.episode_notes) bump(note.created_at);
+  }
+  for (const movie of series.movies) {
+    bump(movie.finish_date);
+    bump(movie.start_date);
+    bump(movie.created_at);
+  }
+  return latest;
+}
+
+export function filterAndSortShows(
+  list: Series[],
+  {
+    filter,
+    sort,
+    ranks,
+    sessions,
+  }: {
+    filter: LibraryFilter;
+    sort: LibrarySort;
+    ranks: Map<number, number>;
+    sessions?: Pick<WatchSession, 'series' | 'finished_at' | 'started_at'>[];
+  }
+): Series[] {
+  const visible = list.filter((series) => filter === 'all' || showStatus(series) === filter);
+  const rankOf = (s: Series) => ranks.get(s.id) ?? Number.MAX_SAFE_INTEGER;
+  return [...visible].sort((a, b) => {
+    if (sort === 'score') return (showScore(b) ?? -1) - (showScore(a) ?? -1) || a.title.localeCompare(b.title);
+    if (sort === 'recent') {
+      return lastWatchedAt(b, sessions).localeCompare(lastWatchedAt(a, sessions)) || a.title.localeCompare(b.title);
+    }
+    if (sort === 'az') return a.title.localeCompare(b.title);
+    return rankOf(a) - rankOf(b) || a.title.localeCompare(b.title);
+  });
+}
 
 /** The show's score: the average of its rated seasons and movies, to one decimal. */
 export function showScore(series: Series): number | null {
