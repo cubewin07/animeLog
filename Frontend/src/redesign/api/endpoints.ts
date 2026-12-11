@@ -30,6 +30,11 @@ import type {
   RankingSummary,
   Rewatch,
   RewatchInput,
+  Recap,
+  RecapCharacter,
+  RecapMoment,
+  RecapSeries,
+  RecapShow,
   SearchResults,
   Season,
   Series,
@@ -85,6 +90,7 @@ export const paths = {
   journal: (
     params: { kind?: JournalEntryKind | string; q?: string; series?: number; limit?: number; offset?: number } = {}
   ) => withQuery('/journal/', params as Query),
+  recap: (year: number | string) => `/recap/${year}/`,
   search: (q: string) => withQuery('/search/', { q }),
 };
 
@@ -215,6 +221,10 @@ export const api = {
     update: (id: number, input: RewatchInput) => http.patch<Rewatch>(`/rewatches/${id}/`, input),
     remove: (id: number) => http.delete<Undoable>(`/rewatches/${id}/`),
   },
+
+  recap: {
+    get: (year: number | string, signal?: AbortSignal) => http.get<Recap>(paths.recap(year), undefined, signal),
+  },
 };
 
 export type {
@@ -234,6 +244,11 @@ export type {
   RankList,
   Ranking,
   Rewatch,
+  Recap,
+  RecapCharacter,
+  RecapMoment,
+  RecapSeries,
+  RecapShow,
   SearchResults,
   Series,
   UnloggedRelease,

@@ -4,6 +4,7 @@ import { FavoritesPage } from './pages/FavoritesPage';
 import { JournalPage } from './pages/JournalPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { MePage } from './pages/MePage';
+import { RecapPage } from './pages/RecapPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { NotFound } from './pages/PlacePage';
 import { WatchPage } from './pages/WatchPage';
@@ -33,6 +34,7 @@ export const routes: RouteObject[] = [
       { path: '/favorites/:kind?', element: <FavoritesPage /> },
       { path: '/journal', element: <JournalPage /> },
       { path: '/me', element: <MePage /> },
+      { path: '/me/recap/:year', element: <RecapPage /> },
       { path: '/settings', element: <SettingsPage /> },
       { path: '*', element: <NotFound /> },
     ],

@@ -375,3 +375,57 @@ export interface JournalStats {
   topGenres: NamedCount[];
   topStudios: NamedCount[];
 }
+
+export interface RecapSeries {
+  id: number;
+  title: string;
+  japanese_title: string | null;
+  cover_url: string | null;
+}
+
+export interface RecapMoment {
+  id: number;
+  kind: MomentKind;
+  text: string;
+  why: string;
+  episode_number: number | null;
+  image_url: string | null;
+  character: CharacterRef | null;
+  series: RecapSeries;
+}
+
+export interface RecapCharacter {
+  id: number;
+  name: string;
+  why: string;
+  image_url: string | null;
+  moment_count: number;
+  series: RecapSeries;
+}
+
+export interface RecapShow {
+  id: number;
+  title: string;
+  japanese_title: string | null;
+  cover_url: string | null;
+  score: number | null;
+  finished_release: {
+    type: 'season' | 'movie';
+    id: number;
+    title: string;
+    finish_date: string;
+  };
+}
+
+export interface Recap {
+  year: number;
+  episodes: number;
+  minutes: number;
+  moment_counts: Record<MomentKind, number>;
+  thin: boolean;
+  line: RecapMoment | null;
+  scene: RecapMoment | null;
+  character_moment: RecapMoment | null;
+  character: RecapCharacter | null;
+  show: RecapShow | null;
+}
