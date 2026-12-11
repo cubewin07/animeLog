@@ -87,12 +87,12 @@ A container wrapping any of the five allowed glow surfaces. It resolves `--tint`
 
 Replaces `FinishPanel` in `WatchPage` and attaches directly underneath the **Watching now** card after clicking *Log episode N*. Surface is `--paper` with `1px solid var(--rule)` (top border omitted when attached below a Watching card, `--radius-lg` bottom corners).
 
-- **Controls:** status heading (`Episode N logged`), 1–10 score toggle buttons (`aria-pressed`, at least 44×44 px hit area), `One thought (optional)` text input (16 px, saves on blur or Enter), `+ Scene` (`--blue`), `+ Line` (`--red`), `+ Character` (`--ochre`), `Undo` (triggers undoable `DELETE` on the quick-logged session), and `×` Dismiss (`aria-label="Dismiss"`).
+- **Controls:** status heading (`Episode N logged`), 1–10 score toggle buttons (`aria-pressed`, at least 44×44 px hit area), `One thought (optional)` text input (16 px, saves on blur or Enter), `+ Scene` (`--blue`), `+ Line` (`--red`), `+ Character` (`--ochre`), `Undo` (calls `POST /api/sessions/{id}/unlog/`), and `×` Dismiss (`aria-label="Dismiss"`).
 - **Five states:**
   1. **Just logged:** shows `Episode N logged`, unselected 1–10 score buttons, empty thought field, moment buttons, `Undo`, and `Dismiss`.
   2. **Scored:** chosen score button flips to filled `--ink` with `--bg` text (`aria-pressed="true"`) and saves immediately via `PATCH`. Clicking the active score clears it back to null.
   3. **Thought saved:** displays a quiet inline `Saved` status in `--ink-2` (announced via polite live region); the input stays editable to revise.
-  4. **Undone:** the bar closes, release progress reverts by 1, any episode note created by that log is removed, and a polite toast confirms `Episode N undone`.
+  4. **Undone:** the bar closes, release progress returns to what it was before the log (not simply minus 1), the episode note that log created is removed, and a polite toast confirms `Episode N unlogged` (`Movie unlogged` for a movie).
   5. **Last episode:** logging the final episode of a season (or finishing a movie) skips the inline bar and opens the **Finale** screen instead.
 - **Accessibility and lifecycle:** `role="region"` with `aria-label="Episode N logged"`, keyboard-reachable in natural tab order right after the card or session action, never blocks the rest of the page or traps focus, and stays open until you dismiss it, undo it, or log the next episode.
 
