@@ -13,6 +13,11 @@ const NEUTRAL_TINT = '#5F6B7A';
 const COVER_INK = '#F4F1EA';
 const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
+const UPLOAD = '/image/upload/';
+const TRANSFORMATION = /^(?:(?:c|w|h|f|q|g|ar|dpr|e|fl|t)_[^,/]+)(?:,(?:c|w|h|f|q|g|ar|dpr|e|fl|t)_[^,/]+)*$/;
+
+export const TINT_CACHE_KEY = 'animelog_tint_v1';
+export const TINT_CACHE_LIMIT = 300;
 
 /** Standard 32-bit unsigned FNV-1a hash. */
 export function fnv1a(input: string): number {
@@ -158,4 +163,158 @@ export function tintPalette(base: string, theme: Theme): ShowTint {
     coverBg,
     coverInk: COVER_INK,
   };
+}
+
+/**
+ * Converts a Cloudinary image URL into a 1x1 average-colour URL, replacing any
+ * existing transformation segment (such as the one added by `sized()`).
+ * Returns null for non-Cloudinary or invalid URLs.
+ */
+export function averageColorUrl(url: string): string | null {
+  const clean = url.trim();
+  if (!clean) return null;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(clean);
+  } catch {
+    return null;
+  }
+
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+  const host = parsed.hostname.toLowerCase();
+  if (host !== 'res.cloudinary.com' && !host.endsWith('.cloudinary.com')) return null;
+
+  const at = clean.indexOf(UPLOAD);
+  if (at < 0) return null;
+
+  const head = clean.slice(0, at + UPLOAD.length);
+  let tail = clean.slice(at + UPLOAD.length);
+  if (!tail) return null;
+
+  const first = tail.split('/')[0];
+  if (TRANSFORMATION.test(first)) {
+    tail = tail.slice(first.length + 1);
+    if (!tail) return null;
+  }
+
+  return `${head}w_1,h_1,c_scale/${tail}`;
+}
+
+let memoryCache: Map<string, string> | null = null;
+const inFlight = new Map<string, Promise<string | null>>();
+
+function getCache(): Map<string, string> {
+  if (memoryCache) return memoryCache;
+
+  const cache = new Map<string, string>();
+  try {
+    const raw = globalThis.localStorage?.getItem(TINT_CACHE_KEY);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        for (const [key, value] of Object.entries(parsed)) {
+          if (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)) {
+            cache.set(key, value.toUpperCase());
+          }
+        }
+        while (cache.size > TINT_CACHE_LIMIT) {
+          const oldest = cache.keys().next().value;
+          if (oldest === undefined) break;
+          cache.delete(oldest);
+        }
+      }
+    }
+  } catch {
+    // Ignore storage or JSON errors and start with an empty memory cache.
+  }
+
+  memoryCache = cache;
+  return cache;
+}
+
+function persistCache(cache: Map<string, string>): void {
+  try {
+    globalThis.localStorage?.setItem(TINT_CACHE_KEY, JSON.stringify(Object.fromEntries(cache)));
+  } catch {
+    // Ignore quota or private-mode errors.
+  }
+}
+
+export function peekCachedColor(url: string): string | null {
+  const key = averageColorUrl(url);
+  if (!key) return null;
+  return getCache().get(key) ?? null;
+}
+
+function storeCachedColor(key: string, hex: string): void {
+  const cache = getCache();
+  cache.delete(key);
+  cache.set(key, hex);
+  while (cache.size > TINT_CACHE_LIMIT) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
+  persistCache(cache);
+}
+
+/** Clears the in-memory tint cache and pending loads (for tests). */
+export function resetTintCache(): void {
+  memoryCache = null;
+  inFlight.clear();
+}
+
+/**
+ * Loads the 1x1 Cloudinary image and samples its pixel colour through a canvas.
+ * Resolves null on non-Cloudinary URLs or any load/canvas error.
+ */
+export function readAverageColor(url: string): Promise<string | null> {
+  const sampleUrl = averageColorUrl(url);
+  if (!sampleUrl) return Promise.resolve(null);
+
+  const cached = getCache().get(sampleUrl);
+  if (cached) return Promise.resolve(cached);
+
+  const pending = inFlight.get(sampleUrl);
+  if (pending) return pending;
+
+  if (typeof Image === 'undefined' || typeof document === 'undefined') {
+    return Promise.resolve(null);
+  }
+
+  const promise = new Promise<string | null>((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1;
+        canvas.height = 1;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(null);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, 1, 1);
+        const { data } = ctx.getImageData(0, 0, 1, 1);
+        if (data[3] === 0) {
+          resolve(null);
+          return;
+        }
+        const hex = rgbToHex(data[0], data[1], data[2]);
+        storeCachedColor(sampleUrl, hex);
+        resolve(hex);
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = sampleUrl;
+  }).finally(() => {
+    inFlight.delete(sampleUrl);
+  });
+
+  inFlight.set(sampleUrl, promise);
+  return promise;
 }

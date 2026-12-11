@@ -1,5 +1,16 @@
-import { describe, expect, it } from 'vitest';
-import { contrastRatio, hashTint, tintPalette, type Theme } from './tint';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { sized } from './images';
+import {
+  TINT_CACHE_KEY,
+  TINT_CACHE_LIMIT,
+  averageColorUrl,
+  contrastRatio,
+  hashTint,
+  readAverageColor,
+  resetTintCache,
+  tintPalette,
+  type Theme,
+} from './tint';
 
 function hexToHsl(hex: string): [number, number, number] {
   const clean = hex.slice(1);
@@ -108,5 +119,166 @@ describe('tintPalette', () => {
 
     expect(dark.glow).toMatch(/^linear-gradient\(180deg, rgba\(\d+, \d+, \d+, 0\.30\), rgba\(\d+, \d+, \d+, 0\.06\) 70%\)$/);
     expect(light.glow).toMatch(/^linear-gradient\(180deg, rgba\(\d+, \d+, \d+, 0\.34\), rgba\(\d+, \d+, \d+, 0\.08\) 70%\)$/);
+  });
+});
+
+const CLOUD = 'https://res.cloudinary.com/demo/image/upload';
+
+function createMemoryStorage() {
+  const data = new Map<string, string>();
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      data.set(key, value);
+    },
+    removeItem: (key: string) => {
+      data.delete(key);
+    },
+    clear: () => {
+      data.clear();
+    },
+  };
+}
+
+function stubCanvasAndImage(options: {
+  pixel?: [number, number, number, number];
+  shouldError?: boolean;
+  throwOnRead?: boolean;
+  onImageCreated?: (img: { src: string; crossOrigin: string | null }) => void;
+}) {
+  const createdImages: Array<{ src: string; crossOrigin: string | null }> = [];
+  class MockImage {
+    crossOrigin: string | null = null;
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    private _src = '';
+
+    get src() {
+      return this._src;
+    }
+
+    set src(value: string) {
+      this._src = value;
+      createdImages.push({ src: value, crossOrigin: this.crossOrigin });
+      options.onImageCreated?.({ src: value, crossOrigin: this.crossOrigin });
+      queueMicrotask(() => {
+        if (options.shouldError) this.onerror?.();
+        else this.onload?.();
+      });
+    }
+  }
+
+  const pixel = options.pixel ?? [52, 80, 106, 255];
+  vi.stubGlobal('Image', MockImage);
+  vi.stubGlobal('document', {
+    createElement: (tag: string) => {
+      if (tag !== 'canvas') return {};
+      return {
+        width: 0,
+        height: 0,
+        getContext: () => ({
+          drawImage: () => {},
+          getImageData: () => {
+            if (options.throwOnRead) throw new Error('Tainted canvas');
+            return { data: new Uint8ClampedArray(pixel) };
+          },
+        }),
+      };
+    },
+  });
+
+  return createdImages;
+}
+
+describe('averageColorUrl', () => {
+  it('inserts 1x1 scale on plain and sized Cloudinary URLs', () => {
+    const plain = `${CLOUD}/v1712/anime_log/frieren.jpg`;
+    expect(averageColorUrl(plain)).toBe(`${CLOUD}/w_1,h_1,c_scale/v1712/anime_log/frieren.jpg`);
+
+    const resized = sized(plain, 340)!;
+    expect(averageColorUrl(resized)).toBe(`${CLOUD}/w_1,h_1,c_scale/v1712/anime_log/frieren.jpg`);
+    expect(averageColorUrl(`${CLOUD}/w_1,h_1,c_scale/v1712/anime_log/frieren.jpg`)).toBe(
+      `${CLOUD}/w_1,h_1,c_scale/v1712/anime_log/frieren.jpg`
+    );
+  });
+
+  it('returns null for non-Cloudinary, relative, or invalid URLs', () => {
+    expect(averageColorUrl('https://cdn.myanimelist.net/images/anime/1.jpg')).toBeNull();
+    expect(averageColorUrl('https://example.com/image/upload/v1/a.jpg')).toBeNull();
+    expect(averageColorUrl('/media/anime_log/a.jpg')).toBeNull();
+    expect(averageColorUrl('blob:http://localhost/123')).toBeNull();
+    expect(averageColorUrl('')).toBeNull();
+  });
+});
+
+describe('readAverageColor', () => {
+  beforeEach(() => {
+    resetTintCache();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('reads the 1x1 pixel with crossOrigin anonymous and caches in memory and localStorage', async () => {
+    const storage = createMemoryStorage();
+    vi.stubGlobal('localStorage', storage);
+    const created = stubCanvasAndImage({ pixel: [52, 80, 106, 255] });
+
+    const url = `${CLOUD}/v1/frieren.jpg`;
+    const color = await readAverageColor(url);
+    expect(color).toBe('#34506A');
+    expect(created).toEqual([
+      { src: `${CLOUD}/w_1,h_1,c_scale/v1/frieren.jpg`, crossOrigin: 'anonymous' },
+    ]);
+
+    // Second call uses memory cache without loading another image.
+    expect(await readAverageColor(url)).toBe('#34506A');
+    expect(created).toHaveLength(1);
+
+    // After resetting memory cache, hydrates from localStorage without loading an image.
+    resetTintCache();
+    expect(await readAverageColor(url)).toBe('#34506A');
+    expect(created).toHaveLength(1);
+    expect(JSON.parse(storage.getItem(TINT_CACHE_KEY)!)).toEqual({
+      [`${CLOUD}/w_1,h_1,c_scale/v1/frieren.jpg`]: '#34506A',
+    });
+  });
+
+  it('resolves null on non-Cloudinary URLs and load/canvas errors without caching', async () => {
+    const storage = createMemoryStorage();
+    vi.stubGlobal('localStorage', storage);
+
+    const errImages = stubCanvasAndImage({ shouldError: true });
+    expect(await readAverageColor('https://cdn.myanimelist.net/a.jpg')).toBeNull();
+    expect(errImages).toHaveLength(0);
+
+    expect(await readAverageColor(`${CLOUD}/v1/broken.jpg`)).toBeNull();
+    expect(errImages).toHaveLength(1);
+
+    stubCanvasAndImage({ throwOnRead: true });
+    expect(await readAverageColor(`${CLOUD}/v1/tainted.jpg`)).toBeNull();
+    expect(storage.getItem(TINT_CACHE_KEY)).toBeNull();
+  });
+
+  it('evicts the oldest entries past 300 in the tint cache', async () => {
+    const storage = createMemoryStorage();
+    vi.stubGlobal('localStorage', storage);
+    stubCanvasAndImage({ pixel: [127, 166, 201, 255] });
+
+    const total = TINT_CACHE_LIMIT + 5;
+    for (let i = 0; i < total; i += 1) {
+      const hex = await readAverageColor(`${CLOUD}/v1/show-${i}.jpg`);
+      expect(hex).toBe('#7FA6C9');
+    }
+
+    const saved = JSON.parse(storage.getItem(TINT_CACHE_KEY)!) as Record<string, string>;
+    const keys = Object.keys(saved);
+    expect(keys).toHaveLength(TINT_CACHE_LIMIT);
+    for (let i = 0; i < 5; i += 1) {
+      expect(saved[`${CLOUD}/w_1,h_1,c_scale/v1/show-${i}.jpg`]).toBeUndefined();
+    }
+    expect(saved[`${CLOUD}/w_1,h_1,c_scale/v1/show-5.jpg`]).toBe('#7FA6C9');
+    expect(saved[`${CLOUD}/w_1,h_1,c_scale/v1/show-${total - 1}.jpg`]).toBe('#7FA6C9');
   });
 });
