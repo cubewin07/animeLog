@@ -1270,7 +1270,8 @@ def smart_log_anime(
 
     match = matches[0]
     status_val = (status or "WATCHING").upper().strip()
-    release_notes = notes.strip() if notes is not None else (match.get("synopsis") or None)
+    # The note is the user's own lesson; never fill it with the MyAnimeList synopsis.
+    release_notes = notes.strip() if notes and notes.strip() else None
     is_movie = match.get("media_type") == "movie"
 
     try:

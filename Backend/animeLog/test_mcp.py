@@ -585,6 +585,27 @@ class MCPToolsTestCase(TestCase):
         self.assertEqual(season.progress, 74)
         self.assertEqual(season.rating, 10)
 
+    @patch("animeLog.services.metadata_lookup.requests.get")
+    async def test_smart_log_anime_keeps_the_synopsis_out_of_the_note(self, mock_get):
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.json.return_value = {
+            "data": [
+                {
+                    "mal_id": 20,
+                    "title": "Mushishi",
+                    "type": "TV",
+                    "episodes": 26,
+                    "synopsis": "Ginko wanders the land...",
+                    "images": {"jpg": {}},
+                }
+            ]
+        }
+
+        res = await tools.smart_log_anime(query="Mushishi", status="PLAN_TO_WATCH")
+        self.assertTrue(res["success"], res)
+        season = await AnimeSeason.objects.aget(pk=res["release_id"])
+        self.assertIsNone(season.notes)
+
     async def test_log_anime_series_status_rules(self):
         from datetime import date
 
