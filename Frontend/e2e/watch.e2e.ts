@@ -29,7 +29,7 @@ test('watch an episode: save a line with L, finish in the bar with a score and a
   await expect(bar.getByRole('status')).toHaveText('Saved');
 
   await expect.poll(async () => (await journal.get<{ progress: number }>(`/seasons/${show.season}/`)).progress).toBe(4);
-  await page.goto('/notes');
+  await page.goto('/journal');
   await expect(page.getByText('Quiet and sad.')).toBeVisible();
 });
 
