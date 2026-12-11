@@ -51,10 +51,14 @@ class JournalAPITests(APITestCase):
         EpisodeNote.objects.filter(pk=self.ep_note.pk).update(
             created_at=datetime(2025, 3, 11, 12, 0, tzinfo=dt_timezone.utc)
         )
+        self.portrait = Image.objects.create(file=SimpleUploadedFile("himmel.gif", GIF, content_type="image/gif"))
+        self.frame_second = Image.objects.create(file=SimpleUploadedFile("frame2.gif", GIF, content_type="image/gif"))
+        self.frame_first = Image.objects.create(file=SimpleUploadedFile("frame1.gif", GIF, content_type="image/gif"))
         self.himmel = FavoriteCharacter.objects.create(
             series=self.frieren,
             name="Himmel",
             why="Kindness remembered.",
+            cover_image=self.portrait,
         )
         self.moment = Moment.objects.create(
             kind=MomentKind.LINE,
@@ -66,6 +70,8 @@ class JournalAPITests(APITestCase):
             why="Perspective on time.",
         )
         self.moment.characters.add(self.himmel)
+        self.moment.image_links.create(image=self.frame_second, position=1)
+        self.moment.image_links.create(image=self.frame_first, position=0)
         Moment.objects.filter(pk=self.moment.pk).update(
             created_at=datetime(2025, 3, 13, 12, 0, tzinfo=dt_timezone.utc)
         )
@@ -119,11 +125,18 @@ class JournalAPITests(APITestCase):
                     "kind": "LINE",
                     "text": "It was a mere ten years.",
                     "timestamp_seconds": 90,
+                    "image_url": self.frame_first.url,
                 },
-                "character": {"id": self.himmel.pk, "name": "Himmel"},
+                "character": {"id": self.himmel.pk, "name": "Himmel", "image_url": self.portrait.url},
             },
         )
         self.assertTrue(moment_entry["series"]["cover_url"])
+
+        character_entry = res.data["results"][-1]
+        self.assertEqual(
+            character_entry["character"],
+            {"id": self.himmel.pk, "name": "Himmel", "image_url": self.portrait.url},
+        )
 
     def test_filters_and_validation(self):
         mushishi_season = self.mushishi.seasons.first()
@@ -164,7 +177,7 @@ class JournalAPITests(APITestCase):
         self.assertEqual([e["id"] for e in first.data["results"]], [e["id"] for e in repeat.data["results"]])
 
     def test_query_count_does_not_grow_with_entries(self):
-        # Clear non-query baseline so 3 entries and 30 entries share the same active sources (episode, lesson, moment, character, rewatch-on-season).
+        # Clear non-query baseline so small and 30+ entry sets share the same active sources (episode, lesson, moment+characters+images, character).
         EpisodeNote.objects.all().delete()
         AnimeSeason.objects.all().delete()
         AnimeMovie.objects.all().delete()
@@ -174,19 +187,33 @@ class JournalAPITests(APITestCase):
 
         s = AnimeSeason.objects.create(series=self.frieren, title="S1", season_number=1, notes="Lesson 0")
         EpisodeNote.objects.create(season=s, episode_number=1, note="Ep 1")
-        Moment.objects.create(kind=MomentKind.LINE, series=self.frieren, season=s, text="Quote", why="Why 0")
+        char0 = FavoriteCharacter.objects.create(
+            series=self.frieren, name="Char 0", why="Char why 0", cover_image=self.portrait
+        )
+        m0 = Moment.objects.create(kind=MomentKind.LINE, series=self.frieren, season=s, text="Quote", why="Why 0")
+        m0.characters.add(char0)
+        m0.image_links.create(image=self.frame_first, position=0)
+        m0.image_links.create(image=self.frame_second, position=1)
 
-        # 3 entries (episode, lesson, moment): episode + season + movie + moment + characters prefetch + character + rewatch = 7
-        with self.assertNumQueries(7):
+        # 4 entries (episode, lesson, moment, character): episode + season + movie + moment + characters prefetch + image_links prefetch + character + rewatch = 8
+        with self.assertNumQueries(8):
             res_small = self.client.get("/api/journal/")
-        self.assertEqual(res_small.data["count"], 3)
+        self.assertEqual(res_small.data["count"], 4)
 
-        # Grow to 30 entries across those sources -> query count stays 7.
-        for i in range(2, 11):
+        # Grow to 32 entries with portraits and multi-image moments -> query count stays 8.
+        for i in range(2, 9):
             EpisodeNote.objects.create(season=s, episode_number=i, note=f"Ep {i}")
             AnimeSeason.objects.create(series=self.frieren, title=f"S{i}", season_number=i, notes=f"Lesson {i}")
-            Moment.objects.create(kind=MomentKind.SCENE, series=self.frieren, season=s, text=f"Scene {i}", why=f"Why {i}")
+            c = FavoriteCharacter.objects.create(
+                series=self.frieren, name=f"Char {i}", why=f"Char why {i}", cover_image=self.portrait
+            )
+            m = Moment.objects.create(
+                kind=MomentKind.CHARACTER, series=self.frieren, season=s, text=f"Moment {i}", why=f"Why {i}"
+            )
+            m.characters.add(c)
+            m.image_links.create(image=self.frame_first, position=0)
+            m.image_links.create(image=self.frame_second, position=1)
 
-        with self.assertNumQueries(7):
+        with self.assertNumQueries(8):
             res_large = self.client.get("/api/journal/")
-        self.assertEqual(res_large.data["count"], 30)
+        self.assertEqual(res_large.data["count"], 32)

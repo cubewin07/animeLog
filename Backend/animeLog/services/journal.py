@@ -7,6 +7,7 @@ into one sorted, filterable, paginated feed.
 """
 
 from django.contrib.contenttypes.prefetch import GenericPrefetch
+from django.db.models import Prefetch
 
 from animeLog.models import (
     AnimeMovie,
@@ -15,6 +16,7 @@ from animeLog.models import (
     EpisodeNote,
     FavoriteCharacter,
     Moment,
+    MomentImage,
     MomentKind,
     Rewatch,
 )
@@ -37,6 +39,14 @@ def _series_ref(series):
 
 def _release_ref(release_type, release):
     return {"type": release_type, "id": release.pk, "title": release.title}
+
+
+def _character_ref(character):
+    return {
+        "id": character.pk,
+        "name": character.name,
+        "image_url": thumb_url(character.cover_image, 240) if character.cover_image_id else None,
+    }
 
 
 def _matches_query(entry, q_lower):
@@ -115,7 +125,10 @@ def _moment_entries(series_id):
         Moment.objects.exclude(why__isnull=True)
         .exclude(why="")
         .select_related("series__cover_image", "season", "movie")
-        .prefetch_related("characters")
+        .prefetch_related(
+            Prefetch("characters", queryset=FavoriteCharacter.objects.select_related("cover_image")),
+            Prefetch("image_links", queryset=MomentImage.objects.select_related("image").order_by("position", "id")),
+        )
     )
     if series_id is not None:
         qs = qs.filter(series_id=series_id)
@@ -134,8 +147,10 @@ def _moment_entries(series_id):
         if moment.kind in (MomentKind.LINE, MomentKind.CHARACTER):
             chars = list(moment.characters.all())
             if chars:
-                main = chars[0]
-                character = {"id": main.pk, "name": main.name}
+                character = _character_ref(chars[0])
+
+        links = sorted(moment.image_links.all(), key=lambda link: (link.position, link.id))
+        first_image = links[0].image if links else None
 
         entry_date = moment.created_at.date()
         items.append((
@@ -156,6 +171,7 @@ def _moment_entries(series_id):
                     "kind": moment.kind,
                     "text": moment.text,
                     "timestamp_seconds": moment.timestamp_seconds,
+                    "image_url": thumb_url(first_image) if first_image else None,
                 },
                 "character": character,
             },
@@ -164,7 +180,11 @@ def _moment_entries(series_id):
 
 
 def _character_entries(series_id):
-    qs = FavoriteCharacter.objects.exclude(why__isnull=True).exclude(why="").select_related("series__cover_image")
+    qs = (
+        FavoriteCharacter.objects.exclude(why__isnull=True)
+        .exclude(why="")
+        .select_related("series__cover_image", "cover_image")
+    )
     if series_id is not None:
         qs = qs.filter(series_id=series_id)
     items = []
@@ -186,7 +206,7 @@ def _character_entries(series_id):
                 "release": None,
                 "episode_number": None,
                 "moment": None,
-                "character": {"id": char.pk, "name": char.name},
+                "character": _character_ref(char),
             },
         ))
     return items

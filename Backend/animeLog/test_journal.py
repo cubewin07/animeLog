@@ -51,10 +51,14 @@ class JournalFeedServiceTests(TestCase):
         EpisodeNote.objects.filter(pk=self.ep_note.pk).update(
             created_at=datetime(2025, 3, 11, 12, 0, tzinfo=dt_timezone.utc)
         )
+        self.portrait = Image.objects.create(file=SimpleUploadedFile("himmel.gif", GIF, content_type="image/gif"))
+        self.frame_second = Image.objects.create(file=SimpleUploadedFile("frame2.gif", GIF, content_type="image/gif"))
+        self.frame_first = Image.objects.create(file=SimpleUploadedFile("frame1.gif", GIF, content_type="image/gif"))
         self.himmel = FavoriteCharacter.objects.create(
             series=self.frieren,
             name="Himmel",
             why="Kindness remembered outlives the hero.",
+            cover_image=self.portrait,
         )
         self.line_moment = Moment.objects.create(
             kind=MomentKind.LINE,
@@ -66,6 +70,8 @@ class JournalFeedServiceTests(TestCase):
             why="Shows how elves measure a human lifetime.",
         )
         self.line_moment.characters.add(self.himmel)
+        self.line_moment.image_links.create(image=self.frame_second, position=1)
+        self.line_moment.image_links.create(image=self.frame_first, position=0)
         Moment.objects.filter(pk=self.line_moment.pk).update(
             created_at=datetime(2025, 3, 13, 12, 0, tzinfo=dt_timezone.utc)
         )
@@ -112,17 +118,27 @@ class JournalFeedServiceTests(TestCase):
         self.assertEqual(rw["series"]["japanese_title"], "葬送のフリーレン")
         self.assertTrue(rw["series"]["cover_url"])
 
-        # Line moment attaches main character; scene moment keeps character null
+        # Line moment attaches main character and first frame by display order; scene moment keeps both null
         line = by_id[f"moment-{self.line_moment.pk}"]
         self.assertEqual(
             line["moment"],
-            {"id": self.line_moment.pk, "kind": "LINE", "text": "It was a mere ten years.", "timestamp_seconds": 145},
+            {
+                "id": self.line_moment.pk,
+                "kind": "LINE",
+                "text": "It was a mere ten years.",
+                "timestamp_seconds": 145,
+                "image_url": self.frame_first.url,
+            },
         )
-        self.assertEqual(line["character"], {"id": self.himmel.pk, "name": "Himmel"})
+        self.assertEqual(
+            line["character"],
+            {"id": self.himmel.pk, "name": "Himmel", "image_url": self.portrait.url},
+        )
         self.assertEqual(line["episode_number"], 2)
 
         scene = by_id[f"moment-{self.scene_moment.pk}"]
         self.assertIsNone(scene["character"])
+        self.assertIsNone(scene["moment"]["image_url"])
         self.assertEqual(scene["release"], {"type": "movie", "id": self.movie.pk, "title": "Epilogue Movie"})
 
         # Season/movie lessons, episode note, and character
@@ -135,7 +151,12 @@ class JournalFeedServiceTests(TestCase):
         ch = by_id[f"character-{self.himmel.pk}"]
         self.assertIsNone(ch["date"])
         self.assertIsNone(ch["rating"])
-        self.assertEqual(ch["character"], {"id": self.himmel.pk, "name": "Himmel"})
+        self.assertEqual(ch["character"], {"id": self.himmel.pk, "name": "Himmel", "image_url": self.portrait.url})
+
+        # Character without portrait returns image_url: None
+        fern = FavoriteCharacter.objects.create(series=self.frieren, name="Fern", why="Steadiness.")
+        fern_entry = next(e for e in journal_feed(kinds=["character"])["results"] if e["id"] == f"character-{fern.pk}")
+        self.assertEqual(fern_entry["character"], {"id": fern.pk, "name": "Fern", "image_url": None})
 
     def test_ordering_rules_newest_first_null_last_kind_ties_and_id_desc(self):
         same_day = date(2025, 5, 1)
