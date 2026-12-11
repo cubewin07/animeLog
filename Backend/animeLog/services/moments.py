@@ -64,8 +64,10 @@ def save_moment(moment, *, characters=None, images=None, previous_kind=None):
     if images is not None:
         set_images(moment, images)
     if previous_kind and previous_kind != moment.kind:
-        # A scene can't stay in the Lines ranking; it waits under "Not ranked yet" instead.
-        rankings.remove(RANK_KIND_FOR_MOMENT[previous_kind], moment)
+        old_rank_kind = RANK_KIND_FOR_MOMENT[previous_kind]
+        # A scene can't stay in the Lines ranking or its lists; it waits under "Not ranked yet" instead.
+        rankings.remove(old_rank_kind, moment)
+        moment.rank_list_items.filter(rank_list__kind=old_rank_kind).delete()
     return moment
 
 

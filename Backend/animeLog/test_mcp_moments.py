@@ -101,7 +101,9 @@ class MomentMCPToolTests(TestCase):
         self.assertTrue(cleared["success"], cleared)
         self.assertEqual(cleared["moment"]["image_ids"], [])
 
-        # Kind change unranks from old ranking
+        # Kind change unranks from old ranking and removes old rank-list memberships
+        line_list = (await moment_tools.create_rank_list("line", "Best lines"))["list"]
+        await moment_tools.add_to_rank_list(line_list["id"], "moment", moment_id)
         await moment_tools.place_in_ranking("line", "moment", moment_id)
         ranked_before = await moment_tools.get_ranking("line")
         self.assertEqual(len(ranked_before["entries"]), 1)
@@ -111,6 +113,11 @@ class MomentMCPToolTests(TestCase):
         self.assertEqual(changed_kind["moment"]["kind"], "SCENE")
         ranked_after = await moment_tools.get_ranking("line")
         self.assertEqual(ranked_after["entries"], [])
+        lists_after = await moment_tools.list_rank_lists(kind="line")
+        self.assertEqual(lists_after["lists"][0]["item_count"], 0)
+        list_slice_after = await moment_tools.get_ranking("line", list_name="Best lines")
+        self.assertEqual(list_slice_after["entries"], [])
+        self.assertEqual(list_slice_after["unranked"], [])
 
         # Validation & error cases
         self.assertFalse((await moment_tools.update_moment(moment_id=999999, text="x"))["success"])
