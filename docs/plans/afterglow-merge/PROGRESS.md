@@ -15,9 +15,9 @@ Last updated: 2026-12-11. Plan: [README.md](./README.md).
 
 | # | Stage | Status | You check |
 |---|-------|--------|-----------|
-| 0 | Lock the design | Next | Updated canvas and DESIGN.md |
-| 1 | The look | | Watching and a show page, both themes |
-| 2 | One logging flow | | Three episodes in under ten seconds; Undo |
+| 0 | Lock the design | Done ([DESIGN.md](./DESIGN.md), [design/tokens.css](./design/tokens.css)) | Updated canvas and DESIGN.md |
+| 1 | The look | In progress (A2) | Watching and a show page, both themes |
+| 2 | One logging flow | In progress (backend done in B1; C2 front end) | Three episodes in under ten seconds; Undo |
 | 3 | Library and show depth | | Plan → start → finish a season; a rewatch |
 | 4 | Journal and Me | | Numbers match your data |
 | 5 | Recap, share cards, Find art | | Your 2026 recap |
@@ -27,6 +27,9 @@ Last updated: 2026-12-11. Plan: [README.md](./README.md).
 
 | Task | Agent | Branch | Status |
 |------|-------|--------|--------|
-| [A1 Lock the design](./tasks/A1-design-spec.md) | agy-a (`wE:p1`) | `afterglow/a1-design-spec` | In progress |
-| [B1 Quick log, amend, unlog](./tasks/B1-quick-log-api.md) | agy-b (`wE:p5`) | `afterglow/b1-quick-log` | In progress |
-| [C1 Tint and resurfacing logic](./tasks/C1-tint-and-resurface.md) | agy-c (`wE:p8`) | `afterglow/c1-tint-logic` | In progress |
+| [A1 Lock the design](./tasks/A1-design-spec.md) | agy-a (`wE:p1`) | `afterglow/a1-design-spec` | Merged |
+| [B1 Quick log, amend, unlog](./tasks/B1-quick-log-api.md) | agy-b (`wE:p5`) | `afterglow/b1-quick-log` | Merged (237 backend tests) |
+| [C1 Tint and resurfacing logic](./tasks/C1-tint-and-resurface.md) | agy-c (`wE:p8`) | `afterglow/c1-tint-logic` | Merged |
+| [C2 Logging flow UI](./tasks/C2-logging-ui.md) | agy-c | `afterglow/c2-logging-ui` | In progress |
+| [B2 Journal API, stats, unlog fix](./tasks/B2-journal-api.md) | agy-b | `afterglow/b2-journal-api` | In progress |
+| [A2 The look](./tasks/A2-the-look.md) | agy-a | `afterglow/a2-the-look` | In progress |

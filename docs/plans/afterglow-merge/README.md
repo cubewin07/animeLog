@@ -71,7 +71,7 @@ The canvas is a draft. This stage turns it into the spec the code follows.
 **Backend:**
 - `POST /api/sessions/log/` `{season | movie, episode_number?}` creates a finished session through `services/sessions.py` (progress, activity, `completed_release`). It answers 409 only when a clock session is open on the same season or movie.
 - `PATCH` a finished session to set its score and thought, which keeps that episode's note in step.
-- `DELETE` a quick-logged session is undoable (`services/undo.py`). It puts progress back and removes only the note that log created.
+- `POST /api/sessions/{id}/unlog/` undoes a log. It puts progress back to what it was before the log and removes only the note that log created.
 - Add an MCP `log_episode` tool.
 - Tests, with pinned query counts.
 
