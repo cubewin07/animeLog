@@ -43,6 +43,17 @@ test('finishing the last episode opens the finale', async ({ page, journal }) =>
   await page.getByRole('button', { name: 'Finish episode' }).click();
   await expect(page.getByText('You finished', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Ping Pong', level: 1 })).toBeVisible();
+
+  // Without a share sheet the card downloads as a PNG, then the show page opens.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+  });
+  await page.getByRole('button', { name: '9', exact: true }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save and make a share card' }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.png$/);
+  await expect(page.getByRole('heading', { name: 'Ping Pong', level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/show\/\d+/);
 });
 
 test('close an episode without saving keeps the progress', async ({ page, journal }) => {

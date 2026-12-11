@@ -13,6 +13,7 @@ import { GeneratedCover } from '../ui/GeneratedCover';
 import { RankingList } from '../ui/RankingList';
 import { TintedHero } from '../ui/TintedHero';
 import { Async, ErrorState } from '../ui/states';
+import { shareFinaleCard } from '../ui/shareCard';
 import { useToast } from '../ui/Toast';
 import { SLOT, bg, sized } from '../ui/images';
 import './finished.css';
@@ -134,14 +135,29 @@ export function FinishedShow({ series, release }: { series: Series; release: Rel
     plural(series.favorite_characters.length, 'character'),
   ].filter(Boolean);
 
-  const save = async () => {
+  const save = async (withCard = false) => {
     setSaving(true);
     setFailure(null);
     try {
       const notes = lesson.trim() || null;
-      if (notes !== (own.notes ?? null) || score !== own.rating) {
+      const changed = notes !== (own.notes ?? null) || score !== own.rating;
+      if (changed) {
         await api.releases.update(release.type, own.id, { notes, rating: score });
         await invalidate('/series/', '/search/', '/journal/');
+      }
+      if (withCard) {
+        const outcome = await shareFinaleCard({
+          seriesTitle: series.title,
+          japaneseTitle: series.japanese_title,
+          releaseTitle: own.title,
+          coverUrl: cover,
+          score,
+          lesson: lesson.trim(),
+        });
+        if (outcome === 'shared') toast('Saved and shared');
+        else if (outcome === 'downloaded') toast('Saved. Card downloaded as PNG');
+        else if (changed) toast('Saved');
+      } else if (changed) {
         toast('Saved');
       }
       navigate(`/show/${series.id}`);
@@ -258,6 +274,14 @@ export function FinishedShow({ series, release }: { series: Series; release: Rel
                 onClick={() => void save()}
               >
                 {saving ? 'Saving…' : 'Save'}
+              </button>
+              <button
+                type="button"
+                className="btn finale-save"
+                disabled={saving}
+                onClick={() => void save(true)}
+              >
+                Save and make a share card
               </button>
             </div>
           </div>
