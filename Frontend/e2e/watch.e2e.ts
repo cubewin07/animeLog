@@ -41,7 +41,8 @@ test('finishing the last episode opens the finale', async ({ page, journal }) =>
   await expect(page).toHaveURL(/\/watch\/\d+$/);
 
   await page.getByRole('button', { name: 'Finish episode' }).click();
-  await expect(page.getByRole('heading', { name: 'You finished Ping Pong' })).toBeVisible();
+  await expect(page.getByText('You finished', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ping Pong', level: 1 })).toBeVisible();
 });
 
 test('close an episode without saving keeps the progress', async ({ page, journal }) => {
