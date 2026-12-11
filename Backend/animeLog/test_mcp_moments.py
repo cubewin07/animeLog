@@ -169,6 +169,77 @@ class MomentMCPToolTests(TestCase):
         res = await moment_tools.place_in_ranking("character", "character", 999)
         self.assertIn("999", res["error"])
 
+    async def test_rank_list_tools(self):
+        created = await moment_tools.create_rank_list("anime", "Comfort")
+        self.assertTrue(created["success"], created)
+        list_id = created["list"]["id"]
+        self.assertEqual(created["list"], {"id": list_id, "name": "Comfort", "kind": "anime", "item_count": 0})
+
+        # Duplicate name in same kind (case-insensitive) fails cleanly
+        dup = await moment_tools.create_rank_list("anime", "comfort")
+        self.assertFalse(dup["success"])
+        self.assertIn("already have a list", dup["error"])
+
+        # Same name in different kind succeeds
+        other_kind = await moment_tools.create_rank_list("line", "Comfort")
+        self.assertTrue(other_kind["success"], other_kind)
+        self.assertEqual(other_kind["list"]["kind"], "line")
+
+        # Empty name or invalid kind fail cleanly
+        self.assertFalse((await moment_tools.create_rank_list("anime", "   "))["success"])
+        self.assertFalse((await moment_tools.create_rank_list("books", "X"))["success"])
+
+        # Add item, verify count, idempotent re-add, reject wrong target type
+        added = await moment_tools.add_to_rank_list(list_id, "series", self.show.pk)
+        self.assertTrue(added["success"], added)
+        self.assertEqual(added["list"]["item_count"], 1)
+        self.assertEqual(added["item"]["title"], "Steins;Gate")
+
+        added_again = await moment_tools.add_to_rank_list(list_id, "series", self.show.pk)
+        self.assertTrue(added_again["success"])
+        self.assertEqual(added_again["list"]["item_count"], 1)
+
+        wrong_target = await moment_tools.add_to_rank_list(list_id, "character", self.okabe.pk)
+        self.assertFalse(wrong_target["success"])
+        self.assertFalse((await moment_tools.add_to_rank_list(999999, "series", self.show.pk))["success"])
+        self.assertFalse((await moment_tools.add_to_rank_list(list_id, "series", 999999))["success"])
+
+        # List all and filter by kind
+        all_lists = await moment_tools.list_rank_lists()
+        self.assertTrue(all_lists["success"])
+        self.assertEqual(len(all_lists["lists"]), 2)
+        anime_lists = await moment_tools.list_rank_lists(kind="anime")
+        self.assertEqual(anime_lists["lists"], [{"id": list_id, "name": "Comfort", "kind": "anime", "item_count": 1}])
+        self.assertFalse((await moment_tools.list_rank_lists(kind="books"))["success"])
+
+        # Rename
+        await moment_tools.create_rank_list("anime", "All-time")
+        dup_rename = await moment_tools.rename_rank_list(list_id, "all-time")
+        self.assertFalse(dup_rename["success"])
+        case_rename = await moment_tools.rename_rank_list(list_id, "comfort")
+        self.assertTrue(case_rename["success"], case_rename)
+        renamed = await moment_tools.rename_rank_list(list_id, "Cozy Favorites")
+        self.assertTrue(renamed["success"], renamed)
+        self.assertEqual(renamed["list"]["name"], "Cozy Favorites")
+        self.assertFalse((await moment_tools.rename_rank_list(list_id, "   "))["success"])
+        self.assertFalse((await moment_tools.rename_rank_list(999999, "Nope"))["success"])
+
+        # Remove item with undo, and removing absent item returns undo_token: None
+        removed = await moment_tools.remove_from_rank_list(list_id, "series", self.show.pk)
+        self.assertTrue(removed["success"], removed)
+        self.assertEqual(removed["list"]["item_count"], 0)
+        self.assertTrue(removed["undo_token"])
+
+        absent_remove = await moment_tools.remove_from_rank_list(list_id, "series", self.other.pk)
+        self.assertTrue(absent_remove["success"])
+        self.assertIsNone(absent_remove["undo_token"])
+
+        restored = await tools.undo_delete(removed["undo_token"])
+        self.assertTrue(restored["success"], restored)
+        after_undo = await moment_tools.list_rank_lists(kind="anime")
+        by_id = {rl["id"]: rl for rl in after_undo["lists"]}
+        self.assertEqual(by_id[list_id]["item_count"], 1)
+
     def test_tools_are_registered(self):
         names = {tool.name for tool in mcp_server._tool_manager.list_tools()}
         self.assertTrue(

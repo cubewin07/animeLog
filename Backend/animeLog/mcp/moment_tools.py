@@ -10,8 +10,8 @@ from typing import Any
 
 from asgiref.sync import sync_to_async
 from django.core.exceptions import ValidationError
-from django.db import transaction
-from django.db.models import Q
+from django.db import IntegrityError, transaction
+from django.db.models import Count, Q
 
 from animeLog.models import (
     AnimeMovie,
@@ -460,3 +460,135 @@ def remove_from_ranking(kind: str, target_type: str, target_id: int) -> dict[str
         "message": f"Removed from the {RankKind(rank_kind).label.lower()} ranking.",
         "undo_token": token,
     }
+
+
+def _rank_list_dict(rank_list: RankList) -> dict[str, Any]:
+    count = getattr(rank_list, "item_count", None)
+    return {
+        "id": rank_list.pk,
+        "name": rank_list.name,
+        "kind": SLUG_FOR_RANK_KIND[rank_list.kind],
+        "item_count": count if count is not None else rank_list.items.count(),
+    }
+
+
+@sync_to_async
+def list_rank_lists(kind: str | None = None) -> dict[str, Any]:
+    """
+    List the user's custom rank lists, with id, name, kind and item count.
+
+    Args:
+        kind: Optional filter ('anime', 'scene', 'line', 'character-moment' or 'character').
+    """
+    queryset = RankList.objects.annotate(item_count=Count("items"))
+    if kind:
+        try:
+            rank_kind = _rank_kind(kind)
+        except ValidationError as exc:
+            return _error(exc)
+        queryset = queryset.filter(kind=rank_kind)
+    return {"success": True, "lists": [_rank_list_dict(rl) for rl in queryset]}
+
+
+@sync_to_async
+def create_rank_list(kind: str, name: str) -> dict[str, Any]:
+    """
+    Create a custom rank list (e.g. 'Comfort shows' or 'Leaders'). Names are unique per kind.
+
+    Args:
+        kind: 'anime', 'scene', 'line', 'character-moment' or 'character'.
+        name: Name for the list.
+    """
+    try:
+        rank_kind = _rank_kind(kind)
+    except ValidationError as exc:
+        return _error(exc)
+    clean_name = (name or "").strip()
+    if not clean_name:
+        return {"success": False, "error": "List name cannot be empty."}
+    if RankList.objects.filter(kind=rank_kind, name__iexact=clean_name).exists():
+        return {"success": False, "error": "You already have a list with that name."}
+    rank_list = RankList(kind=rank_kind, name=clean_name)
+    try:
+        rank_list.full_clean()
+        rank_list.save()
+    except ValidationError as exc:
+        return _error(exc)
+    except IntegrityError:
+        return {"success": False, "error": "You already have a list with that name."}
+    return {"success": True, "list": _rank_list_dict(rank_list)}
+
+
+@sync_to_async
+def rename_rank_list(list_id: int, name: str) -> dict[str, Any]:
+    """
+    Rename a custom rank list. Names are unique per kind.
+
+    Args:
+        list_id: ID of the RankList.
+        name: New name for the list.
+    """
+    try:
+        rank_list = RankList.objects.get(pk=list_id)
+    except RankList.DoesNotExist:
+        return {"success": False, "error": f"Rank list with ID {list_id} not found."}
+    clean_name = (name or "").strip()
+    if not clean_name:
+        return {"success": False, "error": "List name cannot be empty."}
+    if RankList.objects.filter(kind=rank_list.kind, name__iexact=clean_name).exclude(pk=rank_list.pk).exists():
+        return {"success": False, "error": "You already have a list with that name."}
+    rank_list.name = clean_name
+    try:
+        rank_list.full_clean()
+        rank_list.save(update_fields=["name"])
+    except ValidationError as exc:
+        return _error(exc)
+    except IntegrityError:
+        return {"success": False, "error": "You already have a list with that name."}
+    return {"success": True, "list": _rank_list_dict(rank_list)}
+
+
+@sync_to_async
+def add_to_rank_list(list_id: int, target_type: str, target_id: int) -> dict[str, Any]:
+    """
+    Add an item to a custom rank list. It appears in the list's slice in all-time order.
+
+    Args:
+        list_id: ID of the RankList.
+        target_type: 'series', 'season', 'movie' (anime lists), 'moment' or 'character'.
+        target_id: The item's ID.
+    """
+    try:
+        rank_list = RankList.objects.get(pk=list_id)
+    except RankList.DoesNotExist:
+        return {"success": False, "error": f"Rank list with ID {list_id} not found."}
+    try:
+        target = _target(target_type, target_id)
+        rankings.add_to_list(rank_list, target)
+    except ValidationError as exc:
+        return _error(exc)
+    return {"success": True, "list": _rank_list_dict(rank_list), "item": rank_target_ref(target)}
+
+
+@sync_to_async
+def remove_from_rank_list(list_id: int, target_type: str, target_id: int) -> dict[str, Any]:
+    """
+    Take an item off a custom rank list.
+    Returns an undo_token (None if it wasn't on the list) that can restore it for an hour via undo_delete.
+
+    Args:
+        list_id: ID of the RankList.
+        target_type: 'series', 'season', 'movie', 'moment' or 'character'.
+        target_id: The item's ID.
+    """
+    try:
+        rank_list = RankList.objects.get(pk=list_id)
+    except RankList.DoesNotExist:
+        return {"success": False, "error": f"Rank list with ID {list_id} not found."}
+    try:
+        target = _target(target_type, target_id)
+    except ValidationError as exc:
+        return _error(exc)
+    items = rankings.list_items_for(rank_list, target)
+    token = undo.delete_with_undo(items, label=f"{target} from {rank_list}") if items.exists() else None
+    return {"success": True, "list": _rank_list_dict(rank_list), "undo_token": token}
