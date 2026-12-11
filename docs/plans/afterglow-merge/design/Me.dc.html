@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Me</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&amp;family=Zen+Kaku+Gothic+New:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#ECE9E2}a:hover{color:#fff}
+</style>
+</helmet>
+<div style="background: #0E0F12; color: #ECE9E2; font-family: 'Zen Kaku Gothic New', system-ui, sans-serif; min-height: 100%; padding: 34px 4vw 96px; box-sizing: border-box">
+<div style="max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 44px">
+
+<div style="display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-end; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 10px; flex: 1 1 480px; min-width: 0">
+<h1 style="margin: 0; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 44px; line-height: 1.1">Me</h1>
+<div style="display: flex; align-items: baseline; gap: 14px"><span style="font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 30px">Level 12 · Otaku</span><span style="font-size: 15px; color: #A29E95">3,420 XP · 280 to Critic</span></div>
+<div role="img" aria-label="XP to the next level: 92 percent" style="height: 8px; background: #2A2C33; border-radius: 1px; max-width: 520px"><div style="width: 92%; height: 100%; background: #ECE9E2; border-radius: 1px"></div></div>
+</div>
+<div style="display: flex; gap: 10px">
+<a href="Recap.dc.html" style="height: 46px; box-sizing: border-box; padding: 0 18px; border-radius: 3px; background: #ECE9E2; color: #111214; text-decoration: none; font-weight: 700; font-size: 15px; display: inline-flex; align-items: center">Your 2026 recap</a>
+<a href="#" style="height: 46px; box-sizing: border-box; padding: 0 16px; border: 1px solid #43474F; border-radius: 3px; text-decoration: none; font-size: 14px; color: #A29E95; display: inline-flex; align-items: center">Turn XP off in Settings</a>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1px; background: #2A2C33; border: 1px solid #2A2C33; border-radius: 4px; overflow: hidden">
+<div style="background: #121316; padding: 20px; display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 30px">186</span><span style="font-size: 14px; color: #A29E95">episodes</span></div>
+<div style="background: #121316; padding: 20px; display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 30px">74 h</span><span style="font-size: 14px; color: #A29E95">watched, about</span></div>
+<div style="background: #121316; padding: 20px; display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 30px">9 days</span><span style="font-size: 14px; color: #A29E95">streak, 1 rest day forgiven</span></div>
+<div style="background: #121316; padding: 20px; display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 30px; color: #8CB0EC">12</span><span style="font-size: 14px; color: #A29E95">scenes</span></div>
+<div style="background: #121316; padding: 20px; display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 30px; color: #FF6D60">7</span><span style="font-size: 14px; color: #A29E95">lines</span></div>
+<div style="background: #121316; padding: 20px; display: flex; flex-direction: column; gap: 4px"><span style="font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 30px; color: #E5A955">5</span><span style="font-size: 14px; color: #A29E95">characters</span></div>
+</div>
+
+<section style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 24px">Last 26 weeks</h2><span style="font-size: 14px; color: #A29E95">Any episode, moment or note counts</span></div>
+<div role="img" aria-label="Activity calendar for the last 26 weeks" style="display: grid; grid-template-rows: repeat(7, 16px); grid-auto-flow: column; grid-auto-columns: 16px; gap: 4px; overflow-x: auto">
+<sc-for list="{{cells}}" as="d" hint-placeholder-count="182">
+<span style="width: 16px; height: 16px; border-radius: 2px; background: {{d.c}}"></span>
+</sc-for>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 44px">
+<section style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 24px">How you score</h2>
+<div style="display: flex; align-items: flex-end; gap: 8px; height: 140px; border-bottom: 1px solid #43474F">
+<sc-for list="{{bars}}" as="b" hint-placeholder-count="10">
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%"><span style="font-size: 12px; color: #A29E95">{{b.label}}</span><div style="width: 100%; height: {{b.h}}px; background: #ECE9E2; border-radius: 1px 1px 0 0"></div></div>
+</sc-for>
+</div>
+<div style="display: flex; gap: 8px; font-size: 12px; color: #A29E95"><sc-for list="{{bars}}" as="b" hint-placeholder-count="10"><span style="flex: 1; text-align: center">{{b.n}}</span></sc-for></div>
+<p style="margin: 0; font-size: 14px; color: #A29E95">You only score 9s and 10s. Your all-time ranking does the real sorting.</p>
+</section>
+<section style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 24px">Achievements</h2>
+<div style="display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #2A2C33"><span><b>Long runner</b><span style="color: #A29E95"> · 100 episodes</span></span><span style="color: #A29E95">Earned</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #2A2C33"><span><b>Every episode counts</b><span style="color: #A29E95"> · a note on each one of a season</span></span><span style="color: #A29E95">Earned</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #2A2C33"><span><b>Quotable</b><span style="color: #A29E95"> · save 25 lines</span></span><span style="font-variant-numeric: tabular-nums">7 / 25</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #2A2C33; border-bottom: 1px solid #2A2C33"><span><b>Changed my mind</b><span style="color: #A29E95"> · a rewatch 2 points off</span></span><span style="color: #A29E95">Not yet</span></div>
+</div>
+</section>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+renderVals() {
+const shades = ['#1B1C21', '#3A4A5E', '#6E8FB5', '#B9D2EA'];
+const cells = Array.from({ length: 182 }, (_, i) => {
+const v = (i * 37 + (i % 7) * 11 + Math.floor(i / 7) * 5) % 10;
+const lvl = i > 170 ? 3 : v < 4 ? 0 : v < 7 ? 1 : v < 9 ? 2 : 3;
+return { c: shades[lvl] };
+});
+const counts = [0, 0, 0, 0, 0, 0, 0, 0, 4, 5];
+const bars = counts.map((n, i) => ({ n: i + 1, h: n * 22, label: n ? String(n) : '' }));
+return { cells, bars };
+}
+}
+</script>
+</body>
+</html>
