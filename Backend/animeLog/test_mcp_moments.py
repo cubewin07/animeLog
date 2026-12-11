@@ -242,6 +242,24 @@ class MomentMCPToolTests(TestCase):
 
     def test_tools_are_registered(self):
         names = {tool.name for tool in mcp_server._tool_manager.list_tools()}
-        self.assertTrue(
-            {"add_moment", "start_watch_session", "finish_watch_session", "get_ranking", "place_in_ranking"} <= names
-        )
+        expected = {
+            "add_moment",
+            "update_moment",
+            "list_moments",
+            "start_watch_session",
+            "get_current_watch_session",
+            "finish_watch_session",
+            "get_ranking",
+            "place_in_ranking",
+            "remove_from_ranking",
+            "list_rank_lists",
+            "create_rank_list",
+            "rename_rank_list",
+            "add_to_rank_list",
+            "remove_from_rank_list",
+            "delete_journal_entry",
+            "undo_delete",
+            "export_journal_backup",
+        }
+        self.assertTrue(expected <= names, expected - names)
+        self.assertEqual(len(names), 39)

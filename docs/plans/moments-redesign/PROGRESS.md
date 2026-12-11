@@ -117,6 +117,7 @@ Last updated: 2026-12-08. Full plan: [README.md](./README.md). Design spec: [DES
 - [x] **Visual tests:** 19 screenshots (`npm run e2e:visual`): 7 screens in light and dark, 5 on a phone. macOS only, since fonts differ elsewhere
 - [x] Checked on a copy of your database: migrated to 0015, deleted Attack on Titan's Season 2 and brought it back with Undo (same id, dates, score and studio)
 - [x] Tests: backend 196 passing; frontend 97 unit tests; 15 end-to-end flows; 19 screenshots; typecheck, lint and build clean
+- [x] **MCP server (v1.2.0, 39 tools):** undoable `delete_journal_entry` (with `moment` and `rank_list`) + `undo_delete`, undoable `remove_from_ranking`, `update_moment`, rank-list tools (`list_rank_lists`, `create_rank_list`, `rename_rank_list`, `add_to_rank_list`, `remove_from_rank_list`), and `export_journal_backup` (version 2.0 JSON shared with `/api/export/`)
 - [ ] Empty, loading and error states weren't audited one by one. Every read already goes through `<Async>` (Stage 4), and the end-to-end tests cover the empty journal
 
 ## Notes for Stage 8

@@ -17,11 +17,15 @@ mcp_server = MCPServer(
         "and life lessons learned from watching anime. "
         "Help the user log franchises, record seasons and movies, update watching progress, "
         "save memorable quotes and lessons in notes, record rewatch passes, and catalog favorite characters. "
-        "Save scenes, lines and character moments with add_moment, run the episode clock with "
-        "start_watch_session / finish_watch_session, and keep rankings with get_ranking / place_in_ranking. "
+        "Save and edit scenes, lines and character moments with add_moment / update_moment, "
+        "run the episode clock with start_watch_session / finish_watch_session, "
+        "keep rankings and custom lists with get_ranking / place_in_ranking and the rank-list tools "
+        "(list_rank_lists, create_rank_list, rename_rank_list, add_to_rank_list, remove_from_rank_list), "
+        "undo recent deletes or removals for an hour with undo_delete, "
+        "and export a full JSON backup with export_journal_backup. "
         "Always search first if you are unsure if a series already exists."
     ),
-    version="1.1.0",
+    version="1.2.0",
 )
 
 # ---------------------------------------------------------------------------
@@ -41,6 +45,7 @@ mcp_server.add_tool(tools.lookup_external_metadata)
 mcp_server.add_tool(tools.smart_log_anime)
 mcp_server.add_tool(tools.get_taste_and_lessons_synthesis)
 mcp_server.add_tool(tools.export_journal_markdown)
+mcp_server.add_tool(tools.export_journal_backup)
 
 # Anime Franchises & Progress
 mcp_server.add_tool(tools.log_anime_series)
@@ -58,11 +63,13 @@ mcp_server.add_tool(tools.update_rewatch)
 mcp_server.add_tool(tools.add_favorite_character)
 mcp_server.add_tool(tools.update_favorite_character)
 
-# Unified Deletion
+# Unified Deletion & Undo
 mcp_server.add_tool(tools.delete_journal_entry)
+mcp_server.add_tool(tools.undo_delete)
 
-# Moments, the episode clock and rankings
+# Moments, the episode clock, rankings and rank lists
 mcp_server.add_tool(moment_tools.add_moment)
+mcp_server.add_tool(moment_tools.update_moment)
 mcp_server.add_tool(moment_tools.list_moments)
 mcp_server.add_tool(moment_tools.start_watch_session)
 mcp_server.add_tool(moment_tools.get_current_watch_session)
@@ -70,6 +77,11 @@ mcp_server.add_tool(moment_tools.finish_watch_session)
 mcp_server.add_tool(moment_tools.get_ranking)
 mcp_server.add_tool(moment_tools.place_in_ranking)
 mcp_server.add_tool(moment_tools.remove_from_ranking)
+mcp_server.add_tool(moment_tools.list_rank_lists)
+mcp_server.add_tool(moment_tools.create_rank_list)
+mcp_server.add_tool(moment_tools.rename_rank_list)
+mcp_server.add_tool(moment_tools.add_to_rank_list)
+mcp_server.add_tool(moment_tools.remove_from_rank_list)
 
 # ---------------------------------------------------------------------------
 # Register Resources
