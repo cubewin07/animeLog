@@ -167,6 +167,65 @@ def add_moment(
 
 
 @sync_to_async
+def update_moment(
+    moment_id: int,
+    text: str | None = None,
+    why: str | None = None,
+    kind: str | None = None,
+    episode_number: int | None = None,
+    timestamp_seconds: int | None = None,
+    characters: list[str] | None = None,
+    image_ids: list[int] | None = None,
+) -> dict[str, Any]:
+    """
+    Update an existing moment. Only the fields you pass are changed.
+    Changing kind removes the moment from its old ranking (it stays under Not ranked yet for the new kind).
+
+    Args:
+        moment_id: ID of the Moment to update.
+        text: New text for the scene, line, or character moment.
+        why: New explanation of why it matters.
+        kind: 'scene', 'line' or 'character'.
+        episode_number: Episode number.
+        timestamp_seconds: Time in the episode or movie, in seconds.
+        characters: Character names to replace the moment's tagged characters (known names match, new names are created).
+        image_ids: Ordered image IDs to replace the moment's images (pass [] to clear).
+    """
+    try:
+        moment = Moment.objects.select_related("series", "season", "movie").get(pk=moment_id)
+    except Moment.DoesNotExist:
+        return {"success": False, "error": f"Moment with ID {moment_id} not found."}
+
+    previous_kind = moment.kind
+    if text is not None:
+        moment.text = text.strip()
+    if why is not None:
+        moment.why = why.strip()
+    if kind is not None:
+        moment.kind = MOMENT_KIND_ALIASES.get(kind.lower().strip(), kind.upper().strip())
+    if episode_number is not None:
+        moment.episode_number = episode_number
+    if timestamp_seconds is not None:
+        moment.timestamp_seconds = timestamp_seconds
+
+    images = None
+    if image_ids is not None:
+        found_images = {i.pk: i for i in Image.objects.filter(pk__in=image_ids)}
+        missing = [pk for pk in image_ids if pk not in found_images]
+        if missing:
+            return {"success": False, "error": f"Images not found: {sorted(set(missing))}."}
+        images = [found_images[pk] for pk in dict.fromkeys(image_ids)]
+
+    try:
+        with transaction.atomic():
+            people = resolve_characters(moment.series, (), characters) if characters is not None else None
+            save_moment(moment, characters=people, images=images, previous_kind=previous_kind)
+    except ValidationError as exc:
+        return _error(exc)
+    return {"success": True, "moment": _moment_dict(moment)}
+
+
+@sync_to_async
 def list_moments(
     series_id: int | None = None,
     kind: str | None = None,

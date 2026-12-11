@@ -1,3 +1,4 @@
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 
 from animeLog.mcp import moment_tools, tools
@@ -10,8 +11,12 @@ from animeLog.models import (
     EpisodeNote,
     FavoriteCharacter,
     Genre,
+    Image,
     Moment,
+    RankKind,
 )
+from animeLog.services import rankings
+from animeLog.test_moments import GIF, LOCAL_MEDIA
 
 
 class MomentMCPToolTests(TestCase):
@@ -51,6 +56,70 @@ class MomentMCPToolTests(TestCase):
         self.assertEqual([m["text"] for m in res["moments"]], ["The microwave."])
         res = await moment_tools.list_moments(query="tuturu")
         self.assertEqual(len(res["moments"]), 1)
+
+    @LOCAL_MEDIA
+    async def test_update_moment(self):
+        img_a = await Image.objects.acreate(file=SimpleUploadedFile("a.gif", GIF, content_type="image/gif"))
+        img_b = await Image.objects.acreate(file=SimpleUploadedFile("b.gif", GIF, content_type="image/gif"))
+        created = await moment_tools.add_moment(
+            series_id=self.show.pk,
+            kind="line",
+            text="El Psy Kongroo.",
+            season_id=self.season.pk,
+            episode_number=1,
+            why="Signature phrase.",
+            characters=["Okabe"],
+            image_ids=[img_a.pk, img_b.pk],
+        )
+        moment_id = created["moment"]["id"]
+
+        # Partial update leaves untouched fields unchanged
+        partial = await moment_tools.update_moment(
+            moment_id=moment_id,
+            why="Updated meaning.",
+            timestamp_seconds=95,
+        )
+        self.assertTrue(partial["success"], partial)
+        self.assertEqual(partial["moment"]["text"], "El Psy Kongroo.")
+        self.assertEqual(partial["moment"]["why"], "Updated meaning.")
+        self.assertEqual(partial["moment"]["episode_number"], 1)
+        self.assertEqual(partial["moment"]["timestamp_seconds"], 95)
+        self.assertEqual(partial["moment"]["characters"], ["Rintaro Okabe"])
+        self.assertEqual(partial["moment"]["image_ids"], [img_a.pk, img_b.pk])
+
+        # Reordering images, clearing images, and replacing characters
+        reordered = await moment_tools.update_moment(
+            moment_id=moment_id,
+            characters=["Okabe", "Kurisu"],
+            image_ids=[img_b.pk, img_a.pk],
+        )
+        self.assertTrue(reordered["success"], reordered)
+        self.assertEqual(sorted(reordered["moment"]["characters"]), ["Kurisu", "Rintaro Okabe"])
+        self.assertEqual(reordered["moment"]["image_ids"], [img_b.pk, img_a.pk])
+
+        cleared = await moment_tools.update_moment(moment_id=moment_id, image_ids=[])
+        self.assertTrue(cleared["success"], cleared)
+        self.assertEqual(cleared["moment"]["image_ids"], [])
+
+        # Kind change unranks from old ranking
+        await moment_tools.place_in_ranking("line", "moment", moment_id)
+        ranked_before = await moment_tools.get_ranking("line")
+        self.assertEqual(len(ranked_before["entries"]), 1)
+
+        changed_kind = await moment_tools.update_moment(moment_id=moment_id, kind="scene")
+        self.assertTrue(changed_kind["success"], changed_kind)
+        self.assertEqual(changed_kind["moment"]["kind"], "SCENE")
+        ranked_after = await moment_tools.get_ranking("line")
+        self.assertEqual(ranked_after["entries"], [])
+
+        # Validation & error cases
+        self.assertFalse((await moment_tools.update_moment(moment_id=999999, text="x"))["success"])
+        self.assertFalse((await moment_tools.update_moment(moment_id=moment_id, text="   "))["success"])
+        self.assertFalse((await moment_tools.update_moment(moment_id=moment_id, kind="quote"))["success"])
+        self.assertFalse((await moment_tools.update_moment(moment_id=moment_id, episode_number=99))["success"])
+        missing_img = await moment_tools.update_moment(moment_id=moment_id, image_ids=[999])
+        self.assertFalse(missing_img["success"])
+        self.assertIn("999", missing_img["error"])
 
     async def test_session_flow(self):
         res = await moment_tools.start_watch_session(season_id=self.season.pk)
