@@ -29,7 +29,7 @@ Shipped:
 - DRF ViewSets & REST API under `/api/` (series, seasons, movies — including atomic `/seasons/{id}/progress/` and `/movies/{id}/progress/` — rewatches, characters, episode-notes, images, folders, activity, stats, lookup, export, import).
 - Streamable HTTP MCP Server (`Backend/animeLog/mcp/`, v1.2.0) with 39 tools (14 for moments, sessions, rankings and rank lists in `moment_tools.py`, plus undoable deletes, `undo_delete`, and `export_journal_backup` in `tools.py`), 5 resources, 5 prompts.
 - Cloudinary media integration & local image fallback.
-- Full automated test suite (201 passing tests under `python manage.py test animeLog`). Redesign tests live in `test_moments*.py`, `test_sessions*.py`, `test_rankings*.py`, `test_gallery_api.py`, `test_search_api.py`, `test_mcp_moments.py`, `test_undo.py` and `test_backup.py`.
+- Full automated test suite (206 passing tests under `python manage.py test animeLog`). Redesign tests live in `test_moments*.py`, `test_sessions*.py`, `test_rankings*.py`, `test_gallery_api.py`, `test_search_api.py`, `test_mcp_moments.py`, `test_undo.py` and `test_backup.py`.
 
 ## Domain rules
 
