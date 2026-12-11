@@ -458,7 +458,6 @@ class AnimeLogAPITests(JournalAPIFixtureMixin, APITestCase):
             "status": "PLAN_TO_WATCH",
             "progress_minutes": 0,
             "total_minutes": 110,
-            "rating": 9,
             "notes": "Standalone film.",
             "studios": [self.studio_madhouse.id],
         }
@@ -1512,6 +1511,171 @@ class ActivityEventAPITests(JournalAPIFixtureMixin, APITestCase):
             ActivityEvent.objects.filter(target_type="season", target_id=s3["id"]).values_list("kind", "delta")
         )
         self.assertIn((ActivityKind.EPISODE_PROGRESS, 20), s3_events)
+
+    def test_add_show_with_each_of_the_five_statuses_and_bad_combinations(self):
+        today = str(date.today())
+
+        # WATCHING keeps explicit progress
+        res_watching = self.client.post(
+            "/api/series/",
+            {
+                "title": "Vinland Saga",
+                "initial_season": {
+                    "title": "Season 1",
+                    "season_number": 1,
+                    "status": AnimeStatus.WATCHING,
+                    "progress": 4,
+                    "total_episodes": 24,
+                },
+            },
+            format="json",
+        )
+        self.assertEqual(res_watching.status_code, status.HTTP_201_CREATED, res_watching.data)
+        self.assertEqual(res_watching.data["seasons"][0]["status"], AnimeStatus.WATCHING)
+        self.assertEqual(res_watching.data["seasons"][0]["progress"], 4)
+
+        # COMPLETED completes progress to total_episodes and sets finish_date to today
+        res_completed = self.client.post(
+            "/api/series/",
+            {
+                "title": "Odd Taxi",
+                "initial_season": {
+                    "title": "Season 1",
+                    "season_number": 1,
+                    "status": AnimeStatus.COMPLETED,
+                    "rating": 9,
+                    "total_episodes": 13,
+                },
+            },
+            format="json",
+        )
+        self.assertEqual(res_completed.status_code, status.HTTP_201_CREATED, res_completed.data)
+        s_comp = res_completed.data["seasons"][0]
+        self.assertEqual(s_comp["status"], AnimeStatus.COMPLETED)
+        self.assertEqual(s_comp["progress"], 13)
+        self.assertEqual(s_comp["rating"], 9)
+        self.assertEqual(s_comp["finish_date"], today)
+
+        # COMPLETED movie also fills progress_minutes and finish_date
+        res_movie_done = self.client.post(
+            "/api/movies/",
+            {
+                "series": self.series.id,
+                "title": "Completed Film",
+                "status": AnimeStatus.COMPLETED,
+                "total_minutes": 115,
+                "rating": 8,
+            },
+            format="json",
+        )
+        self.assertEqual(res_movie_done.status_code, status.HTTP_201_CREATED, res_movie_done.data)
+        self.assertEqual(res_movie_done.data["progress_minutes"], 115)
+        self.assertEqual(res_movie_done.data["finish_date"], today)
+
+        # PLAN_TO_WATCH keeps progress 0 and no start_date / finish_date / rating
+        res_plan = self.client.post(
+            "/api/series/",
+            {
+                "title": "Orb",
+                "initial_season": {
+                    "title": "Season 1",
+                    "season_number": 1,
+                    "status": AnimeStatus.PLAN_TO_WATCH,
+                    "progress": 0,
+                    "total_episodes": 25,
+                },
+            },
+            format="json",
+        )
+        self.assertEqual(res_plan.status_code, status.HTTP_201_CREATED, res_plan.data)
+        s_plan = res_plan.data["seasons"][0]
+        self.assertEqual(s_plan["status"], AnimeStatus.PLAN_TO_WATCH)
+        self.assertEqual(s_plan["progress"], 0)
+        self.assertIsNone(s_plan["start_date"])
+        self.assertIsNone(s_plan["finish_date"])
+        self.assertIsNone(s_plan["rating"])
+
+        # ON_HOLD and DROPPED keep whatever progress was sent
+        for st, prog in ((AnimeStatus.ON_HOLD, 5), (AnimeStatus.DROPPED, 3)):
+            res = self.client.post(
+                "/api/series/",
+                {
+                    "title": f"Show {st}",
+                    "initial_season": {
+                        "title": "Season 1",
+                        "season_number": 1,
+                        "status": st,
+                        "progress": prog,
+                        "total_episodes": 12,
+                    },
+                },
+                format="json",
+            )
+            self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+            self.assertEqual(res.data["seasons"][0]["status"], st)
+            self.assertEqual(res.data["seasons"][0]["progress"], prog)
+
+        # Bad combinations -> 400
+        bad_plan_score = self.client.post(
+            "/api/series/",
+            {
+                "title": "Bad Plan",
+                "initial_season": {
+                    "title": "Season 1",
+                    "season_number": 1,
+                    "status": AnimeStatus.PLAN_TO_WATCH,
+                    "progress": 0,
+                    "rating": 8,
+                },
+            },
+            format="json",
+        )
+        self.assertEqual(bad_plan_score.status_code, status.HTTP_400_BAD_REQUEST)
+
+        bad_movie_plan_score = self.client.post(
+            "/api/movies/",
+            {
+                "series": self.series.id,
+                "title": "Bad Plan Movie",
+                "status": AnimeStatus.PLAN_TO_WATCH,
+                "progress_minutes": 0,
+                "rating": 7,
+            },
+            format="json",
+        )
+        self.assertEqual(bad_movie_plan_score.status_code, status.HTTP_400_BAD_REQUEST)
+
+        bad_progress = self.client.post(
+            "/api/series/",
+            {
+                "title": "Too Far",
+                "initial_season": {
+                    "title": "Season 1",
+                    "season_number": 1,
+                    "status": AnimeStatus.WATCHING,
+                    "progress": 13,
+                    "total_episodes": 12,
+                },
+            },
+            format="json",
+        )
+        self.assertEqual(bad_progress.status_code, status.HTTP_400_BAD_REQUEST)
+
+        bad_rating = self.client.post(
+            "/api/series/",
+            {
+                "title": "Out of Range",
+                "initial_season": {
+                    "title": "Season 1",
+                    "season_number": 1,
+                    "status": AnimeStatus.COMPLETED,
+                    "total_episodes": 12,
+                    "rating": 11,
+                },
+            },
+            format="json",
+        )
+        self.assertEqual(bad_rating.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_season_and_movie_reopen_emit_completed_negative_delta(self):
         season = AnimeSeason.objects.create(
