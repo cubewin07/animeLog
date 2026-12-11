@@ -12,6 +12,7 @@ from datetime import date
 from typing import Any
 from asgiref.sync import sync_to_async
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
 
@@ -20,14 +21,18 @@ from animeLog.models import (
     AnimeSeason,
     AnimeSeries,
     AnimeStatus,
+    DeletedBatch,
     EpisodeNote,
     FavoriteCharacter,
     Folder,
     Genre,
     Image,
+    Moment,
+    RankList,
     Rewatch,
     Studio,
 )
+from animeLog.services import undo
 from animeLog.services.activity import (
     record_character_activity,
     record_episode_note_activity,
@@ -1071,10 +1076,11 @@ def update_favorite_character(
 def delete_journal_entry(target_type: str, target_id: int) -> dict[str, Any]:
     """
     Delete an entry from your journal by type and ID.
-    Supports: series, season, movie, episode_note, rewatch, character.
+    Supports: series, season, movie, episode_note, rewatch, character, moment, rank_list.
+    The delete can be undone for an hour by passing the returned undo_token to undo_delete.
 
     Args:
-        target_type: One of 'series', 'season', 'movie', 'episode_note', 'rewatch', 'character'
+        target_type: One of 'series', 'season', 'movie', 'episode_note', 'rewatch', 'character', 'moment', 'rank_list'
         target_id: ID of the record to delete
     """
     norm_type = target_type.lower().strip()
@@ -1085,6 +1091,8 @@ def delete_journal_entry(target_type: str, target_id: int) -> dict[str, Any]:
         "episode_note": EpisodeNote,
         "rewatch": Rewatch,
         "character": FavoriteCharacter,
+        "moment": Moment,
+        "rank_list": RankList,
     }
     if norm_type not in type_map:
         return {
@@ -1096,16 +1104,42 @@ def delete_journal_entry(target_type: str, target_id: int) -> dict[str, Any]:
     try:
         obj = model_cls.objects.get(pk=target_id)
         name = str(obj)
-        obj.delete()
+        token = undo.delete_with_undo([obj], label=f"{obj._meta.verbose_name}: {obj}")
         return {
             "success": True,
             "message": f"Successfully deleted {norm_type} '{name}' (ID: {target_id}).",
+            "undo_token": token,
         }
     except model_cls.DoesNotExist:
         return {
             "success": False,
             "error": f"{norm_type} with ID {target_id} not found.",
         }
+
+
+@sync_to_async
+def undo_delete(undo_token: str) -> dict[str, Any]:
+    """
+    Undo a recent delete or removal, putting back everything removed with its original IDs.
+    Tokens come from delete_journal_entry, remove_from_ranking, or remove_from_rank_list and last for an hour.
+
+    Args:
+        undo_token: Token returned by a recent delete or removal tool.
+    """
+    try:
+        batch = undo.restore(undo_token)
+    except (DeletedBatch.DoesNotExist, DjangoValidationError):
+        return {"success": False, "error": "It's too late to undo that."}
+    except undo.CannotRestore:
+        return {
+            "success": False,
+            "error": "That can't come back: something it belonged to is gone, or something new took its place.",
+        }
+    return {
+        "success": True,
+        "restored": batch.label,
+        "message": f"Restored {batch.label}.",
+    }
 
 
 @sync_to_async

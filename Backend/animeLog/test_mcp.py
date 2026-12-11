@@ -1,12 +1,19 @@
+from datetime import timedelta
 from django.test import TestCase
+from django.utils import timezone
 from animeLog.models import (
     AnimeMovie,
     AnimeSeason,
     AnimeSeries,
     AnimeStatus,
+    DeletedBatch,
     EpisodeNote,
     FavoriteCharacter,
     Genre,
+    Moment,
+    MomentKind,
+    RankKind,
+    RankList,
     Rewatch,
     Studio,
 )
@@ -272,6 +279,86 @@ class MCPToolsTestCase(TestCase):
         res = await tools.delete_journal_entry("book", 1)
         self.assertFalse(res["success"])
         self.assertIn("Invalid target_type", res["error"])
+
+    async def test_delete_series_with_seasons_and_moments_and_undo(self):
+        s_res = await tools.log_anime_series(title="Frieren", initial_season_episodes=28)
+        series_id = s_res["series_id"]
+        season_id = s_res["season_id"]
+        s2_res = await tools.add_anime_season(series_id=series_id, title="Season 2", season_number=2)
+        season2_id = s2_res["season_id"]
+        moment = await Moment.objects.acreate(
+            series_id=series_id,
+            season_id=season_id,
+            kind=MomentKind.LINE,
+            episode_number=1,
+            text="Himmel the Hero.",
+        )
+        moment_id = moment.pk
+
+        del_res = await tools.delete_journal_entry("series", series_id)
+        self.assertTrue(del_res["success"], del_res)
+        self.assertTrue(del_res["undo_token"])
+        self.assertFalse(await AnimeSeries.objects.filter(pk=series_id).aexists())
+        self.assertFalse(await AnimeSeason.objects.filter(pk__in=[season_id, season2_id]).aexists())
+        self.assertFalse(await Moment.objects.filter(pk=moment_id).aexists())
+
+        undo_res = await tools.undo_delete(del_res["undo_token"])
+        self.assertTrue(undo_res["success"], undo_res)
+        self.assertTrue(await AnimeSeries.objects.filter(pk=series_id).aexists())
+        self.assertTrue(await AnimeSeason.objects.filter(pk=season_id).aexists())
+        self.assertTrue(await AnimeSeason.objects.filter(pk=season2_id).aexists())
+        restored_moment = await Moment.objects.aget(pk=moment_id)
+        self.assertEqual(restored_moment.series_id, series_id)
+        self.assertEqual(restored_moment.season_id, season_id)
+        self.assertEqual(restored_moment.text, "Himmel the Hero.")
+
+        # Reusing the same token fails cleanly
+        again = await tools.undo_delete(del_res["undo_token"])
+        self.assertFalse(again["success"])
+        self.assertIn("too late", again["error"].lower())
+
+    async def test_delete_moment_and_rank_list_with_undo_and_bad_tokens(self):
+        series = await AnimeSeries.objects.acreate(title="Mushishi")
+        moment = await Moment.objects.acreate(series=series, kind=MomentKind.SCENE, text="River of light.")
+        rl = await RankList.objects.acreate(name="Comfort", kind=RankKind.ANIME)
+
+        m_del = await tools.delete_journal_entry("moment", moment.pk)
+        self.assertTrue(m_del["success"], m_del)
+        self.assertFalse(await Moment.objects.filter(pk=moment.pk).aexists())
+        m_undo = await tools.undo_delete(m_del["undo_token"])
+        self.assertTrue(m_undo["success"], m_undo)
+        self.assertTrue(await Moment.objects.filter(pk=moment.pk).aexists())
+
+        rl_del = await tools.delete_journal_entry("rank_list", rl.pk)
+        self.assertTrue(rl_del["success"], rl_del)
+        self.assertFalse(await RankList.objects.filter(pk=rl.pk).aexists())
+        rl_undo = await tools.undo_delete(rl_del["undo_token"])
+        self.assertTrue(rl_undo["success"], rl_undo)
+        self.assertTrue(await RankList.objects.filter(pk=rl.pk).aexists())
+
+        # Bad and malformed tokens
+        bad_uuid = await tools.undo_delete("00000000-0000-0000-0000-000000000000")
+        self.assertFalse(bad_uuid["success"])
+        self.assertIn("too late", bad_uuid["error"].lower())
+
+        malformed = await tools.undo_delete("not-a-token")
+        self.assertFalse(malformed["success"])
+        self.assertIn("too late", malformed["error"].lower())
+
+        # Expired token
+        m_del2 = await tools.delete_journal_entry("moment", moment.pk)
+        await DeletedBatch.objects.aupdate(created_at=timezone.now() - timedelta(hours=2))
+        expired = await tools.undo_delete(m_del2["undo_token"])
+        self.assertFalse(expired["success"])
+        self.assertIn("too late", expired["error"].lower())
+
+        # CannotRestore when parent is gone
+        moment2 = await Moment.objects.acreate(series=series, kind=MomentKind.SCENE, text="Mountain path.")
+        m2_del = await tools.delete_journal_entry("moment", moment2.pk)
+        await tools.delete_journal_entry("series", series.pk)
+        conflict = await tools.undo_delete(m2_del["undo_token"])
+        self.assertFalse(conflict["success"])
+        self.assertIn("can't come back", conflict["error"].lower())
 
     from unittest.mock import patch
 
