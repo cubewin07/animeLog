@@ -6,7 +6,7 @@ import { describeError } from '../api/http';
 import type { LoggedSession, Moment, MomentKind, Series, WatchSession } from '../api/types';
 import { isCompletedWatch } from '../data/episodeLog';
 import { findRelease, type Release } from '../data/library';
-import { keepSession, refreshAfterSession, useClock } from '../data/sessions';
+import { keepSession, refreshAfterSession, useClock, useStartWatching } from '../data/sessions';
 import { useApi } from '../data/useApi';
 import { AddButtons } from '../moments/AddButtons';
 import type { NewMomentContext } from '../moments/draft';
@@ -216,16 +216,25 @@ function OpenSession({
 /** A finished episode you come back to: its score, thought and moments. */
 function SavedEpisode({
   session,
+  release,
   logged,
   onUndone,
   onDismiss,
 }: {
   session: WatchSession;
+  release?: Release;
   logged?: LoggedSession | null;
   onUndone?: () => void;
   onDismiss?: () => void;
 }) {
   const opener = useMomentOpener();
+  const { start, starting } = useStartWatching();
+  // Just finished an episode with more to go: the next one is one click away.
+  const total = release?.type === 'season' ? release.season.total_episodes : null;
+  const next =
+    logged && release?.type === 'season' && session.episode_number && (!total || session.episode_number < total)
+      ? session.episode_number + 1
+      : null;
   const what = session.episode_number ? `Episode ${session.episode_number}` : session.release_title;
   const when = session.finished_at
     ? new Date(session.finished_at).toLocaleDateString(undefined, { dateStyle: 'long' })
@@ -258,6 +267,23 @@ function SavedEpisode({
             })
           }
         />
+      )}
+      {logged && (
+        <p className="actions watch-next">
+          {next && release?.type === 'season' && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={starting}
+              onClick={() => void start({ season: release.season.id, episode_number: next })}
+            >
+              Watch episode {next} with clock
+            </button>
+          )}
+          <Link className={next ? 'btn btn-quiet' : 'btn'} to="/">
+            Back to Watching
+          </Link>
+        </p>
       )}
       <h2>Moments</h2>
       <EpisodeMoments session={session} onOpen={opener.open} />
@@ -310,6 +336,7 @@ export function WatchPage() {
   return (
     <SavedEpisode
       session={data}
+      release={release}
       logged={justLogged?.id === data.id ? justLogged : null}
       onUndone={() => {
         setJustLogged(null);
