@@ -34,7 +34,7 @@ export function useCaptureKeys() {
     if (pathname.startsWith('/watch/') || isOpen) return;
 
     const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (isTyping(event.target)) return;
       if (document.querySelector('dialog[open]')) return;
 
@@ -53,7 +53,7 @@ export function useCaptureKeys() {
       });
 
       if (!target) {
-        toast('Open a show first to add a moment');
+        toast('Start watching a show to capture a moment');
         return;
       }
 
