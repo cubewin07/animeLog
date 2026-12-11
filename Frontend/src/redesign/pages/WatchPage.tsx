@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, paths } from '../api/endpoints';
 import { describeError } from '../api/http';
-import type { Moment, MomentKind, Series, WatchSession } from '../api/types';
-import { COMPLETED, findRelease, nextEpisode, releaseOf, type Release } from '../data/library';
-import { keepSession, refreshAfterSession, useClock, useStartWatching } from '../data/sessions';
+import type { LoggedSession, Moment, MomentKind, Series, WatchSession } from '../api/types';
+import { isCompletedWatch } from '../data/episodeLog';
+import { findRelease, type Release } from '../data/library';
+import { keepSession, refreshAfterSession, useClock } from '../data/sessions';
 import { useApi } from '../data/useApi';
 import { AddButtons } from '../moments/AddButtons';
 import type { NewMomentContext } from '../moments/draft';
 import { useMomentOpener } from '../moments/useMomentOpener';
+import { EpisodeLoggedBar } from '../ui/EpisodeLoggedBar';
 import { formatTimestamp } from '../ui/format';
 import { isTyping } from '../ui/keys';
 import { MomentCard, MomentGrid } from '../ui/MomentCard';
@@ -42,77 +44,17 @@ function EpisodeMoments({ session, onOpen }: { session: WatchSession; onOpen: (m
   );
 }
 
-function FinishPanel({
+function OpenSession({
   session,
-  onCancel,
+  release,
   onFinished,
 }: {
   session: WatchSession;
-  onCancel: () => void;
-  onFinished: (session: WatchSession, completed: boolean) => Promise<void>;
+  release: Release | undefined;
+  onFinished: (done: LoggedSession) => void;
 }) {
-  const [score, setScore] = useState<number | null>(null);
-  const [thought, setThought] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
-  const what = session.episode_number ? `Episode ${session.episode_number}` : session.release_title;
-
-  const save = async () => {
-    setSaving(true);
-    setFailure(null);
-    try {
-      const finished = await api.sessions.finish(session.id, { episode_score: score, thought });
-      await onFinished(finished, finished.completed_release);
-    } catch (error) {
-      setFailure(describeError(error));
-      setSaving(false);
-    }
-  };
-
-  return (
-    <section className="panel" aria-labelledby="finish-title">
-      <h2 id="finish-title" className="panel-title">
-        {what} done. How was it?
-      </h2>
-      <div className="rate" role="group" aria-label="Episode score, 1 to 10">
-        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-          <button key={n} type="button" aria-pressed={score === n} onClick={() => setScore(score === n ? null : n)}>
-            {n}
-          </button>
-        ))}
-      </div>
-      <label className="visually-hidden" htmlFor="finish-thought">
-        One thought about this episode
-      </label>
-      <textarea
-        id="finish-thought"
-        className="field"
-        rows={2}
-        placeholder="One thought about this episode (optional)"
-        value={thought}
-        onChange={(event) => setThought(event.target.value)}
-      />
-      {failure && (
-        <p role="alert" className="field-error">
-          {failure}
-        </p>
-      )}
-      <div className="actions">
-        <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void save()}>
-          {saving ? 'Saving…' : `Save ${what.toLowerCase()}`}
-        </button>
-        <button type="button" className="btn btn-quiet" onClick={onCancel}>
-          Keep watching
-        </button>
-      </div>
-    </section>
-  );
-}
-
-function OpenSession({ session, release }: { session: WatchSession; release: Release | undefined }) {
   const navigate = useNavigate();
   const toast = useToast();
-  const { start } = useStartWatching();
   const seconds = useClock(session);
   const opener = useMomentOpener();
   const [finishing, setFinishing] = useState(false);
@@ -172,25 +114,23 @@ function OpenSession({ session, release }: { session: WatchSession; release: Rel
     }
   };
 
-  const finished = async (done: WatchSession, completed: boolean) => {
-    if (completed) {
-      // Fetch the finished season first, so this page turns straight into "You finished …".
-      await refreshAfterSession();
+  const finishNow = async () => {
+    setFinishing(true);
+    try {
+      const done = await api.sessions.finish(session.id, {});
+      if (done.completed_release) {
+        // Fetch the finished season first, so this page turns straight into "You finished …".
+        await refreshAfterSession();
+        keepSession(done);
+        return;
+      }
       keepSession(done);
-      return;
+      void refreshAfterSession();
+      onFinished(done);
+    } catch (error) {
+      toast(describeError(error));
+      setFinishing(false);
     }
-    keepSession(done);
-    void refreshAfterSession();
-    const what = done.episode_number ? `Episode ${done.episode_number}` : done.release_title;
-    const next =
-      release?.type === 'season' ? nextEpisode({ ...release.season, progress: done.episode_number ?? 0 }) : null;
-    toast(
-      `${what} of ${done.series_title} saved`,
-      next !== null && release?.type === 'season'
-        ? { label: `Watch episode ${next}`, run: () => void start({ season: release.season.id, episode_number: next }) }
-        : undefined
-    );
-    navigate('/');
   };
 
   return (
@@ -224,23 +164,22 @@ function OpenSession({ session, release }: { session: WatchSession; release: Rel
             {formatTimestamp(seconds)}
           </div>
           <div className="actions">
-            <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => void toggle()}>
+            <button type="button" className="btn btn-quiet" disabled={busy || finishing} onClick={() => void toggle()}>
               {session.is_running ? 'Pause' : 'Resume'}
             </button>
-            {!finishing && (
-              <button type="button" className="btn btn-watch" onClick={() => setFinishing(true)}>
-                Finish {episode ? 'episode' : 'movie'}
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn btn-watch"
+              disabled={busy || finishing}
+              onClick={() => void finishNow()}
+            >
+              {finishing ? 'Finishing…' : `Finish ${episode ? 'episode' : 'movie'}`}
+            </button>
           </div>
         </div>
       </section>
 
-      {finishing ? (
-        <FinishPanel session={session} onCancel={() => setFinishing(false)} onFinished={finished} />
-      ) : (
-        <AddButtons onAdd={add} keys />
-      )}
+      <AddButtons onAdd={add} keys />
 
       <EpisodeMoments session={session} onOpen={opener.open} />
       <p className="dim session-note">
@@ -250,7 +189,7 @@ function OpenSession({ session, release }: { session: WatchSession; release: Rel
         {confirmDiscard ? (
           <span className="actions">
             <span>Close this episode without saving a score? Moments you saved stay.</span>
-            <button type="button" className="btn" disabled={busy} onClick={() => void discard()}>
+            <button type="button" className="btn" disabled={busy || finishing} onClick={() => void discard()}>
               Yes, close it
             </button>
             <button type="button" className="btn btn-quiet" onClick={() => setConfirmDiscard(false)}>
@@ -258,7 +197,7 @@ function OpenSession({ session, release }: { session: WatchSession; release: Rel
             </button>
           </span>
         ) : (
-          <button type="button" className="btn btn-quiet" onClick={() => setConfirmDiscard(true)}>
+          <button type="button" className="btn btn-quiet" disabled={finishing} onClick={() => setConfirmDiscard(true)}>
             Close without saving
           </button>
         )}
@@ -269,7 +208,17 @@ function OpenSession({ session, release }: { session: WatchSession; release: Rel
 }
 
 /** A finished episode you come back to: its score, thought and moments. */
-function SavedEpisode({ session }: { session: WatchSession }) {
+function SavedEpisode({
+  session,
+  logged,
+  onUndone,
+  onDismiss,
+}: {
+  session: WatchSession;
+  logged?: LoggedSession | null;
+  onUndone?: () => void;
+  onDismiss?: () => void;
+}) {
   const opener = useMomentOpener();
   const what = session.episode_number ? `Episode ${session.episode_number}` : session.release_title;
   const when = session.finished_at
@@ -286,6 +235,24 @@ function SavedEpisode({ session }: { session: WatchSession }) {
         {session.episode_score ? ` · scored ${session.episode_score}` : ''}
       </p>
       {session.thought && <p className="quote">{session.thought}</p>}
+      {logged && onUndone && onDismiss && (
+        <EpisodeLoggedBar
+          key={logged.id}
+          session={logged}
+          onUndone={onUndone}
+          onDismiss={onDismiss}
+          onAddMoment={(kind) =>
+            opener.create({
+              kind,
+              series: session.series,
+              seriesTitle: session.series_title,
+              season: session.season,
+              movie: session.movie,
+              episode: session.episode_number,
+            })
+          }
+        />
+      )}
       <h2>Moments</h2>
       <EpisodeMoments session={session} onOpen={opener.open} />
       {opener.element}
@@ -296,6 +263,8 @@ function SavedEpisode({ session }: { session: WatchSession }) {
 /** /watch/:sessionId: the open episode, "You finished …" after the last one, or a saved episode. */
 export function WatchPage() {
   const { sessionId = '' } = useParams();
+  const navigate = useNavigate();
+  const [justLogged, setJustLogged] = useState<LoggedSession | null>(null);
   const session = useApi<WatchSession>(/^\d+$/.test(sessionId) ? paths.session(sessionId) : null);
   const show = useApi<Series>(session.data ? paths.oneSeries(session.data.series) : null);
 
@@ -320,7 +289,9 @@ export function WatchPage() {
   const release = show.data
     ? findRelease(show.data, data.season ? 'season' : 'movie', (data.season ?? data.movie) as number)
     : undefined;
-  if (!data.finished_at) return <OpenSession session={data} release={release} />;
+  if (!data.finished_at) {
+    return <OpenSession session={data} release={release} onFinished={setJustLogged} />;
+  }
   if (!show.data) {
     return (
       <main className="page">
@@ -328,8 +299,17 @@ export function WatchPage() {
       </main>
     );
   }
-  const total = release?.type === 'season' ? release.season.total_episodes : null;
-  const wasLast =
-    release && releaseOf(release).status === COMPLETED && (!data.episode_number || data.episode_number === total);
-  return wasLast && release ? <FinishedShow series={show.data} release={release} /> : <SavedEpisode session={data} />;
+  const wasLast = isCompletedWatch(data, release);
+  if (wasLast && release) return <FinishedShow series={show.data} release={release} />;
+  return (
+    <SavedEpisode
+      session={data}
+      logged={justLogged?.id === data.id ? justLogged : null}
+      onUndone={() => {
+        setJustLogged(null);
+        navigate('/');
+      }}
+      onDismiss={() => setJustLogged(null)}
+    />
+  );
 }
