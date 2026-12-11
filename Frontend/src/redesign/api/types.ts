@@ -203,6 +203,16 @@ export interface AnimeLookup {
   cover_url: string;
 }
 
+/** A character found on MyAnimeList (Jikan), as /api/lookup/?type=character returns it. */
+export interface CharacterLookup {
+  source: string;
+  source_id: number | null;
+  name: string;
+  name_kanji: string | null;
+  about: string;
+  portrait_url: string;
+}
+
 export interface Genre {
   id: number;
   name: string;

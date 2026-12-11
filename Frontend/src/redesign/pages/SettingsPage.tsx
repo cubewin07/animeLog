@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api/endpoints';
 import { describeError } from '../api/http';
 import { backupFileName, importSummary } from '../data/backup';
@@ -89,6 +90,14 @@ export function SettingsPage() {
           Shows your level and streak in the top bar and on Me. Turning this off keeps your watch counts, heatmap,
           scores, and recap visible.
         </p>
+      </section>
+
+      <section>
+        <h2>Pictures</h2>
+        <p className="dim">Look up covers and portraits on MyAnimeList for the shows and characters that have none.</p>
+        <Link className="btn" to="/settings/find-art">
+          Find art
+        </Link>
       </section>
 
       <section>

@@ -7,6 +7,7 @@ import { http, withQuery, type Query } from './http';
 import type {
   AmendedSession,
   AnimeLookup,
+  CharacterLookup,
   Character,
   CharacterOverview,
   FinishedSession,
@@ -165,6 +166,9 @@ export const api = {
     /** MyAnimeList through Jikan, used to fill in a new show. */
     anime: (q: string, signal?: AbortSignal) =>
       http.get<{ results: AnimeLookup[] }>(withQuery('/lookup/', { type: 'anime', q }), undefined, signal),
+    /** MyAnimeList characters through Jikan, used by Find art. */
+    character: (q: string, signal?: AbortSignal) =>
+      http.get<{ results: CharacterLookup[] }>(withQuery('/lookup/', { type: 'character', q }), undefined, signal),
   },
 
   names: {

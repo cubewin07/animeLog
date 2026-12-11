@@ -3,6 +3,7 @@ import { GalleryPage } from './gallery/GalleryPage';
 import { FavoritesPage } from './pages/FavoritesPage';
 import { JournalPage } from './pages/JournalPage';
 import { LibraryPage } from './pages/LibraryPage';
+import { FindArtPage } from './pages/FindArtPage';
 import { MePage } from './pages/MePage';
 import { RecapPage } from './pages/RecapPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -36,6 +37,7 @@ export const routes: RouteObject[] = [
       { path: '/me', element: <MePage /> },
       { path: '/me/recap/:year', element: <RecapPage /> },
       { path: '/settings', element: <SettingsPage /> },
+      { path: '/settings/find-art', element: <FindArtPage /> },
       { path: '*', element: <NotFound /> },
     ],
   },
