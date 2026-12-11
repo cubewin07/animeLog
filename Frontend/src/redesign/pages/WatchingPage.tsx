@@ -370,7 +370,7 @@ export function WatchingPage() {
         resource={shows}
         empty={
           <>
-            Nothing in progress. Pick a show in the <Link to="/library">Library</Link> and mark it as watching.
+            Nothing in progress yet. Start one from Up next, or <Link to="/library?add=1">+ Add a show</Link>.
           </>
         }
         isEmpty={(list) => inProgress(list).length === 0}
