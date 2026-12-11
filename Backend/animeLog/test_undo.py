@@ -156,3 +156,57 @@ class UndoTests(APITestCase):
         token = self.client.delete(f"/api/rank-lists/{self.comfort.pk}/").data["undo"]
         RankList.objects.create(name="Comfort", kind=RankKind.ANIME)
         self.assertEqual(self.undo(token).status_code, 409)
+
+    def test_deleting_top_ranked_show_closes_gaps_and_undo_restores_positions(self):
+        res = self.client.delete(f"/api/series/{self.other.pk}/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(self.anime_order(), [self.series.pk])
+        self.assertEqual(list(RankEntry.objects.filter(kind=RankKind.ANIME).values_list("position", flat=True)), [0])
+
+        self.assertEqual(self.undo(res.data["undo"]).status_code, 200)
+        self.assertEqual(self.anime_order(), [self.other.pk, self.series.pk])
+        self.assertEqual(list(RankEntry.objects.filter(kind=RankKind.ANIME).values_list("position", flat=True)), [0, 1])
+
+    def test_undo_refuses_removed_rank_entry_when_target_is_gone(self):
+        token = self.client.post(
+            "/api/rankings/anime/remove/",
+            {"target": {"type": "series", "id": self.series.pk}},
+            format="json",
+        ).data["undo"]
+        self.client.delete(f"/api/series/{self.series.pk}/")
+        res = self.undo(token)
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(self.anime_order(), [self.other.pk])
+
+    def test_undo_refuses_removed_list_item_when_target_is_gone(self):
+        token = self.client.delete(
+            f"/api/rank-lists/{self.comfort.pk}/items/",
+            {"target": {"type": "series", "id": self.series.pk}},
+            format="json",
+        ).data["undo"]
+        self.client.delete(f"/api/series/{self.series.pk}/")
+        res = self.undo(token)
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(self.comfort.items.count(), 0)
+
+    def test_undo_refuses_rank_entry_and_list_item_when_moment_kind_changed(self):
+        line_list = RankList.objects.create(name="Best lines", kind=RankKind.LINE)
+        rankings.add_to_list(line_list, self.moment)
+        rank_token = self.client.post(
+            "/api/rankings/line/remove/",
+            {"target": {"type": "moment", "id": self.moment.pk}},
+            format="json",
+        ).data["undo"]
+        list_token = self.client.delete(
+            f"/api/rank-lists/{line_list.pk}/items/",
+            {"target": {"type": "moment", "id": self.moment.pk}},
+            format="json",
+        ).data["undo"]
+
+        self.moment.kind = MomentKind.SCENE
+        self.moment.save()
+
+        self.assertEqual(self.undo(rank_token).status_code, 409)
+        self.assertFalse(RankEntry.objects.filter(kind=RankKind.LINE).exists())
+        self.assertEqual(self.undo(list_token).status_code, 409)
+        self.assertEqual(line_list.items.count(), 0)

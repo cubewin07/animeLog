@@ -363,6 +363,31 @@ class MCPToolsTestCase(TestCase):
         self.assertFalse(conflict["success"])
         self.assertIn("can't come back", conflict["error"].lower())
 
+    async def test_mcp_delete_ranked_series_closes_gaps_and_rejects_orphaned_rank_undo(self):
+        first = (await tools.log_anime_series(title="Ping Pong"))["series_id"]
+        second = (await tools.log_anime_series(title="Mushishi"))["series_id"]
+        await moment_tools.place_in_ranking("anime", "series", first)
+        await moment_tools.place_in_ranking("anime", "series", second)
+
+        deleted = await tools.delete_journal_entry("series", first)
+        self.assertTrue(deleted["success"], deleted)
+        ranking_after_delete = await moment_tools.get_ranking("anime")
+        self.assertEqual([(e["rank"], e["id"]) for e in ranking_after_delete["entries"]], [(1, second)])
+
+        restored = await tools.undo_delete(deleted["undo_token"])
+        self.assertTrue(restored["success"], restored)
+        ranking_after_undo = await moment_tools.get_ranking("anime")
+        self.assertEqual([(e["rank"], e["id"]) for e in ranking_after_undo["entries"]], [(1, first), (2, second)])
+
+        removed = await moment_tools.remove_from_ranking("anime", "series", first)
+        self.assertTrue(removed["undo_token"])
+        await tools.delete_journal_entry("series", first)
+        orphaned_undo = await tools.undo_delete(removed["undo_token"])
+        self.assertFalse(orphaned_undo["success"])
+        self.assertIn("can't come back", orphaned_undo["error"].lower())
+        ranking_final = await moment_tools.get_ranking("anime")
+        self.assertEqual([(e["rank"], e["id"]) for e in ranking_final["entries"]], [(1, second)])
+
     from unittest.mock import patch
 
     @patch("animeLog.services.metadata_lookup.requests.get")

@@ -12,12 +12,13 @@ from datetime import timedelta
 
 from django.apps import apps
 from django.core import serializers
+from django.core.exceptions import ValidationError
 from django.db import DEFAULT_DB_ALIAS, IntegrityError, connection, transaction
 from django.db.models import F, QuerySet
 from django.db.models.deletion import Collector
 from django.utils import timezone
 
-from ..models import DeletedBatch, Image, RankEntry
+from ..models import DeletedBatch, Image, RankEntry, RankListItem, Rewatch, validate_rank_target
 
 KEEP_FOR = timedelta(hours=1)
 
@@ -55,6 +56,9 @@ def delete_with_undo(objs, label: str) -> str:
     payload = serializers.serialize("json", list(reversed(rows)))
     batch = DeletedBatch.objects.create(label=label[:255], payload=payload, nulled=nulled)
     collector.delete()
+    rank_kinds = {obj.kind for obj in rows if isinstance(obj, RankEntry)}
+    if rank_kinds:
+        _close_gaps(rank_kinds)
     _prune()
     return str(batch.token)
 
@@ -74,6 +78,24 @@ def _close_gaps(kinds):
                 entry.position = index
                 changed.append(entry)
         RankEntry.objects.bulk_update(changed, ["position"])
+
+
+def _check_generic_targets(objects):
+    """Ensure restored GenericForeignKey targets still exist and still match their ranking kind."""
+    for o in objects:
+        item = o.object
+        if not isinstance(item, (RankEntry, RankListItem, Rewatch)):
+            continue
+        model_cls = item.content_type.model_class()
+        if model_cls is None:
+            raise CannotRestore("Target model no longer exists.")
+        target = model_cls.objects.filter(pk=item.object_id).first()
+        if target is None:
+            raise CannotRestore("Target no longer exists.")
+        if isinstance(item, RankEntry):
+            validate_rank_target(item.kind, item.content_type, target)
+        elif isinstance(item, RankListItem):
+            validate_rank_target(item.rank_list.kind, item.content_type, target)
 
 
 def restore(token) -> DeletedBatch:
@@ -100,7 +122,8 @@ def restore(token) -> DeletedBatch:
                 model.objects.filter(pk=pk, **{attname: None}).update(**{attname: value})
                 tables.add(model._meta.db_table)
             connection.check_constraints(table_names=sorted(tables))
+            _check_generic_targets(objects)
             batch.delete()
-    except IntegrityError as exc:
+    except (IntegrityError, ValidationError) as exc:
         raise CannotRestore(str(exc)) from exc
     return batch
