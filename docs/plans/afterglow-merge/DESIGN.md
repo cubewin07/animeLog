@@ -209,3 +209,73 @@ Links to `/me` from the right side of the top bar (after the search/action trigg
 - **What's tinted:** **No glow.** `GeneratedCover` swatches (`--cover-bg`) appear for shows without cover art in the Shows group.
 - **Phone layout (390 px):** Opens as a near-full-screen dialog from the top-bar search trigger; keyboard hint footer is omitted on touch; all rows are at least 48 px tall.
 - **Empty, loading and error states:** Empty input shows contextual Actions for the active/latest Watching show plus `Go to <Place>` shortcuts. While searching, a quiet inline indicator updates without clearing Actions. No matches displays `Nothing matches "…"` while keeping matching navigation actions if any apply. Search API failure shows "Search is unavailable right now" inline while local Actions keep working.
+
+## 6. Screens the draft skipped
+
+Each screen below keeps its Moments structure and states while adopting the Afterglow tokens (`--bg`, `--paper`, `--ink`, `--ink-2`, `--rule`, `--rule-2`, `--field`, `--red`, `--blue`, `--ochre`, `--on-accent`):
+
+- **Characters (`/characters`):** Token swap, no glow. Keeps Ranking / All characters segments, show filter, sort (`My ranking`, `Most moments`, `A–Z`), and `RankingBoard` sidebar. Missing character portraits stay dashed `No portrait yet` / `+ Add a portrait` holders rather than `GeneratedCover`. On phones (390 px), the sidebar becomes a horizontal scroller and the character wall is 2 columns.
+- **Character page (`/character/:id/[moments|gallery]`):** Token swap plus **its show's tint** on the hero (`TintedHero` wrapping `.show-hero.is-character`, bound to the parent `series` tint — never derived from the character's portrait). No glow below the hero. Keeps the `3:4` portrait (or dashed `+ Add a portrait`), parent show link, 4-stat row (`My ranking`, `Moments`, `Lines`, `Images`), `Change portrait`, `All characters`, `Overview · Moments · Gallery` tabs, and `Add a line by <Name>` / `Add a moment for <Name>`. On phones (390 px), the hero stacks portrait above stats and section tabs scroll horizontally.
+- **Gallery (`/gallery/:showId?`):** Token swap, no glow. The top show picker strip renders `GeneratedCover` (`--cover-bg` / `--cover-ink`) for shows without a cover. Keeps full-page drag-and-drop, `+ Add images`, source filters (`All`, `Series art`, `Scenes`, `Lines`, `Characters`), and masonry columns (4 desktop, 2 phone).
+- **Favorites (`/favorites/:kind?`):** Token swap, no glow. The place name stays **Favorites**. Keeps kind segments (`Anime`, `Scenes`, `Lines`, `Character moments`), `RankingBoard` sidebar (`All-time`, `By genre`, `Your lists`, `+ New list`), drag and `↑` / `↓` reordering, and dashed `--red` *Place here* slots. Anime ranking thumbnails use `GeneratedCover` when a show has no cover. On phones (390 px), the sidebar scrolls horizontally and `↑` / `↓` buttons handle reordering.
+- **Moment editor (`MomentEditor`):** Token swap (`--bg` dialog, `--paper` / `--field` inputs, `--shade-dialog`), no glow. Keeps the left form + right live card preview, 3 coloured kind buttons (`--blue`, `--red`, `--ochre`), dropzone + clickable "Shown first" thumbnails, `⌘Enter` to save, and single confirmation + `useDeletedToast` Undo on delete. On phones (390 px), opens near full-screen with the preview stacked below.
+- **Image viewer (`ImageViewer`):** Token swap, no glow. Stage remains `--frame` (`#141416`) in both themes; side panel uses `--bg` / `--paper` with owner link and actions (*Use as cover*, *Use as X's portrait*, *Edit*); `←` / `→` and `Esc`. On phones (390 px), the side panel stacks below the stage and the thumbnail strip scrolls horizontally.
+- **Episode dialog (`EpisodeDialog`):** Token swap, no glow. Opened from either `EpisodeMap` on Show Overview or the `Episodes` tab; displays the episode thought (display quote style), episode score, `AddButtons` (`+ Scene`, `+ Line`, `+ Character`), and `MomentGrid`. On phones (390 px), opens near full-screen with a 1-column moment list.
+- **Settings (`/settings`):** Token swap, no glow. Organized into three sections:
+  - **Appearance:** `System / Light / Dark` switch (defaults to **System**, saved in `localStorage`, applied to `html[data-theme]` before first paint).
+  - **Progress:** **Show XP and streak** toggle switch (defaults on, saved in `localStorage`). Turning it off hides the top-bar level chip (keeping `/me` reachable from the footer `Me` link and ⌘K) and hides the XP bar and streak cell on Me while keeping watch counts, the 26-week heatmap, score spread, and Recap visible.
+  - **Backup** (plus a **Find art** link to `/settings/find-art` in Stage 5): keeps JSON and Markdown export and JSON import with inline status or error feedback.
+
+## 7. Interaction
+
+### Global `S` / `L` / `C` shortcuts
+
+- **Every page:** pressing `S` (scene), `L` (line), or `C` (character moment) opens `MomentEditor` prefilled with that kind and a resolved target show:
+  1. If you are on `/show/:id/*` or `/character/:id/*`, use that show (and prefill the character when on a character page).
+  2. Otherwise, use the most recently active `WATCHING` show.
+  3. If no show can be resolved (no route show and nothing currently Watching), do not open a broken editor; show a quiet toast ("Start watching a show to capture a moment").
+- **Inside a Watch session (`/watch/:sessionId`):** `S` / `L` / `C` keep the clock version, stamping the current episode clock timestamp onto the new moment.
+- **Guards:** ignored while typing in an input, textarea, select, or `contenteditable` element (`isTyping(event.target)`), while any `<dialog>` is open, or while modifier keys (`metaKey`, `ctrlKey`, `altKey`) are held.
+
+### Keyboard shortcuts
+
+| Key | Where | Does |
+|-----|-------|------|
+| `/` or `⌘K` | Anywhere | Open or focus Search and actions |
+| `S` / `L` / `C` | Every page | Add a scene / line / character moment for the active or latest Watching show (with clock timestamp inside a watch session) |
+| `Space` | Watch session | Pause or resume the episode clock |
+| `⌘V` | Dropzone, Watch session | Paste image(s) from the clipboard (into the newest row in a watch session) |
+| `⌘Enter` | Moment editor | Save moment |
+| `←` / `→` | Image viewer, Journal read mode, Recap | Previous / next image, entry, or slide |
+| `⌘Z` | After delete toast | Undo last delete |
+| `Esc` | Search, dialogs, Recap | Clear or close |
+
+### ⌘K *Actions* list
+
+Actions appear in the top **Actions** group of `shell/Search` (filtered as you type, or populated for the active/latest `WATCHING` show when the input is empty):
+
+1. `Log <Show> episode <N>` — calls `POST /api/sessions/log/` and shows `EpisodeLoggedBar` (or opens the Finale on the last episode).
+2. `Watch <Show> episode <N> with the clock` — starts or opens the watch session at `/watch/:sessionId`.
+3. `Add a scene to <Show>` — opens `MomentEditor` with `SCENE`.
+4. `Add a line to <Show>` — opens `MomentEditor` with `LINE`.
+5. `Add a character moment to <Show>` — opens `MomentEditor` with `CHARACTER`.
+6. `Open <Show>` — navigates to `/show/:id`.
+7. `Go to <Place>` — navigates to Watching, Library, Characters, Gallery, Favorites, Journal, Me, or Settings.
+
+### URLs
+
+- `/` (Watching), `/watch/:sessionId` (Watch session)
+- `/library` (Library), `/show/:id/[episodes|moments|gallery|rewatches]?release=` (Show page)
+- `/characters` (Characters), `/character/:id/[moments|gallery]` (Character page)
+- `/gallery/:showId?` (Gallery), `/favorites/:kind?` (Favorites)
+- `/journal?kind=&q=&read=` (Journal and read mode; `/notes` redirects to `/journal`)
+- `/me` (Me), `/me/recap/:year` (Recap)
+- `/settings` (Settings), `/settings/find-art` (Find art, Stage 5)
+
+## 8. Decisions
+
+Settled in Stage 0 alongside M1–M8 in [README.md](./README.md):
+
+1. **Default theme:** Keeps following the system setting (D6), with Dark (Afterglow graphite) and Light (Moments paper) selectable in Settings. Overrides the draft's dark-only assumption.
+2. **Place name:** Stays **Favorites** rather than changing to Rankings.
+3. **Finale XP:** Shows **no XP** (M7). XP, level, streak and achievements live only on Me and in the top-bar level chip, and can be hidden from Settings.
