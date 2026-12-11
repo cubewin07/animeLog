@@ -37,6 +37,7 @@ export function EpisodeLoggedBar({ session, onUndone, onAddMoment, onDismiss }: 
   const [score, setScore] = useState<number | null>(session.episode_score);
   const [thought, setThought] = useState(session.thought);
   const [savedThought, setSavedThought] = useState(session.thought);
+  const [thoughtSaved, setThoughtSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [undoing, setUndoing] = useState(false);
 
@@ -48,6 +49,7 @@ export function EpisodeLoggedBar({ session, onUndone, onAddMoment, onDismiss }: 
     setScore(session.episode_score);
     setThought(session.thought);
     setSavedThought(session.thought);
+    setThoughtSaved(false);
     setError(null);
     setUndoing(false);
     savingThoughtRef.current = null;
@@ -79,6 +81,7 @@ export function EpisodeLoggedBar({ session, onUndone, onAddMoment, onDismiss }: 
     try {
       await amendSession(session.id, payload);
       setSavedThought(payload.thought);
+      setThoughtSaved(true);
     } catch (err) {
       setError(describeError(err));
     } finally {
@@ -115,9 +118,11 @@ export function EpisodeLoggedBar({ session, onUndone, onAddMoment, onDismiss }: 
     }
   };
 
+  const heading = loggedHeading(session);
+
   return (
-    <div className="logged-bar" role="status" onKeyDown={onBarKeyDown}>
-      <b className="logged-bar-title">{loggedHeading(session)}</b>
+    <div className="logged-bar" role="region" aria-label={heading} onKeyDown={onBarKeyDown}>
+      <b className="logged-bar-title">{heading}</b>
 
       <div className="logged-bar-scores" role="group" aria-label="Score">
         {SCORES.map((n) => (
@@ -142,10 +147,16 @@ export function EpisodeLoggedBar({ session, onUndone, onAddMoment, onDismiss }: 
           placeholder="One thought (optional)"
           value={thought}
           disabled={undoing}
-          onChange={(event) => setThought(event.target.value)}
+          onChange={(event) => {
+            setThought(event.target.value);
+            setThoughtSaved(false);
+          }}
           onBlur={() => void saveThought()}
           onKeyDown={onInputKeyDown}
         />
+        <span className="logged-bar-saved" role="status" aria-live="polite">
+          {thoughtSaved ? 'Saved' : ''}
+        </span>
       </label>
 
       <div className="logged-bar-adds">
@@ -164,6 +175,16 @@ export function EpisodeLoggedBar({ session, onUndone, onAddMoment, onDismiss }: 
 
       <button type="button" className="logged-bar-undo" disabled={undoing} onClick={() => void undo()}>
         {undoing ? 'Undoing…' : 'Undo'}
+      </button>
+
+      <button
+        type="button"
+        className="logged-bar-dismiss"
+        aria-label="Dismiss"
+        disabled={undoing}
+        onClick={onDismiss}
+      >
+        <span aria-hidden="true">×</span>
       </button>
 
       {error && (

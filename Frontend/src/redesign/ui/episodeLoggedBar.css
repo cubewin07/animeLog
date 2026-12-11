@@ -23,8 +23,8 @@
 }
 
 .logged-bar-score {
-  width: 34px;
-  height: 34px;
+  min-width: var(--target);
+  min-height: var(--target);
   padding: 0;
   border: 1px solid var(--rule-2);
   border-radius: var(--radius);
@@ -48,7 +48,18 @@
 .logged-bar-thought {
   flex: 1 1 220px;
   display: flex;
+  align-items: center;
   min-width: 0;
+}
+
+.logged-bar-saved {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.logged-bar-saved:not(:empty) {
+  padding-left: var(--space-2);
 }
 
 .logged-bar-thought input {
@@ -109,6 +120,21 @@
   font-size: var(--text-sm);
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+
+.logged-bar-dismiss {
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+
+.logged-bar-dismiss:hover {
+  color: var(--ink);
 }
 
 .logged-bar-error {
