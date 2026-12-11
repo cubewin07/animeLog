@@ -4,11 +4,13 @@ import { paths } from '../api/endpoints';
 import { invalidate } from '../data/store';
 import { LivePill } from './LivePill';
 import { PLACES, placeFor } from './nav';
+import { useCaptureKeys } from './useCaptureKeys';
 import './shell.css';
 
 export function Layout({ search }: { search?: ReactNode }) {
   const { pathname } = useLocation();
   const current = placeFor(pathname);
+  const capture = useCaptureKeys();
 
   // A session started from the extension or MCP shows up when you come back to the tab.
   useEffect(() => {
@@ -56,6 +58,7 @@ export function Layout({ search }: { search?: ReactNode }) {
           </Link>
         </span>
       </footer>
+      {capture.element}
     </>
   );
 }
