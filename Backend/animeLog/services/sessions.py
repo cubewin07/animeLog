@@ -109,27 +109,11 @@ def _keep_episode_note(season, episode_number, score, thought):
     return note
 
 
-@transaction.atomic
-def finish(session, *, episode_score=None, thought="", advance_progress=True, now=None):
-    """End the session. Returns (session, release, completed_now, episode_note).
-
-    `completed_now` is True when this episode finished the season or movie,
-    which is when the app shows "You finished …".
-    """
-    session = _locked(session)
-    if not session.is_open:
-        raise ValidationError("This session is already finished.")
-    now = now or timezone.now()
-    session.pause(now)
-    session.finished_at = now
-    session.episode_score = episode_score
-    session.thought = (thought or "").strip()
-    session.full_clean()
-    session.save()
-
+def _complete(session, *, episode_score=None, advance_progress=True):
+    """Apply progress, episode note and rating updates after a session closes."""
     episode_note = None
     if session.season_id:
-        release = AnimeSeason.objects.select_for_update().get(pk=session.season_id)
+        release = AnimeSeason.objects.select_for_update().select_related("series").get(pk=session.season_id)
         was_completed = release.status == AnimeStatus.COMPLETED
         if advance_progress and session.episode_number > release.progress:
             try:
@@ -138,7 +122,7 @@ def finish(session, *, episode_score=None, thought="", advance_progress=True, no
                 raise ValidationError({exc.field: exc.message})
         episode_note = _keep_episode_note(release, session.episode_number, episode_score, session.thought)
     else:
-        release = AnimeMovie.objects.select_for_update().get(pk=session.movie_id)
+        release = AnimeMovie.objects.select_for_update().select_related("series").get(pk=session.movie_id)
         was_completed = release.status == AnimeStatus.COMPLETED
         if advance_progress and release.total_minutes and release.progress_minutes < release.total_minutes:
             try:
@@ -157,4 +141,30 @@ def finish(session, *, episode_score=None, thought="", advance_progress=True, no
             release.save(update_fields=["rating"])
 
     completed_now = not was_completed and release.status == AnimeStatus.COMPLETED
+    return release, completed_now, episode_note
+
+
+@transaction.atomic
+def finish(session, *, episode_score=None, thought="", advance_progress=True, now=None):
+    """End the session. Returns (session, release, completed_now, episode_note).
+
+    `completed_now` is True when this episode finished the season or movie,
+    which is when the app shows "You finished …".
+    """
+    session = _locked(session)
+    if not session.is_open:
+        raise ValidationError("This session is already finished.")
+    now = now or timezone.now()
+    session.pause(now)
+    session.finished_at = now
+    session.episode_score = episode_score
+    session.thought = (thought or "").strip()
+    session.full_clean()
+    session.save()
+
+    release, completed_now, episode_note = _complete(
+        session,
+        episode_score=episode_score,
+        advance_progress=advance_progress,
+    )
     return session, release, completed_now, episode_note
