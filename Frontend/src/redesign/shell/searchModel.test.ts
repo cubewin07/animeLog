@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Season, Series } from '../api/types';
 import type { Release } from '../data/library';
-import { highlight, toActions, toOptions } from './searchModel';
+import { ACTION_PLACES, highlight, toActions, toOptions } from './searchModel';
 
 function makeSeason(overrides: Partial<Season> = {}): Season {
   return {
@@ -80,7 +80,7 @@ describe('toOptions', () => {
 });
 
 describe('toActions', () => {
-  it('builds Log, Watch, and moment actions for matching watching shows (case-insensitive)', () => {
+  it('builds Log, Watch, moment, and Open actions for matching watching shows (case-insensitive)', () => {
     const watching = [
       makeWatchingRelease(1, 'Frieren', { id: 10, progress: 14, total_episodes: 28 }),
       makeWatchingRelease(2, 'Vinland Saga', { id: 20, progress: 3, total_episodes: 24 }),
@@ -90,10 +90,11 @@ describe('toActions', () => {
     expect(actions.every((a) => a.group === 'Actions')).toBe(true);
     expect(actions.map((a) => a.title)).toEqual([
       'Log Frieren episode 15',
-      'Watch Frieren episode 15 with clock',
+      'Watch Frieren episode 15 with the clock',
       'Add a scene to Frieren',
       'Add a line to Frieren',
       'Add a character moment to Frieren',
+      'Open Frieren',
     ]);
     expect(actions[0].action).toEqual({
       type: 'log',
@@ -115,29 +116,53 @@ describe('toActions', () => {
       seasonId: 10,
       episodeNumber: 14,
     });
+    expect(actions[5].href).toBe('/show/1');
   });
 
-  it('matches place names case-insensitively and ignores empty or unmatched queries', () => {
+  it('shows active-show actions and routed places when the input is empty', () => {
+    const watching = [makeWatchingRelease(1, 'Frieren', { id: 10, progress: 14, total_episodes: 28 })];
+
+    const fromWatching = toActions('', { watching });
+    expect(fromWatching.map((a) => a.title)).toEqual([
+      'Log Frieren episode 15',
+      'Watch Frieren episode 15 with the clock',
+      'Add a scene to Frieren',
+      'Add a line to Frieren',
+      'Add a character moment to Frieren',
+      'Open Frieren',
+      ...ACTION_PLACES.map((p) => `Go to ${p.label}`),
+    ]);
+
+    const completedTarget = {
+      seriesId: 9,
+      seriesTitle: 'Mushishi',
+      seasonId: 90,
+      episodeNumber: 26,
+      who: 'Ginko',
+    };
+    const fromRoute = toActions('   ', { watching, activeTarget: completedTarget });
+    expect(fromRoute.map((a) => a.title)).toEqual([
+      'Add a scene to Mushishi',
+      'Add a line to Mushishi',
+      'Add a character moment to Mushishi',
+      'Open Mushishi',
+      ...ACTION_PLACES.map((p) => `Go to ${p.label}`),
+    ]);
+    expect(fromRoute[1].action).toMatchObject({ type: 'moment', kind: 'LINE', who: 'Ginko' });
+
+    const noActive = toActions('', { watching, activeTarget: null });
+    expect(noActive.map((a) => a.title)).toEqual(ACTION_PLACES.map((p) => `Go to ${p.label}`));
+  });
+
+  it('matches routed place names only (including Settings, without Me) and returns [] for unmatched queries', () => {
     const watching = [makeWatchingRelease(1, 'Frieren')];
-    const places = [
-      { label: 'Watching', to: '/' },
-      { label: 'Library', to: '/library' },
-      { label: 'Favorites', to: '/favorites' },
-    ];
 
-    const placeActions = toActions('lib', { watching, places });
-    expect(placeActions).toHaveLength(1);
-    expect(placeActions[0]).toMatchObject({
-      group: 'Actions',
-      title: 'Go to Library',
-      href: '/library',
-    });
-
-    expect(toActions('   ', { watching, places })).toEqual([]);
-    expect(toActions('cowboy', { watching, places })).toEqual([]);
+    expect(toActions('set', { watching }).map((a) => a.title)).toEqual(['Go to Settings']);
+    expect(toActions('me', { watching }).map((a) => a.title)).toEqual([]);
+    expect(toActions('cowboy', { watching })).toEqual([]);
   });
 
-  it('deduplicates moment actions when a show has multiple watching seasons', () => {
+  it('deduplicates moment and Open actions when a show has multiple watching seasons', () => {
     const s1 = makeSeason({ id: 11, series: 1, title: 'Season 1', season_number: 1, progress: 10 });
     const s2 = makeSeason({ id: 12, series: 1, title: 'Season 2', season_number: 2, progress: 2 });
     const series: Series = {
@@ -160,12 +185,13 @@ describe('toActions', () => {
     const titles = toActions('frieren', { watching, places: [] }).map((a) => a.title);
     expect(titles).toEqual([
       'Log Frieren episode 11',
-      'Watch Frieren episode 11 with clock',
+      'Watch Frieren episode 11 with the clock',
       'Add a scene to Frieren',
       'Add a line to Frieren',
       'Add a character moment to Frieren',
+      'Open Frieren',
       'Log Frieren episode 3',
-      'Watch Frieren episode 3 with clock',
+      'Watch Frieren episode 3 with the clock',
     ]);
   });
 });

@@ -1,6 +1,9 @@
 import type { MomentKind, SearchResults } from '../api/types';
 import { nextEpisode, releaseName, type Release } from '../data/library';
+import type { CaptureTarget } from './captureContext';
 import { PLACES } from './nav';
+
+export const ACTION_PLACES = [...PLACES, { label: 'Settings', to: '/settings' }] as const;
 
 export type SearchGroup = 'Actions' | 'Shows' | 'Characters' | 'Moments' | 'Notes';
 
@@ -27,6 +30,7 @@ export type SearchAction =
       seasonId?: number;
       movieId?: number;
       episodeNumber?: number;
+      who?: string;
     };
 
 export interface SearchOption {
@@ -48,63 +52,16 @@ const MOMENT_ACTIONS: { kind: MomentKind; label: string; badge: string }[] = [
   { kind: 'CHARACTER', label: 'Add a character moment to', badge: 'C' },
 ];
 
-/** Pure action items for ⌘K matching currently watching shows and app places. */
-export function toActions(
-  query: string,
-  context: {
-    watching: readonly Release[];
-    places?: readonly { label: string; to: string }[];
-  }
-): SearchOption[] {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return [];
-
-  const options: SearchOption[] = [];
-  const seenSeries = new Set<number>();
-
-  for (const release of context.watching) {
-    const title = release.series.title;
-    if (!title.toLowerCase().includes(needle)) continue;
-
-    if (release.type === 'season') {
-      const next = nextEpisode(release.season);
-      if (next !== null) {
-        options.push({
-          id: `action-log-season-${release.season.id}`,
-          group: 'Actions',
-          title: `Log ${title} episode ${next}`,
-          detail: releaseName(release),
-          image: null,
-          shape: 'cover',
-          badge: '+',
-          action: {
-            type: 'log',
-            seriesId: release.series.id,
-            seriesTitle: title,
-            seasonId: release.season.id,
-            episodeNumber: next,
-          },
-        });
-        options.push({
-          id: `action-watch-season-${release.season.id}`,
-          group: 'Actions',
-          title: `Watch ${title} episode ${next} with clock`,
-          detail: releaseName(release),
-          image: null,
-          shape: 'cover',
-          badge: '●',
-          action: {
-            type: 'watch',
-            seasonId: release.season.id,
-            episodeNumber: next,
-          },
-        });
-      }
-    } else {
-      options.push({
-        id: `action-log-movie-${release.movie.id}`,
+function releaseLogWatchActions(release: Release): SearchOption[] {
+  const title = release.series.title;
+  if (release.type === 'season') {
+    const next = nextEpisode(release.season);
+    if (next === null) return [];
+    return [
+      {
+        id: `action-log-season-${release.season.id}`,
         group: 'Actions',
-        title: `Log ${title}`,
+        title: `Log ${title} episode ${next}`,
         detail: releaseName(release),
         image: null,
         shape: 'cover',
@@ -113,66 +70,176 @@ export function toActions(
           type: 'log',
           seriesId: release.series.id,
           seriesTitle: title,
-          movieId: release.movie.id,
+          seasonId: release.season.id,
+          episodeNumber: next,
         },
-      });
-      options.push({
-        id: `action-watch-movie-${release.movie.id}`,
+      },
+      {
+        id: `action-watch-season-${release.season.id}`,
         group: 'Actions',
-        title: `Watch ${title} with clock`,
+        title: `Watch ${title} episode ${next} with the clock`,
         detail: releaseName(release),
         image: null,
         shape: 'cover',
         badge: '●',
         action: {
           type: 'watch',
-          movieId: release.movie.id,
+          seasonId: release.season.id,
+          episodeNumber: next,
         },
+      },
+    ];
+  }
+
+  return [
+    {
+      id: `action-log-movie-${release.movie.id}`,
+      group: 'Actions',
+      title: `Log ${title}`,
+      detail: releaseName(release),
+      image: null,
+      shape: 'cover',
+      badge: '+',
+      action: {
+        type: 'log',
+        seriesId: release.series.id,
+        seriesTitle: title,
+        movieId: release.movie.id,
+      },
+    },
+    {
+      id: `action-watch-movie-${release.movie.id}`,
+      group: 'Actions',
+      title: `Watch ${title} with the clock`,
+      detail: releaseName(release),
+      image: null,
+      shape: 'cover',
+      badge: '●',
+      action: {
+        type: 'watch',
+        movieId: release.movie.id,
+      },
+    },
+  ];
+}
+
+function seriesMomentAndOpenActions(target: CaptureTarget): SearchOption[] {
+  const options: SearchOption[] = MOMENT_ACTIONS.map((item) => ({
+    id: `action-moment-${target.seriesId}-${item.kind}`,
+    group: 'Actions',
+    title: `${item.label} ${target.seriesTitle}`,
+    detail: 'Moment',
+    image: null,
+    shape: 'cover',
+    kind: item.kind,
+    badge: item.badge,
+    action: {
+      type: 'moment',
+      kind: item.kind,
+      seriesId: target.seriesId,
+      seriesTitle: target.seriesTitle,
+      seasonId: target.seasonId,
+      movieId: target.movieId,
+      episodeNumber: target.episodeNumber,
+      who: target.who,
+    },
+  }));
+  options.push({
+    id: `action-open-${target.seriesId}`,
+    group: 'Actions',
+    title: `Open ${target.seriesTitle}`,
+    detail: 'Show',
+    href: `/show/${target.seriesId}`,
+    image: null,
+    shape: 'cover',
+    badge: '→',
+  });
+  return options;
+}
+
+function targetFromRelease(release: Release): CaptureTarget {
+  return {
+    seriesId: release.series.id,
+    seriesTitle: release.series.title,
+    seasonId: release.type === 'season' ? release.season.id : undefined,
+    movieId: release.type === 'movie' ? release.movie.id : undefined,
+    episodeNumber:
+      release.type === 'season' && release.season.progress > 0 ? release.season.progress : undefined,
+  };
+}
+
+function placeOption(place: { label: string; to: string }): SearchOption {
+  return {
+    id: `action-place-${place.to}`,
+    group: 'Actions',
+    title: `Go to ${place.label}`,
+    detail: 'Place',
+    href: place.to,
+    image: null,
+    shape: 'cover',
+    badge: '→',
+  };
+}
+
+/**
+ * Pure action items for ⌘K:
+ * - Empty query: contextual actions for `activeTarget` (else the first watching release) plus routed places.
+ * - Non-empty query: matching watching shows and routed places (case-insensitive substring).
+ */
+export function toActions(
+  query: string,
+  context: {
+    watching: readonly Release[];
+    activeTarget?: CaptureTarget | null;
+    places?: readonly { label: string; to: string }[];
+  }
+): SearchOption[] {
+  const needle = query.trim().toLowerCase();
+  const places = context.places ?? ACTION_PLACES;
+
+  if (!needle) {
+    const target =
+      context.activeTarget !== undefined
+        ? context.activeTarget
+        : context.watching[0]
+          ? targetFromRelease(context.watching[0])
+          : null;
+
+    const options: SearchOption[] = [];
+    if (target) {
+      const matchingWatching = context.watching.filter((release) => {
+        if (release.series.id !== target.seriesId) return false;
+        if (target.seasonId != null) return release.type === 'season' && release.season.id === target.seasonId;
+        if (target.movieId != null) return release.type === 'movie' && release.movie.id === target.movieId;
+        return true;
       });
+      for (const release of matchingWatching) {
+        options.push(...releaseLogWatchActions(release));
+      }
+      options.push(...seriesMomentAndOpenActions(target));
     }
+    for (const place of places) {
+      options.push(placeOption(place));
+    }
+    return options;
+  }
+
+  const options: SearchOption[] = [];
+  const seenSeries = new Set<number>();
+
+  for (const release of context.watching) {
+    if (!release.series.title.toLowerCase().includes(needle)) continue;
+    options.push(...releaseLogWatchActions(release));
 
     if (!seenSeries.has(release.series.id)) {
       seenSeries.add(release.series.id);
-      const seasonId = release.type === 'season' ? release.season.id : undefined;
-      const movieId = release.type === 'movie' ? release.movie.id : undefined;
-      const episodeNumber =
-        release.type === 'season' && release.season.progress > 0 ? release.season.progress : undefined;
-      for (const item of MOMENT_ACTIONS) {
-        options.push({
-          id: `action-moment-${release.series.id}-${item.kind}`,
-          group: 'Actions',
-          title: `${item.label} ${title}`,
-          detail: 'Moment',
-          image: null,
-          shape: 'cover',
-          kind: item.kind,
-          badge: item.badge,
-          action: {
-            type: 'moment',
-            kind: item.kind,
-            seriesId: release.series.id,
-            seriesTitle: title,
-            seasonId,
-            movieId,
-            episodeNumber,
-          },
-        });
-      }
+      options.push(...seriesMomentAndOpenActions(targetFromRelease(release)));
     }
   }
 
-  for (const place of context.places ?? PLACES) {
+  for (const place of places) {
     if (!place.label.toLowerCase().includes(needle)) continue;
-    options.push({
-      id: `action-place-${place.to}`,
-      group: 'Actions',
-      title: `Go to ${place.label}`,
-      detail: 'Place',
-      href: place.to,
-      image: null,
-      shape: 'cover',
-      badge: '→',
-    });
+    options.push(placeOption(place));
   }
 
   return options;

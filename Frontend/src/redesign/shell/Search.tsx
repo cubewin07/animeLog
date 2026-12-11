@@ -1,21 +1,26 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { paths } from '../api/endpoints';
 import { describeError } from '../api/http';
-import type { SearchResults, Series } from '../api/types';
+import type { Character, SearchResults, Series } from '../api/types';
 import { unloggedMessage } from '../data/episodeLog';
 import { inProgress } from '../data/library';
 import { unlogSession, useLogEpisode, useStartWatching } from '../data/sessions';
+import { peek } from '../data/store';
 import { useApi } from '../data/useApi';
 import { useMomentOpener } from '../moments/useMomentOpener';
 import { SearchIcon } from '../ui/icons';
 import { KindLabel } from '../ui/kinds';
 import { ErrorState } from '../ui/states';
 import { useToast } from '../ui/Toast';
+import { captureTarget } from './captureContext';
 import { highlight, toActions, toOptions, type SearchOption } from './searchModel';
 import { isTyping } from '../ui/keys';
 import './search.css';
 import { SLOT, bg, sized } from '../ui/images';
+
+const SHOW_ROUTE = /^\/show\/(\d+)(?:\/|$)/;
+const CHARACTER_ROUTE = /^\/character\/(\d+)(?:\/|$)/;
 
 function useDebounced(value: string, delay: number) {
   const [debounced, setDebounced] = useState(value);
@@ -38,6 +43,7 @@ function Marked({ text, query }: { text: string; query: string }) {
 
 /** Top-bar search (DESIGN §6 Search). `/` or ⌘K focuses it from anywhere. */
 export function Search() {
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
   const { log } = useLogEpisode();
@@ -51,14 +57,28 @@ export function Search() {
   const [active, setActive] = useState(0);
   const term = useDebounced(query.trim(), 150);
   const shows = useApi<Series[]>(paths.series());
+  const showMatch = SHOW_ROUTE.exec(pathname);
+  const charMatch = CHARACTER_ROUTE.exec(pathname);
+  const currentShow = useApi<Series>(showMatch ? paths.oneSeries(showMatch[1]) : null);
+  const currentCharacter = useApi<Character>(charMatch ? paths.character(Number(charMatch[1])) : null);
   const results = useApi<SearchResults>(term ? paths.search(term) : null);
   const watching = useMemo(() => inProgress(shows.data ?? []), [shows.data]);
-  const actions = useMemo(() => toActions(term, { watching }), [term, watching]);
-  const options = useMemo(
-    () => [...actions, ...(results.data ? toOptions(results.data) : [])],
-    [actions, results.data]
+  const activeTarget = useMemo(
+    () =>
+      captureTarget(pathname, {
+        seriesList: shows.data,
+        currentShow: currentShow.data,
+        currentCharacter: currentCharacter.data,
+        characters: peek<Character[]>(paths.characters()).data,
+      }),
+    [pathname, shows.data, currentShow.data, currentCharacter.data]
   );
-  const showing = open && term.length > 0;
+  const actions = useMemo(() => toActions(term, { watching, activeTarget }), [term, watching, activeTarget]);
+  const options = useMemo(
+    () => [...actions, ...(term && results.data ? toOptions(results.data) : [])],
+    [actions, term, results.data]
+  );
+  const showing = open && (term.length > 0 || options.length > 0);
   const activeIndex = Math.min(active, Math.max(options.length - 1, 0));
 
   useEffect(() => {
@@ -130,6 +150,7 @@ export function Search() {
           season: option.action.seasonId ?? null,
           movie: option.action.movieId ?? null,
           episode: option.action.episodeNumber ?? null,
+          who: option.action.who,
         });
       }
       return;
@@ -167,7 +188,7 @@ export function Search() {
         ref={inputRef}
         type="search"
         role="combobox"
-        aria-label="Search shows, characters, moments and notes"
+        aria-label="Search or run an action"
         aria-expanded={showing}
         aria-controls={listId}
         aria-autocomplete="list"
@@ -186,11 +207,13 @@ export function Search() {
       <kbd aria-hidden="true">/</kbd>
       {showing && (
         <div className="search-results" id={listId} role="listbox" aria-label="Search results">
-          {results.pending && options.length === 0 && <p className="search-note">Searching…</p>}
-          {results.error !== undefined && !results.data && (
+          {term.length > 0 && results.pending && options.length === 0 && <p className="search-note">Searching…</p>}
+          {term.length > 0 && results.error !== undefined && !results.data && (
             <ErrorState error={results.error} onRetry={() => void results.reload()} />
           )}
-          {results.data && options.length === 0 && <p className="search-note">Nothing matches “{term}”</p>}
+          {term.length > 0 && results.data && options.length === 0 && (
+            <p className="search-note">Nothing matches “{term}”</p>
+          )}
           {options.map((option, index) => {
             const heading = option.group !== lastGroup ? option.group : null;
             lastGroup = option.group;
