@@ -131,6 +131,13 @@ export function LibraryPage() {
     setParams(next, { replace: true });
   };
 
+  const dialogOpen = adding || params.get('add') === '1';
+
+  const closeDialog = () => {
+    setAdding(false);
+    if (params.has('add')) setParam('add', '', '');
+  };
+
   return (
     <main className="page">
       <div className="page-head">
@@ -139,7 +146,7 @@ export function LibraryPage() {
           + Add show
         </button>
       </div>
-      {adding && <AddShowDialog onClose={() => setAdding(false)} />}
+      {dialogOpen && <AddShowDialog onClose={closeDialog} />}
       <Async
         resource={shows}
         empty={

@@ -1,8 +1,17 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { paths } from '../api/endpoints';
-import type { LoggedSession, Moment, MomentKind, Series, WatchSession } from '../api/types';
+import { api, paths } from '../api/endpoints';
+import { describeError } from '../api/http';
+import type {
+  JournalPageResponse,
+  LoggedSession,
+  Moment,
+  MomentKind,
+  Series,
+  WatchSession,
+} from '../api/types';
 import {
+  WATCHING,
   coverOf,
   episodeLine,
   inProgress,
@@ -12,12 +21,27 @@ import {
   releaseOf,
   type Release,
 } from '../data/library';
+import type { ActivityEvent } from '../data/progression/journal';
 import { useLogEpisode, useStartWatching } from '../data/sessions';
+import { invalidate } from '../data/store';
 import { useApi } from '../data/useApi';
+import {
+  countPlanned,
+  daysAgoIso,
+  formatRelativeAge,
+  journalAttribution,
+  journalKindLabel,
+  pickJournalEntry,
+  todayIsoDate,
+  upNext,
+  upNextMeta,
+  weeklySummary,
+} from '../data/watching';
 import { useMomentOpener } from '../moments/useMomentOpener';
 import { EpisodeLoggedBar } from '../ui/EpisodeLoggedBar';
 import { MomentCard, MomentGrid } from '../ui/MomentCard';
 import { Async } from '../ui/states';
+import { useToast } from '../ui/Toast';
 import './watching.css';
 import { SLOT, bg, sized } from '../ui/images';
 
@@ -150,6 +174,100 @@ function ContinueCard({
   );
 }
 
+function UpNext({ seriesList }: { seriesList: readonly Series[] }) {
+  const toast = useToast();
+  const [startingKey, setStartingKey] = useState<string | null>(null);
+  const rows = upNext(seriesList);
+  const totalPlanned = countPlanned(seriesList);
+
+  const startWatching = async (release: Release) => {
+    const key = releaseKey(release);
+    setStartingKey(key);
+    try {
+      await api.releases.update(release.type, releaseOf(release).id, {
+        status: WATCHING,
+        start_date: todayIsoDate(),
+      });
+      await invalidate('/series/', '/search/');
+    } catch (error) {
+      toast(describeError(error));
+    } finally {
+      setStartingKey(null);
+    }
+  };
+
+  return (
+    <section className="watching-upnext">
+      <h2>
+        Up next {totalPlanned > 0 && <Link to="/library">Plan to watch · {totalPlanned}</Link>}
+      </h2>
+      {rows.length > 0 && (
+        <div className="upnext-list">
+          {rows.map((release) => {
+            const key = releaseKey(release);
+            const cover = coverOf(release.series, release);
+            return (
+              <div key={key} className="upnext-row">
+                {cover ? (
+                  <span className="upnext-cover im" style={bg(sized(cover, SLOT.small))} aria-hidden="true" />
+                ) : (
+                  <span className="upnext-cover hold" aria-hidden="true" />
+                )}
+                <div className="upnext-info">
+                  <Link className="upnext-title" to={`/show/${release.series.id}`}>
+                    {releaseName(release)}
+                  </Link>
+                  <span className="upnext-meta">{upNextMeta(release)}</span>
+                </div>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={startingKey === key}
+                  onClick={() => void startWatching(release)}
+                >
+                  {startingKey === key ? 'Starting…' : 'Start watching'}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <Link className="upnext-add" to="/library?add=1">
+        + Add a show to watch next
+      </Link>
+    </section>
+  );
+}
+
+function FromYourJournal({ currentSeriesId }: { currentSeriesId: number | null }) {
+  const journal = useApi<JournalPageResponse>(paths.journal({ limit: 200 }));
+  const today = useMemo(() => new Date(), []);
+
+  if (!journal.data) return null;
+  const picked = pickJournalEntry(journal.data.results, today, currentSeriesId);
+  if (!picked || !picked.date) return null;
+
+  const { label, tone } = journalKindLabel(picked);
+  return (
+    <section className="watching-resurface">
+      <h2>
+        From your journal <Link to={`/show/${picked.series.id}`}>Read more</Link>
+      </h2>
+      <Link className="resurface-card" to={`/show/${picked.series.id}`}>
+        <div className="resurface-frame">
+          <span>{picked.text}</span>
+        </div>
+        <div className="resurface-meta">
+          <span>
+            <b className={`resurface-kind is-${tone}`}>{label}</b> · {journalAttribution(picked)}
+          </span>
+          <span>{formatRelativeAge(picked.date, today)}</span>
+        </div>
+      </Link>
+    </section>
+  );
+}
+
 function SavedLately() {
   const moments = useApi<Moment[]>(paths.moments());
   const opener = useMomentOpener();
@@ -176,15 +294,18 @@ function SavedLately() {
   );
 }
 
-/** Watching: shows in progress as large cover cards, then the last moments you saved (README §3). */
+/** Watching: shows in progress as large cover cards, Up next & journal resurface, then recent moments. */
 export function WatchingPage() {
   const shows = useApi<Series[]>(paths.series());
   const { data: session } = useApi<WatchSession | null>(paths.currentSession());
+  const since = useMemo(() => daysAgoIso(8), []);
+  const activity = useApi<ActivityEvent[]>(paths.activity(since));
+  const moments = useApi<Moment[]>(paths.moments());
   const { log, logging } = useLogEpisode();
   const opener = useMomentOpener();
   const [logged, setLogged] = useState<LoggedSession | null>(null);
   const [conflict, setConflict] = useState<CardConflict | null>(null);
-  const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const summary = weeklySummary({ activity: activity.data, moments: moments.data });
 
   const logRelease = async (release: Release) => {
     const key = releaseKey(release);
@@ -203,8 +324,10 @@ export function WatchingPage() {
 
   return (
     <main className="page">
-      <p className="eyebrow">{today}</p>
-      <h1>Continue watching</h1>
+      <header className="watching-head">
+        <h1>Watching</h1>
+        {summary && <p className="watching-summary">{summary}</p>}
+      </header>
       <Async
         resource={shows}
         empty={
@@ -247,6 +370,10 @@ export function WatchingPage() {
           </div>
         )}
       </Async>
+      <div className="watching-band">
+        <UpNext seriesList={shows.data ?? []} />
+        <FromYourJournal currentSeriesId={inProgress(shows.data ?? [])[0]?.series.id ?? null} />
+      </div>
       <SavedLately />
       {opener.element}
     </main>

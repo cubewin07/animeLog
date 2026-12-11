@@ -114,8 +114,7 @@ test('search works from the keyboard', async ({ page, journal }) => {
   const search = page.getByRole('combobox', { name: /Search/ });
   await expect(search).toBeFocused();
   await search.pressSequentially('frier');
-  await expect(page.getByRole('option').first()).toBeVisible();
-  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('option').first()).toContainText('Open Frieren');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/show/${frieren.id}`));
 });
