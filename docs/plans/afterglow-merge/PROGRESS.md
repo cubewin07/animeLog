@@ -61,3 +61,4 @@ Seen but left alone: Me's 26-week grid skips `backfilled` events on purpose, so 
 | [C4 Journal and Me](./tasks/C4-journal-and-me.md) | agy-c | `afterglow/c4-journal-me` | Merged |
 | [B4 Recap page, share cards, Find art](./tasks/B4-recap-share-findart.md) | agy-b | `afterglow/b4-recap-ui` | Merged; finale wiring and Find art in A4 |
 | [A4 Fixes, Watching card, finish](./tasks/A4-fixes-and-watching-card.md) | orchestrator | `afterglow/finish` | Merged |
+| [B5 MCP alignment](./tasks/B5-mcp-alignment.md) | agy-b (`wE:p5`) | `afterglow/b5-mcp` | In progress |
