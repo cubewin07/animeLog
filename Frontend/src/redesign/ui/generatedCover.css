@@ -1,0 +1,113 @@
+/* Generated cover: show's cover-bg, vertical Japanese title or English fallback, soft shade (DESIGN §3). */
+
+.gen-cover {
+  position: relative;
+  display: block;
+  aspect-ratio: var(--ratio-cover);
+  overflow: hidden;
+  background: var(--cover-bg);
+  color: var(--cover-ink);
+}
+
+.gen-cover-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.35));
+}
+
+.gen-cover-jp {
+  position: absolute;
+  max-height: calc(100% - 20px);
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.gen-cover-en {
+  position: absolute;
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: left;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.gen-cover.is-finale .gen-cover-jp {
+  top: 24px;
+  right: 22px;
+  font-size: 40px;
+  letter-spacing: 0.1em;
+}
+
+.gen-cover.is-finale .gen-cover-en {
+  left: 18px;
+  right: 18px;
+  bottom: 18px;
+  font-size: 18px;
+}
+
+.gen-cover.is-hero .gen-cover-jp {
+  top: 20px;
+  right: 18px;
+  font-size: 32px;
+  letter-spacing: 0.08em;
+}
+
+.gen-cover.is-hero .gen-cover-en {
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  font-size: 16px;
+}
+
+.gen-cover.is-watching .gen-cover-jp {
+  top: 18px;
+  right: 16px;
+  font-size: 26px;
+  letter-spacing: 0.08em;
+}
+
+.gen-cover.is-watching .gen-cover-en {
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  font-size: 14px;
+  -webkit-line-clamp: 2;
+}
+
+.gen-cover.is-wall .gen-cover-jp {
+  top: 14px;
+  right: 12px;
+  font-size: 22px;
+  letter-spacing: 0.06em;
+}
+
+.gen-cover.is-wall .gen-cover-en {
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  font-size: 14px;
+}
+
+.gen-cover.is-compact .gen-cover-jp {
+  top: 6px;
+  right: 6px;
+  max-height: calc(100% - 12px);
+  font-size: 16px;
+  letter-spacing: 0.04em;
+}
+
+.gen-cover.is-compact .gen-cover-en {
+  left: 5px;
+  right: 5px;
+  bottom: 5px;
+  font-size: 11px;
+  line-height: 1.2;
+  -webkit-line-clamp: 2;
+}

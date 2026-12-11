@@ -7,10 +7,10 @@ import type { AnimeLookup, Genre, Movie, Season, Series } from '../api/types';
 export type { AnimeLookup };
 
 export const STATUSES = [
-  { value: 'PLAN_TO_WATCH', label: 'Not started' },
+  { value: 'PLAN_TO_WATCH', label: 'Plan to watch' },
   { value: 'WATCHING', label: 'Watching' },
   { value: 'COMPLETED', label: 'Finished' },
-  { value: 'ON_HOLD', label: 'Paused' },
+  { value: 'ON_HOLD', label: 'On hold' },
   { value: 'DROPPED', label: 'Dropped' },
 ] as const;
 
@@ -109,7 +109,7 @@ export function today(now = new Date()): string {
 /**
  * Picking a status moves the progress and dates with it, so they never disagree:
  * Finished fills the progress up (when the length is known) and the finish date,
- * Watching fills the start date, Not started empties the progress. Dates you
+ * Watching fills the start date, Plan to watch empties the progress. Dates you
  * already set are kept.
  */
 export function withStatus(draft: ReleaseDraft, status: AnimeStatus, on = today()): ReleaseDraft {

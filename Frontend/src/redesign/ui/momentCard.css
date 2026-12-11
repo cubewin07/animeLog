@@ -37,6 +37,7 @@
 
 .mc-noimage {
   background: var(--frame);
+  border: 1px solid var(--rule);
 }
 
 .mc-chip {

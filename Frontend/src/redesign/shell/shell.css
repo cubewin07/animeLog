@@ -45,7 +45,7 @@
   height: 24px;
   border-radius: var(--radius);
   background: var(--red);
-  color: #fff;
+  color: var(--on-accent);
   font: 800 14px var(--font-display);
 }
 

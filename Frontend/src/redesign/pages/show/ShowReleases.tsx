@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type { Series } from '../../api/types';
 import { releaseOf, releasesOf, type Release } from '../../data/library';
 import { ReleaseDialog } from '../../titles/ReleaseDialog';
-import { statusLabel, type ReleaseType } from '../../titles/titles';
+import { type ReleaseType } from '../../titles/titles';
+import { StatusDot } from '../../ui/StatusDot';
 
 function lengthLine(release: Release) {
   if (release.type === 'movie') {
@@ -31,7 +32,7 @@ export function ShowReleases({ series }: { series: Series }) {
                 <span>
                   <b>{item.title}</b>
                   <span className="dim num">
-                    {statusLabel(item.status)} · {lengthLine(release)}
+                    <StatusDot status={item.status} /> · {lengthLine(release)}
                   </span>
                 </span>
                 <span className="release-score num" aria-label={item.rating ? `Score ${item.rating}` : 'No score'}>

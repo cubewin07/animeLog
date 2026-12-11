@@ -16,7 +16,9 @@ import {
 } from '../data/library';
 import { useApi } from '../data/useApi';
 import { AddShowDialog } from '../titles/AddShowDialog';
+import { GeneratedCover } from '../ui/GeneratedCover';
 import { Async } from '../ui/states';
+import { StatusDot } from '../ui/StatusDot';
 import './library.css';
 import { SLOT, sized, useLazyBackground } from '../ui/images';
 
@@ -43,41 +45,50 @@ function ShowCard({ series, rank, moments }: { series: Series; rank: number | nu
   const { watched, total } = episodeCounts(series);
   const [ref, style] = useLazyBackground<HTMLSpanElement>(sized(cover, SLOT.wall));
 
+  const details = (
+    /* Hover and keyboard focus reveal the details; on touch the card stays clean. */
+    <span className="show-card-more" aria-hidden="true">
+      <span className="show-card-stats">
+        {score !== null && (
+          <span>
+            <b>{score}</b>score
+          </span>
+        )}
+        {rank !== null && (
+          <span>
+            <b>#{rank}</b>all-time
+          </span>
+        )}
+      </span>
+      {series.genres.length > 0 && <span>{series.genres.map((g) => g.name).join(' · ')}</span>}
+      <span>
+        {moments ? `${moments} moment${moments === 1 ? '' : 's'} saved` : 'No moments yet'} ·{' '}
+        <StatusDot status={status} />
+      </span>
+      {watching && (
+        <span className="show-card-progress">
+          <i style={{ width: `${progressOf(watching) * 100}%` }} />
+        </span>
+      )}
+    </span>
+  );
+
   return (
     <Link className="show-card" to={`/show/${series.id}`}>
-      <span
-        ref={ref}
-        className={`show-card-cover ${cover ? 'im' : 'hold'}`}
-        style={style}
-        role="img"
-        aria-label={`${series.title} cover`}
-      >
-        {!cover && <span aria-hidden="true">{series.title}</span>}
-        {/* Hover and keyboard focus reveal the details; on touch the card stays clean. */}
-        <span className="show-card-more" aria-hidden="true">
-          <span className="show-card-stats">
-            {score !== null && (
-              <span>
-                <b>{score}</b>score
-              </span>
-            )}
-            {rank !== null && (
-              <span>
-                <b>#{rank}</b>all-time
-              </span>
-            )}
-          </span>
-          {series.genres.length > 0 && <span>{series.genres.map((g) => g.name).join(' · ')}</span>}
-          <span>
-            {moments ? `${moments} moment${moments === 1 ? '' : 's'} saved` : 'No moments yet'} · {STATUS_WORD[status]}
-          </span>
-          {watching && (
-            <span className="show-card-progress">
-              <i style={{ width: `${progressOf(watching) * 100}%` }} />
-            </span>
-          )}
+      {cover ? (
+        <span ref={ref} className="show-card-cover im" style={style} role="img" aria-label={`${series.title} cover`}>
+          {details}
         </span>
-      </span>
+      ) : (
+        <GeneratedCover
+          title={series.title}
+          japaneseTitle={series.japanese_title}
+          slot="wall"
+          className="show-card-cover"
+        >
+          {details}
+        </GeneratedCover>
+      )}
       <b className="show-card-name">{series.title}</b>
       <span className="show-card-line num">{seasonLine(series)}</span>
       <span className="visually-hidden">
@@ -163,7 +174,8 @@ export function LibraryPage() {
                       aria-pressed={filter === key}
                       onClick={() => setParam('show', key, 'all')}
                     >
-                      {label} <span className="dim num">{count(key)}</span>
+                      {key === 'all' ? label : <StatusDot status={key} label={label} />}{' '}
+                      <span className="dim num">{count(key)}</span>
                     </button>
                   ))}
                 </div>

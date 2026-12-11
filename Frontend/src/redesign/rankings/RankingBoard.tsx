@@ -8,6 +8,7 @@ import { invalidate } from '../data/store';
 import { useDeletedToast } from '../data/useUndo';
 import { useApi } from '../data/useApi';
 import { Dialog } from '../ui/Dialog';
+import { GeneratedCover } from '../ui/GeneratedCover';
 import { keyOf, RankingList, UnrankedList } from '../ui/RankingList';
 import { Async, ErrorState } from '../ui/states';
 import { useToast } from '../ui/Toast';
@@ -223,6 +224,8 @@ function AddToList({ kind, list, members }: { kind: RankKindSlug; list: RankList
                       style={bg(sized(target.image_url, SLOT.thumb))}
                       aria-hidden="true"
                     />
+                  ) : target.type !== 'character' && target.type !== 'moment' ? (
+                    <GeneratedCover title={target.title} slot="compact" className="board-thumb" decorative />
                   ) : (
                     <span className="board-thumb hold" aria-hidden="true" />
                   )}

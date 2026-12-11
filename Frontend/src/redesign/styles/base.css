@@ -1,6 +1,6 @@
 /*
  * Base styles for the new shell: resets, type, buttons, fields and image frames.
- * Values come from tokens.css; rules from docs/plans/moments-redesign/DESIGN.md.
+ * Values come from tokens.css; rules from docs/plans/afterglow-merge/DESIGN.md.
  * Component styles live next to their components.
  */
 
@@ -268,7 +268,8 @@ mark {
 }
 
 .select option {
-  background: var(--bg);
+  background: var(--paper);
+  color: var(--ink);
 }
 
 /* ---------- fields ---------- */

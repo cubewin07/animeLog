@@ -6,11 +6,13 @@ import {
   TINT_CACHE_KEY,
   TINT_CACHE_LIMIT,
   averageColorUrl,
+  clampForText,
   contrastRatio,
   hashTint,
   readAverageColor,
   resetTintCache,
   tintPalette,
+  tintVars,
   useShowTint,
   type ShowTint,
   type Theme,
@@ -124,6 +126,46 @@ describe('tintPalette', () => {
 
     expect(dark.glow).toMatch(/^linear-gradient\(180deg, rgba\(\d+, \d+, \d+, 0\.30\), rgba\(\d+, \d+, \d+, 0\.06\) 70%\)$/);
     expect(light.glow).toMatch(/^linear-gradient\(180deg, rgba\(\d+, \d+, \d+, 0\.34\), rgba\(\d+, \d+, \d+, 0\.08\) 70%\)$/);
+  });
+
+  it('keeps --ink at 4.5:1 or better on the glow top stop for light-blue, yellow-green and saturated red', () => {
+    const compositeTop = (glow: string, bgHex: string): string => {
+      const m = /rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/.exec(glow);
+      expect(m).not.toBeNull();
+      const [, rs, gs, bs, as] = m!;
+      const [fr, fg, fb, a] = [Number(rs), Number(gs), Number(bs), Number(as)];
+      const br = parseInt(bgHex.slice(1, 3), 16);
+      const bg = parseInt(bgHex.slice(3, 5), 16);
+      const bb = parseInt(bgHex.slice(5, 7), 16);
+      const hex = (n: number) => Math.round(n).toString(16).padStart(2, '0').toUpperCase();
+      return `#${hex(fr * a + br * (1 - a))}${hex(fg * a + bg * (1 - a))}${hex(fb * a + bb * (1 - a))}`;
+    };
+
+    const samples = ['#7FA6C9', '#C6E63A', '#FF1A1A', '#FFFFFF', '#000000'];
+    for (const base of samples) {
+      expect(clampForText(base, 'dark')).toMatch(/^#[0-9A-F]{6}$/);
+      expect(clampForText(base, 'light')).toMatch(/^#[0-9A-F]{6}$/);
+
+      const darkGlow = tintPalette(base, 'dark').glow;
+      expect(contrastRatio('#ECE9E2', compositeTop(darkGlow, '#0E0F12'))).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio('#ECE9E2', compositeTop(darkGlow, '#17181C'))).toBeGreaterThanOrEqual(4.5);
+
+      const lightGlow = tintPalette(base, 'light').glow;
+      expect(contrastRatio('#19191B', compositeTop(lightGlow, '#F1EEE6'))).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio('#19191B', compositeTop(lightGlow, '#FBF9F4'))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+describe('tintVars', () => {
+  it('returns the four per-show CSS custom properties', () => {
+    const palette = tintPalette('#34506A', 'dark');
+    expect(tintVars(palette)).toEqual({
+      '--tint': palette.tint,
+      '--tint-glow': palette.glow,
+      '--cover-bg': palette.coverBg,
+      '--cover-ink': palette.coverInk,
+    });
   });
 });
 

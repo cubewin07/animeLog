@@ -127,7 +127,7 @@
   gap: 2px;
   padding: 2px 4px 2px 10px;
   border: 1px solid var(--rule-2);
-  border-radius: 999px;
+  border-radius: var(--radius);
   font-size: var(--text-md);
 }
 

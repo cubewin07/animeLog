@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 
 export type Theme = 'dark' | 'light';
 
@@ -13,6 +13,10 @@ type Rgb = [number, number, number];
 
 const NEUTRAL_TINT = '#5F6B7A';
 const COVER_INK = '#F4F1EA';
+const DARK_INK = '#ECE9E2';
+const LIGHT_INK = '#19191B';
+const DARK_PAPER_RGB: Rgb = [0x17, 0x18, 0x1c];
+const LIGHT_BG_RGB: Rgb = [0xf1, 0xee, 0xe6];
 const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
 const UPLOAD = '/image/upload/';
@@ -140,6 +144,52 @@ export function hashTint(seed: string): string {
   return hslToHex(hue, 38, 46);
 }
 
+function compositeOver([fr, fg, fb]: Rgb, [br, bg, bb]: Rgb, alpha: number): string {
+  return rgbToHex(
+    fr * alpha + br * (1 - alpha),
+    fg * alpha + bg * (1 - alpha),
+    fb * alpha + bb * (1 - alpha)
+  );
+}
+
+/**
+ * Clamps a base tint colour so --ink stays readable (>= 4.5:1) over the top
+ * stop of --tint-glow in the given theme.
+ */
+export function clampForText(hex: string, theme: Theme): string {
+  const baseRgb = parseHex(hex) ?? parseHex(NEUTRAL_TINT)!;
+  const [h, rawS, rawL] = rgbToHsl(baseRgb);
+  const s = Math.min(rawS, 55);
+
+  if (theme === 'dark') {
+    let l = Math.min(58, Math.max(25, rawL));
+    let rgb = hslToRgb(h, s, l);
+    while (l > 15 && contrastRatio(DARK_INK, compositeOver(rgb, DARK_PAPER_RGB, 0.3)) < 7) {
+      l = Math.max(15, l - 1);
+      rgb = hslToRgb(h, s, l);
+    }
+    return rgbToHex(...rgb);
+  }
+
+  let l = Math.min(68, Math.max(38, rawL));
+  let rgb = hslToRgb(h, s, l);
+  while (l < 85 && contrastRatio(LIGHT_INK, compositeOver(rgb, LIGHT_BG_RGB, 0.34)) < 7) {
+    l = Math.min(85, l + 1);
+    rgb = hslToRgb(h, s, l);
+  }
+  return rgbToHex(...rgb);
+}
+
+/** Maps a ShowTint into the four per-show CSS custom properties. */
+export function tintVars(tint: ShowTint): CSSProperties {
+  return {
+    '--tint': tint.tint,
+    '--tint-glow': tint.glow,
+    '--cover-bg': tint.coverBg,
+    '--cover-ink': tint.coverInk,
+  } as CSSProperties;
+}
+
 /** Builds readable light/dark tint tokens from a base hex colour. */
 export function tintPalette(base: string, theme: Theme): ShowTint {
   const baseRgb = parseHex(base) ?? parseHex(NEUTRAL_TINT)!;
@@ -155,7 +205,7 @@ export function tintPalette(base: string, theme: Theme): ShowTint {
   }
 
   const tint = hslToHex(h, s, theme === 'dark' ? 70 : 38);
-  const [gr, gg, gb] = rawS > 55 ? hslToRgb(h, s, l) : baseRgb;
+  const [gr, gg, gb] = parseHex(clampForText(base, theme))!;
   const [alphaTop, alphaBottom] = theme === 'dark' ? ['0.30', '0.06'] : ['0.34', '0.08'];
   const glow = `linear-gradient(180deg, rgba(${gr}, ${gg}, ${gb}, ${alphaTop}), rgba(${gr}, ${gg}, ${gb}, ${alphaBottom}) 70%)`;
 
