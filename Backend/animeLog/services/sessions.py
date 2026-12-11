@@ -132,6 +132,10 @@ def _complete(session, *, episode_score=None, advance_progress=True, release=Non
     if session.season_id:
         release = release or AnimeSeason.objects.select_for_update().select_related("series").get(pk=session.season_id)
         was_completed = release.status == AnimeStatus.COMPLETED
+        before = release.progress
+        if session.progress_before != before:
+            session.progress_before = before
+            session.save(update_fields=["progress_before"])
         if advance_progress and session.episode_number > release.progress:
             try:
                 apply_progress_delta(release, session.episode_number - release.progress)
@@ -141,6 +145,10 @@ def _complete(session, *, episode_score=None, advance_progress=True, release=Non
     else:
         release = release or AnimeMovie.objects.select_for_update().select_related("series").get(pk=session.movie_id)
         was_completed = release.status == AnimeStatus.COMPLETED
+        before = release.progress_minutes
+        if session.progress_before != before:
+            session.progress_before = before
+            session.save(update_fields=["progress_before"])
         if advance_progress and release.total_minutes and release.progress_minutes < release.total_minutes:
             try:
                 apply_progress_delta(
@@ -216,6 +224,7 @@ def log(*, season=None, movie=None, episode_number=None, source=CaptureSource.MA
         finished_at=now,
         running_since=None,
         elapsed_seconds=0,
+        progress_before=release.progress if season is not None else release.progress_minutes,
         source=source,
         client_id=client_id or None,
     )
@@ -336,10 +345,12 @@ def unlog(session):
     if session.season_id:
         release = AnimeSeason.objects.select_for_update().select_related("series").get(pk=session.season_id)
         if release.progress == session.episode_number:
-            try:
-                apply_progress_delta(release, -1)
-            except ProgressError as exc:
-                raise ValidationError({exc.field: exc.message})
+            delta = (session.progress_before - release.progress) if session.progress_before is not None else -1
+            if delta < 0:
+                try:
+                    apply_progress_delta(release, delta)
+                except ProgressError as exc:
+                    raise ValidationError({exc.field: exc.message})
 
         thought = (session.thought or "").strip()
         if thought:
@@ -358,17 +369,23 @@ def unlog(session):
     else:
         release = AnimeMovie.objects.select_for_update().select_related("series").get(pk=session.movie_id)
         if release.total_minutes and release.progress_minutes == release.total_minutes:
-            try:
-                apply_progress_delta(
-                    release,
-                    -release.progress_minutes,
-                    progress_field="progress_minutes",
-                    total_field="total_minutes",
-                    response_field="progress_minutes",
-                    total_label="total minutes",
-                )
-            except ProgressError as exc:
-                raise ValidationError({exc.field: exc.message})
+            delta = (
+                (session.progress_before - release.progress_minutes)
+                if session.progress_before is not None
+                else -release.progress_minutes
+            )
+            if delta < 0:
+                try:
+                    apply_progress_delta(
+                        release,
+                        delta,
+                        progress_field="progress_minutes",
+                        total_field="total_minutes",
+                        response_field="progress_minutes",
+                        total_label="total minutes",
+                    )
+                except ProgressError as exc:
+                    raise ValidationError({exc.field: exc.message})
         if session.episode_score is not None and release.rating == session.episode_score:
             release.rating = None
             release.save(update_fields=["rating"])
