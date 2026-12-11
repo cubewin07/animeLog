@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { paths } from '../api/endpoints';
 import type { JournalStats } from '../api/types';
 import { buildHeatmap, formatHoursWatched, nextLevelName, scoreBars } from '../data/me';
+import { useShowProgress } from '../data/progressPref';
 import type { ActivityEvent } from '../data/progression/journal';
 import { useProgression } from '../data/useProgression';
 import { useApi } from '../data/useApi';
@@ -12,6 +13,7 @@ import './me.css';
 
 /** Me: level and XP, 6-cell watch/moment stats, 26-week activity heatmap, score spread, and achievements. */
 export function MePage() {
+  const [showProgress] = useShowProgress();
   const since = useMemo(() => daysAgoIso(26 * 7), []);
   const stats = useApi<JournalStats>(paths.stats());
   const recentActivity = useApi<ActivityEvent[]>(paths.activity(since));
@@ -55,35 +57,41 @@ export function MePage() {
       <div className="me-head">
         <div className="me-level-block">
           <h1>Me</h1>
-          <div className="me-level-line">
-            <span className="me-level-title">
-              Level {progress.level.level} · {progress.level.name}
-            </span>
-            <span className="me-xp-copy num">
-              {progress.level.xp.toLocaleString()} XP
-              {progress.level.xpToNext > 0 && nextTier
-                ? ` · ${progress.level.xpToNext.toLocaleString()} to ${nextTier}`
-                : ' · Top level'}
-            </span>
-          </div>
-          <div
-            className="me-xp-track"
-            role="progressbar"
-            aria-label="XP to the next level"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(progress.level.progressPct)}
-          >
-            <i style={{ width: `${progress.level.progressPct}%` }} />
-          </div>
+          {showProgress && (
+            <>
+              <div className="me-level-line">
+                <span className="me-level-title">
+                  Level {progress.level.level} · {progress.level.name}
+                </span>
+                <span className="me-xp-copy num">
+                  {progress.level.xp.toLocaleString()} XP
+                  {progress.level.xpToNext > 0 && nextTier
+                    ? ` · ${progress.level.xpToNext.toLocaleString()} to ${nextTier}`
+                    : ' · Top level'}
+                </span>
+              </div>
+              <div
+                className="me-xp-track"
+                role="progressbar"
+                aria-label="XP to the next level"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(progress.level.progressPct)}
+              >
+                <i style={{ width: `${progress.level.progressPct}%` }} />
+              </div>
+            </>
+          )}
         </div>
         <div className="me-actions">
           <Link className="btn btn-primary" to={`/me/recap/${currentYear}`}>
             Your {currentYear} recap
           </Link>
-          <Link className="btn" to="/settings">
-            Turn XP off in Settings
-          </Link>
+          {showProgress && (
+            <Link className="btn" to="/settings">
+              Turn XP off in Settings
+            </Link>
+          )}
         </div>
       </div>
 
@@ -96,12 +104,14 @@ export function MePage() {
           <b className="num">{formatHoursWatched(stats.data.minutesWatched)}</b>
           <span>watched, about</span>
         </div>
-        <div className="me-stat">
-          <b className="num">
-            {progress.streak.currentStreak} {progress.streak.currentStreak === 1 ? 'day' : 'days'}
-          </b>
-          <span>streak, 1 rest day per week forgiven</span>
-        </div>
+        {showProgress && (
+          <div className="me-stat">
+            <b className="num">
+              {progress.streak.currentStreak} {progress.streak.currentStreak === 1 ? 'day' : 'days'}
+            </b>
+            <span>streak, 1 rest day per week forgiven</span>
+          </div>
+        )}
         <div className="me-stat">
           <b className="num is-scene">{momentCounts.scene}</b>
           <span>scenes</span>

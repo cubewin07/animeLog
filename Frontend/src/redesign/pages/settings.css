@@ -17,3 +17,17 @@
   margin: var(--space-3) 0 0;
   color: var(--ink);
 }
+
+.settings-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--target);
+  cursor: pointer;
+}
+
+.settings-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ink);
+}

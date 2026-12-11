@@ -3,7 +3,7 @@ import { nextEpisode, releaseName, type Release } from '../data/library';
 import type { CaptureTarget } from './captureContext';
 import { PLACES } from './nav';
 
-export const ACTION_PLACES = [...PLACES, { label: 'Settings', to: '/settings' }] as const;
+export const ACTION_PLACES = [...PLACES, { label: 'Me', to: '/me' }, { label: 'Settings', to: '/settings' }] as const;
 
 export type SearchGroup = 'Actions' | 'Shows' | 'Characters' | 'Moments' | 'Journal';
 
