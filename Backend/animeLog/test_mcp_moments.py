@@ -204,6 +204,41 @@ class MomentMCPToolTests(TestCase):
         self.assertFalse((await moment_tools.log_episode())["success"])
         self.assertFalse((await moment_tools.log_episode(season_id=999999))["success"])
 
+    async def test_get_recap(self):
+        from datetime import date
+
+        self.season.status = AnimeStatus.COMPLETED
+        self.season.progress = 2
+        self.season.rating = 10
+        self.season.finish_date = date(2026, 5, 1)
+        await self.season.asave(update_fields=["status", "progress", "rating", "finish_date"])
+        await moment_tools.add_moment(
+            series_id=self.show.pk,
+            kind="line",
+            text="El Psy Kongroo.",
+            why="Signature.",
+            characters=["Okabe"],
+            season_id=self.season.pk,
+        )
+
+        res = await moment_tools.get_recap(2026)
+        self.assertTrue(res["success"], res)
+        self.assertEqual(res["year"], 2026)
+        self.assertEqual(res["episodes"], 2)
+        self.assertEqual(res["minutes"], 48)
+        self.assertTrue(res["thin"])
+        self.assertEqual(res["line"]["text"], "El Psy Kongroo.")
+        self.assertEqual(res["character"]["name"], "Rintaro Okabe")
+        self.assertEqual(res["show"]["title"], "Steins;Gate")
+
+        empty = await moment_tools.get_recap(2020)
+        self.assertTrue(empty["success"])
+        self.assertEqual(empty["episodes"], 0)
+        self.assertIsNone(empty["show"])
+
+        invalid = await moment_tools.get_recap(1969)
+        self.assertFalse(invalid["success"])
+
     async def test_rankings(self):
         first = await moment_tools.place_in_ranking("anime", "series", self.show.pk)
         self.assertEqual(first["rank"], 1)
@@ -333,9 +368,10 @@ class MomentMCPToolTests(TestCase):
             "rename_rank_list",
             "add_to_rank_list",
             "remove_from_rank_list",
+            "get_recap",
             "delete_journal_entry",
             "undo_delete",
             "export_journal_backup",
         }
         self.assertTrue(expected <= names, expected - names)
-        self.assertEqual(len(names), 40)
+        self.assertEqual(len(names), 41)

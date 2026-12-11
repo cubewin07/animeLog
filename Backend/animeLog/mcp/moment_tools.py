@@ -33,6 +33,7 @@ from animeLog.serializers_moments import (
     rank_target_ref,
 )
 from animeLog.services import rankings
+from animeLog.services import recap as recap_service
 from animeLog.services import sessions as session_service
 from animeLog.services import undo
 from animeLog.services.moments import resolve_characters, save_moment
@@ -699,3 +700,24 @@ def remove_from_rank_list(list_id: int, target_type: str, target_id: int) -> dic
         items = rankings.list_items_for(rank_list, target)
         token = undo.delete_with_undo(items, label=f"{target} from {rank_list}") if items.exists() else None
     return {"success": True, "list": _rank_list_dict(rank_list), "undo_token": token}
+
+
+# ---------------------------------------------------------------------------
+# Recap
+# ---------------------------------------------------------------------------
+
+
+@sync_to_async
+def get_recap(year: int) -> dict[str, Any]:
+    """
+    Build the yearly anime recap for `year` (1970 to next year): episodes, minutes,
+    moment counts, top line/scene/character moment, character of the year and show of the year.
+
+    Args:
+        year: Calendar year to summarize.
+    """
+    try:
+        data = recap_service.recap_for_year(year)
+    except ValueError as exc:
+        return {"success": False, "error": str(exc)}
+    return {"success": True, **data}

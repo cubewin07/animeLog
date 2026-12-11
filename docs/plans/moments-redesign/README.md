@@ -202,7 +202,7 @@ GET             /api/characters/{id}/moments/ | gallery/
 GET             /api/search/?q=
 ```
 
-The extension and other apps will use the same endpoints with a `ClientToken`: `sessions` to start and finish, `moments` to capture. MCP has `add_moment`, `update_moment`, `list_moments`, `start_watch_session`, `get_current_watch_session`, `finish_watch_session`, `log_episode`, `get_ranking`, `place_in_ranking`, `remove_from_ranking`, `list_rank_lists`, `create_rank_list`, `rename_rank_list`, `add_to_rank_list`, `remove_from_rank_list`, `undo_delete` and `export_journal_backup`.
+The extension and other apps will use the same endpoints with a `ClientToken`: `sessions` to start and finish, `moments` to capture. MCP has `add_moment`, `update_moment`, `list_moments`, `start_watch_session`, `get_current_watch_session`, `finish_watch_session`, `log_episode`, `get_ranking`, `place_in_ranking`, `remove_from_ranking`, `list_rank_lists`, `create_rank_list`, `rename_rank_list`, `add_to_rank_list`, `remove_from_rank_list`, `get_recap`, `undo_delete` and `export_journal_backup`.
 
 ## 8. The browser extension
 
