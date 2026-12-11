@@ -4,6 +4,7 @@ import { api, paths } from '../api/endpoints';
 import { ApiError, describeError } from '../api/http';
 import type { AmendedSession, LoggedSession, UnloggedRelease, WatchSession } from '../api/types';
 import { useToast } from '../ui/Toast';
+import { conflictMessage } from './episodeLog';
 import { invalidate, setData } from './store';
 
 /** Seconds on the episode clock, ticking once a second while it runs. */
@@ -109,4 +110,57 @@ export async function unlogSession(id: number): Promise<UnloggedRelease> {
   const result = await api.sessions.unlog(id);
   await refreshAfterSession();
   return result;
+}
+
+export interface LogConflict {
+  message: string;
+  sessionId: number;
+}
+
+/**
+ * Quick-log an episode or movie. Navigates straight to the finale when it
+ * completed the release; reports 409 conflicts either via `onConflict` or a toast.
+ */
+export function useLogEpisode() {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [logging, setLogging] = useState(false);
+
+  const log = useCallback(
+    async (
+      input: { season?: number; movie?: number; episode_number?: number; client_id?: string },
+      options?: { onConflict?: (conflict: LogConflict) => void }
+    ): Promise<LoggedSession | null> => {
+      setLogging(true);
+      try {
+        const logged = await logEpisode(input);
+        if (logged.completed_release) {
+          navigate(`/watch/${logged.id}`);
+          return null;
+        }
+        return logged;
+      } catch (error) {
+        const open = openSessionOf(error);
+        if (open) {
+          const conflict = { message: conflictMessage(open), sessionId: open.id };
+          if (options?.onConflict) {
+            options.onConflict(conflict);
+          } else {
+            toast(conflict.message, {
+              label: 'Open session',
+              run: () => navigate(`/watch/${conflict.sessionId}`),
+            });
+          }
+        } else {
+          toast(describeError(error));
+        }
+        return null;
+      } finally {
+        setLogging(false);
+      }
+    },
+    [navigate, toast]
+  );
+
+  return { log, logging };
 }

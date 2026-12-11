@@ -19,6 +19,29 @@
   margin-top: var(--space-5);
 }
 
+.cw-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.cw-conflict {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font-size: var(--text-md);
+  color: var(--red);
+}
+
+.cw-conflict a {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 .cw {
   position: relative;
   aspect-ratio: var(--ratio-hero);
