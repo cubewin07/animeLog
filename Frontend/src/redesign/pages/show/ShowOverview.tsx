@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, paths } from '../../api/endpoints';
 import { describeError } from '../../api/http';
-import type { Gallery, Moment, Series } from '../../api/types';
+import type { Gallery, Moment, Rewatch, Series } from '../../api/types';
 import { releaseOf, type Release } from '../../data/library';
+import { formatWatchDate, originalForRewatch } from '../../data/rewatches';
+import { withReleaseParam } from '../../data/showReleases';
 import { invalidate } from '../../data/store';
 import { useApi } from '../../data/useApi';
 import { AddImagesTile } from '../../gallery/AddImagesTile';
@@ -182,6 +184,41 @@ function GalleryPreview({ series }: { series: Series }) {
   );
 }
 
+function RewatchPreview({ series, selected }: { series: Series; selected: Release | null }) {
+  const rewatches = useApi<Rewatch[]>(paths.rewatches(series.id));
+  const latest = rewatches.data?.[0];
+  if (!latest) return null;
+  const thenWatch = originalForRewatch(latest, series);
+  const thenDate = formatWatchDate(thenWatch.date);
+  const nowDate = formatWatchDate(latest.finish_date ?? latest.start_date);
+  return (
+    <section>
+      <h2>
+        Rewatches <Link to={withReleaseParam(`/show/${series.id}/rewatches`, selected)}>Open</Link>
+      </h2>
+      <div className="rewatch-card">
+        <span className="dim then-now-label">{thenWatch.title} · watched again</span>
+        <div className="then-now">
+          <div className="then-now-col">
+            <span className="dim then-now-label">Then{thenDate ? ` · ${thenDate}` : ''}</span>
+            <span className="then-now-score num">{thenWatch.rating ?? '—'}</span>
+            <p className={thenWatch.notes?.trim() ? 'then-now-note' : 'then-now-note dim'}>
+              {thenWatch.notes?.trim() || 'No original note saved.'}
+            </p>
+          </div>
+          <div className="then-now-col is-now">
+            <span className="dim then-now-label">Now{nowDate ? ` · ${nowDate}` : ''}</span>
+            <span className="then-now-score num">{latest.rating ?? '—'}</span>
+            <p className={latest.notes?.trim() ? 'then-now-note' : 'then-now-note dim'}>
+              {latest.notes?.trim() || 'Nothing written yet.'}
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function ShowOverview({ series, selected = null }: { series: Series; selected?: Release | null }) {
   const moments = useApi<Moment[]>(paths.moments({ series: series.id }));
   const opener = useMomentOpener();
@@ -230,6 +267,7 @@ export function ShowOverview({ series, selected = null }: { series: Series; sele
         </Async>
       </section>
       <Characters series={series} />
+      <RewatchPreview series={series} selected={selected} />
       <GalleryPreview series={series} />
       <ShowReleases series={series} />
       {season && openEpisode !== null && (

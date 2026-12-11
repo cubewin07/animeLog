@@ -23,6 +23,8 @@ import type {
   RankSlice,
   Ranking,
   RankingSummary,
+  Rewatch,
+  RewatchInput,
   SearchResults,
   Season,
   Series,
@@ -66,6 +68,7 @@ export const paths = {
   series: () => '/series/',
   oneSeries: (id: number | string) => `/series/${id}/`,
   seriesGallery: (id: number | string) => `/series/${id}/gallery/`,
+  rewatches: (series?: number) => withQuery('/rewatches/', { series }),
   characters: (series?: number) => withQuery('/characters/', { series }),
   character: (id: number) => `/characters/${id}/`,
   characterMoments: (id: number) => `/characters/${id}/moments/`,
@@ -189,6 +192,12 @@ export const api = {
     setPortrait: (id: number, imageId: number | null) =>
       http.patch<Character>(`/characters/${id}/`, { cover_image: imageId }),
   },
+
+  rewatches: {
+    create: (input: RewatchInput) => http.post<Rewatch>('/rewatches/', input),
+    update: (id: number, input: RewatchInput) => http.patch<Rewatch>(`/rewatches/${id}/`, input),
+    remove: (id: number) => http.delete<Undoable>(`/rewatches/${id}/`),
+  },
 };
 
 export type {
@@ -202,6 +211,7 @@ export type {
   RankingSummary,
   RankList,
   Ranking,
+  Rewatch,
   SearchResults,
   Series,
   UnloggedRelease,

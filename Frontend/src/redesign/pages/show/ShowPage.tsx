@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, paths } from '../../api/endpoints';
 import { describeError } from '../../api/http';
-import type { Gallery, LoggedSession, Moment, Ranking, Series, WatchSession } from '../../api/types';
+import type { Gallery, LoggedSession, Moment, Ranking, Rewatch, Series, WatchSession } from '../../api/types';
 import {
   coverOf,
   episodeCounts,
@@ -35,10 +35,11 @@ import { ShowEpisodes } from './ShowEpisodes';
 import { ShowGallery } from './ShowGallery';
 import { ShowMoments } from './ShowMoments';
 import { ShowOverview } from './ShowOverview';
+import { ShowRewatches } from './ShowRewatches';
 import './show.css';
 import { SLOT, bg, sized } from '../../ui/images';
 
-const TABS = ['overview', 'episodes', 'moments', 'gallery'] as const;
+const TABS = ['overview', 'episodes', 'moments', 'gallery', 'rewatches'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -285,18 +286,21 @@ function Hero({
 function SectionTabs({ series, tab, selected }: { series: Series; tab: Tab; selected: Release | null }) {
   const moments = useApi<Moment[]>(paths.moments({ series: series.id }));
   const gallery = useApi<Gallery>(paths.seriesGallery(series.id));
+  const rewatches = useApi<Rewatch[]>(paths.rewatches(series.id));
   const { total, watched } = episodeCounts(series);
   const counts: Record<Tab, number | undefined> = {
     overview: undefined,
     episodes: total ?? watched,
     moments: moments.data?.length,
     gallery: gallery.data?.counts.all,
+    rewatches: rewatches.data?.length,
   };
   const label: Record<Tab, string> = {
     overview: 'Overview',
     episodes: 'Episodes',
     moments: 'Moments',
     gallery: 'Gallery',
+    rewatches: 'Rewatches',
   };
   return (
     <nav className="section-tabs" aria-label="Show sections">
@@ -379,6 +383,7 @@ export function ShowPage() {
         {tab === 'episodes' && <ShowEpisodes series={series} />}
         {tab === 'moments' && <ShowMoments series={series} />}
         {tab === 'gallery' && <ShowGallery series={series} />}
+        {tab === 'rewatches' && <ShowRewatches series={series} selected={selected} />}
         {opener.element}
       </div>
     </main>

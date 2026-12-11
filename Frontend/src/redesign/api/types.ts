@@ -285,3 +285,31 @@ export interface CharacterOverview extends Character {
   best_moments: Moment[];
   gallery_preview: GalleryItem[];
 }
+
+export type RewatchTargetType = 'series' | 'season' | 'movie' | 'episode';
+
+export interface Rewatch {
+  id: number;
+  target_type: RewatchTargetType;
+  target_id: number;
+  release_title?: string;
+  series_title?: string;
+  episode_number?: number | null;
+  episode_title?: string | null;
+  series_id?: number | null;
+  season_id?: number | null;
+  movie_id?: number | null;
+  start_date: string | null;
+  finish_date: string | null;
+  rating: number | null;
+  notes: string | null;
+}
+
+export interface RewatchInput {
+  target_type?: RewatchTargetType;
+  target_id?: number;
+  start_date?: string | null;
+  finish_date?: string | null;
+  rating?: number | null;
+  notes?: string | null;
+}

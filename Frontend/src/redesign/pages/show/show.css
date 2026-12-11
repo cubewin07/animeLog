@@ -317,3 +317,96 @@ button.show-hero-cover.is-generated {
   font-size: var(--text-xs);
   font-weight: 700;
 }
+
+/* Rewatches tab and Then -> Now pairs (DESIGN §5.3). */
+.rewatches-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin: var(--space-8) 0 var(--space-4);
+}
+
+.rewatches-head h2 {
+  margin: 0;
+}
+
+.rewatches-list {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rewatch-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+}
+
+.rewatch-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.rewatch-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rewatch-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.then-now {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+.then-now-col {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+
+.then-now-col.is-now {
+  padding-left: var(--space-5);
+  border-left: 1px solid var(--rule);
+}
+
+.then-now-label {
+  font-size: var(--text-sm);
+}
+
+.then-now-score {
+  font: 800 28px / 1.1 var(--font-display);
+}
+
+.then-now-note {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.55;
+}
+
+@media (max-width: 820px) {
+  .rewatch-dates,
+  .then-now {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .then-now-col.is-now {
+    padding-left: 0;
+    padding-top: var(--space-4);
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+}
