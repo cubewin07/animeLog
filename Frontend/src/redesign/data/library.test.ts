@@ -11,6 +11,7 @@ import {
   seasonLine,
   showScore,
   showStatus,
+  STATUS_WORD,
 } from './library';
 
 function season(overrides: Partial<Season> = {}): Season {
@@ -130,7 +131,9 @@ describe('show summaries', () => {
     expect(showScore(series({ seasons: [season({ rating: 9 }), season({ id: 2, rating: 8 })] }))).toBe(8.5);
   });
 
-  it('calls a show you have not begun not started', () => {
+  it('calls a show you have not begun Plan to watch and a held show On hold', () => {
     expect(showStatus(series({ seasons: [season({ status: 'PLAN_TO_WATCH' })] }))).toBe('planned');
+    expect(STATUS_WORD.planned).toBe('Plan to watch');
+    expect(STATUS_WORD.paused).toBe('On hold');
   });
 });

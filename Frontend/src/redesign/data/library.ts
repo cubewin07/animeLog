@@ -95,8 +95,8 @@ export function showStatus(series: Series): ShowStatus {
 export const STATUS_WORD: Record<ShowStatus, string> = {
   watching: 'Watching',
   finished: 'Finished',
-  planned: 'Not started',
-  paused: 'Paused',
+  planned: 'Plan to watch',
+  paused: 'On hold',
 };
 
 /** The show's score: the average of its rated seasons and movies, to one decimal. */

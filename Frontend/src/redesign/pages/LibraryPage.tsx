@@ -17,6 +17,7 @@ import {
 import { useApi } from '../data/useApi';
 import { AddShowDialog } from '../titles/AddShowDialog';
 import { Async } from '../ui/states';
+import { StatusDot } from '../ui/StatusDot';
 import './library.css';
 import { SLOT, sized, useLazyBackground } from '../ui/images';
 
@@ -69,7 +70,8 @@ function ShowCard({ series, rank, moments }: { series: Series; rank: number | nu
           </span>
           {series.genres.length > 0 && <span>{series.genres.map((g) => g.name).join(' · ')}</span>}
           <span>
-            {moments ? `${moments} moment${moments === 1 ? '' : 's'} saved` : 'No moments yet'} · {STATUS_WORD[status]}
+            {moments ? `${moments} moment${moments === 1 ? '' : 's'} saved` : 'No moments yet'} ·{' '}
+            <StatusDot status={status} />
           </span>
           {watching && (
             <span className="show-card-progress">
@@ -163,7 +165,8 @@ export function LibraryPage() {
                       aria-pressed={filter === key}
                       onClick={() => setParam('show', key, 'all')}
                     >
-                      {label} <span className="dim num">{count(key)}</span>
+                      {key === 'all' ? label : <StatusDot status={key} label={label} />}{' '}
+                      <span className="dim num">{count(key)}</span>
                     </button>
                   ))}
                 </div>
