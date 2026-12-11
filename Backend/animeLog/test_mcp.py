@@ -585,6 +585,143 @@ class MCPToolsTestCase(TestCase):
         self.assertEqual(season.progress, 74)
         self.assertEqual(season.rating, 10)
 
+    async def test_log_anime_series_status_rules(self):
+        from datetime import date
+
+        # Plan to watch: good (no score, progress 0) vs rejected (score on Plan to watch)
+        plan_ok = await tools.log_anime_series(
+            title="Orb",
+            initial_season_episodes=25,
+            initial_season_status="PLAN_TO_WATCH",
+        )
+        self.assertTrue(plan_ok["success"], plan_ok)
+        plan_season = await AnimeSeason.objects.aget(pk=plan_ok["season_id"])
+        self.assertEqual(plan_season.status, AnimeStatus.PLAN_TO_WATCH)
+        self.assertEqual(plan_season.progress, 0)
+        self.assertIsNone(plan_season.rating)
+        self.assertIsNone(plan_season.finish_date)
+
+        plan_bad = await tools.log_anime_series(
+            title="Bad Plan",
+            initial_season_episodes=12,
+            initial_season_status="PLAN_TO_WATCH",
+            initial_season_rating=8,
+        )
+        self.assertFalse(plan_bad["success"])
+        self.assertIn("plan to watch", plan_bad["error"].lower())
+        self.assertFalse(await AnimeSeries.objects.filter(title="Bad Plan").aexists())
+
+        # Watching: good (keeps current episode progress) vs rejected (progress past total)
+        watch_ok = await tools.log_anime_series(
+            title="Vinland Saga",
+            initial_season_episodes=24,
+            initial_season_status="WATCHING",
+            initial_season_progress=4,
+        )
+        self.assertTrue(watch_ok["success"], watch_ok)
+        self.assertEqual(watch_ok["progress"], 4)
+        watch_season = await AnimeSeason.objects.aget(pk=watch_ok["season_id"])
+        self.assertEqual((watch_season.status, watch_season.progress), (AnimeStatus.WATCHING, 4))
+
+        watch_bad = await tools.log_anime_series(
+            title="Too Far",
+            initial_season_episodes=12,
+            initial_season_status="WATCHING",
+            initial_season_progress=13,
+        )
+        self.assertFalse(watch_bad["success"])
+        self.assertFalse(await AnimeSeries.objects.filter(title="Too Far").aexists())
+
+        # Finished (COMPLETED): good (progress completes to total and finish_date set) vs rejected (bad rating / past total)
+        done_ok = await tools.log_anime_series(
+            title="Odd Taxi",
+            initial_season_episodes=13,
+            initial_season_status="COMPLETED",
+            initial_season_rating=9,
+        )
+        self.assertTrue(done_ok["success"], done_ok)
+        self.assertEqual(done_ok["progress"], 13)
+        done_season = await AnimeSeason.objects.aget(pk=done_ok["season_id"])
+        self.assertEqual(done_season.status, AnimeStatus.COMPLETED)
+        self.assertEqual(done_season.progress, 13)
+        self.assertEqual(done_season.finish_date, date.today())
+
+        done_bad_rating = await tools.log_anime_series(
+            title="Bad Score",
+            initial_season_episodes=12,
+            initial_season_status="COMPLETED",
+            initial_season_rating=11,
+        )
+        self.assertFalse(done_bad_rating["success"])
+        self.assertFalse(await AnimeSeries.objects.filter(title="Bad Score").aexists())
+
+        bad_status = await tools.log_anime_series(
+            title="Unknown Status",
+            initial_season_status="BOGUS",
+        )
+        self.assertFalse(bad_status["success"])
+        self.assertFalse(await AnimeSeries.objects.filter(title="Unknown Status").aexists())
+
+    @patch("animeLog.services.metadata_lookup.requests.get")
+    async def test_smart_log_anime_status_rules(self, mock_get):
+        from datetime import date
+        from django.core.cache import cache
+
+        cache.clear()
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.content = b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
+        mock_get.return_value.headers = {"Content-Type": "image/gif"}
+
+        def set_jikan_payload(title, media_type="TV", episodes=12, duration=""):
+            mock_get.return_value.json.return_value = {
+                "data": [
+                    {
+                        "mal_id": 100,
+                        "title": title,
+                        "type": media_type,
+                        "episodes": episodes,
+                        "duration": duration,
+                        "score": 8.75,
+                        "synopsis": "Synopsis.",
+                        "studios": [{"name": "Madhouse"}],
+                        "genres": [{"name": "Drama"}],
+                        "images": {"jpg": {"large_image_url": ""}},
+                    }
+                ]
+            }
+
+        # Plan to watch: MAL community score is NOT copied as user rating, progress is 0
+        set_jikan_payload("Plan Show", episodes=12)
+        plan_ok = await tools.smart_log_anime("Plan Show", status="PLAN_TO_WATCH")
+        self.assertTrue(plan_ok["success"], plan_ok)
+        plan_season = await AnimeSeason.objects.aget(pk=plan_ok["release_id"])
+        self.assertEqual((plan_season.status, plan_season.progress), (AnimeStatus.PLAN_TO_WATCH, 0))
+        self.assertIsNone(plan_season.rating)
+
+        # Plan to watch with explicit score is rejected and creates nothing
+        plan_bad = await tools.smart_log_anime("Plan Show", status="PLAN_TO_WATCH", rating=9)
+        self.assertFalse(plan_bad["success"])
+
+        # Watching with explicit episode progress, and rejecting progress > total
+        set_jikan_payload("Watch Show", episodes=24)
+        watch_ok = await tools.smart_log_anime("Watch Show", status="WATCHING", progress=5)
+        self.assertTrue(watch_ok["success"], watch_ok)
+        self.assertEqual(watch_ok["progress"], 5)
+        watch_bad = await tools.smart_log_anime("Watch Show", status="WATCHING", progress=25)
+        self.assertFalse(watch_bad["success"])
+
+        # Finished (COMPLETED) movie completes progress_minutes and sets finish_date, and rejects progress > total
+        set_jikan_payload("Film Show", media_type="Movie", episodes=1, duration="1 hr 55 min")
+        movie_ok = await tools.smart_log_anime("Film Show", status="COMPLETED", rating=9)
+        self.assertTrue(movie_ok["success"], movie_ok)
+        self.assertEqual(movie_ok["release_type"], "movie")
+        self.assertEqual(movie_ok["progress"], 115)
+        movie = await AnimeMovie.objects.aget(pk=movie_ok["release_id"])
+        self.assertEqual((movie.status, movie.progress_minutes, movie.finish_date), (AnimeStatus.COMPLETED, 115, date.today()))
+
+        movie_bad = await tools.smart_log_anime("Film Show", status="WATCHING", progress=200)
+        self.assertFalse(movie_bad["success"])
+
     async def test_taste_synthesis_and_markdown_export(self):
         # Create a series with lesson
         s_res = await tools.log_anime_series(
