@@ -23,11 +23,12 @@ mcp_server = MCPServer(
         "keep rankings and custom lists with get_ranking / place_in_ranking and the rank-list tools "
         "(list_rank_lists, create_rank_list, rename_rank_list, add_to_rank_list, remove_from_rank_list), "
         "build a yearly summary with get_recap, "
+        "read the unified journal feed with get_journal and full Me stats with get_stats, "
         "undo recent deletes or removals for an hour with undo_delete, "
         "and export a full JSON backup with export_journal_backup. "
         "Always search first if you are unsure if a series already exists."
     ),
-    version="1.4.0",
+    version="1.5.0",
 )
 
 # ---------------------------------------------------------------------------
