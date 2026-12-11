@@ -21,11 +21,12 @@ mcp_server = MCPServer(
         "run the episode clock with start_watch_session / finish_watch_session or log directly with log_episode, "
         "keep rankings and custom lists with get_ranking / place_in_ranking and the rank-list tools "
         "(list_rank_lists, create_rank_list, rename_rank_list, add_to_rank_list, remove_from_rank_list), "
+        "build a yearly summary with get_recap, "
         "undo recent deletes or removals for an hour with undo_delete, "
         "and export a full JSON backup with export_journal_backup. "
         "Always search first if you are unsure if a series already exists."
     ),
-    version="1.3.0",
+    version="1.4.0",
 )
 
 # ---------------------------------------------------------------------------
@@ -83,6 +84,7 @@ mcp_server.add_tool(moment_tools.create_rank_list)
 mcp_server.add_tool(moment_tools.rename_rank_list)
 mcp_server.add_tool(moment_tools.add_to_rank_list)
 mcp_server.add_tool(moment_tools.remove_from_rank_list)
+mcp_server.add_tool(moment_tools.get_recap)
 
 # ---------------------------------------------------------------------------
 # Register Resources
