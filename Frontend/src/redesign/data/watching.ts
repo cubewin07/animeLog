@@ -209,3 +209,25 @@ export function formatRelativeAge(isoDate: string, today: Date): string {
   if (days >= 1) return days === 1 ? '1 day ago' : `${days} days ago`;
   return 'Today';
 }
+
+/** Most ticks the Watching card draws one per episode; longer seasons get a plain bar. */
+export const MAX_TICKS = 60;
+
+/**
+ * One tick per episode for the Watching card's strip: `true` for watched.
+ * Null for a movie, a season with no episode count, or more than MAX_TICKS episodes.
+ */
+export function episodeTicks(release: Release): boolean[] | null {
+  if (release.type !== 'season') return null;
+  const { progress, total_episodes: total } = release.season;
+  if (!total || total > MAX_TICKS) return null;
+  return Array.from({ length: total }, (_, i) => i < progress);
+}
+
+/** "14 to go", "1 to go", or null when the count is unknown or the season is done. */
+export function toGoLine(release: Release): string | null {
+  if (release.type !== 'season') return null;
+  const { progress, total_episodes: total } = release.season;
+  if (!total || progress >= total) return null;
+  return `${total - progress} to go`;
+}

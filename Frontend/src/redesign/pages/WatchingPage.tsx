@@ -28,10 +28,12 @@ import { useApi } from '../data/useApi';
 import {
   countPlanned,
   daysAgoIso,
+  episodeTicks,
   formatRelativeAge,
   journalAttribution,
   journalKindLabel,
   pickJournalEntry,
+  toGoLine,
   todayIsoDate,
   upNext,
   upNextMeta,
@@ -39,6 +41,9 @@ import {
 } from '../data/watching';
 import { useMomentOpener } from '../moments/useMomentOpener';
 import { EpisodeLoggedBar } from '../ui/EpisodeLoggedBar';
+import { GeneratedCover } from '../ui/GeneratedCover';
+import { StatusDot } from '../ui/StatusDot';
+import { TintedHero } from '../ui/TintedHero';
 import { MomentCard, MomentGrid } from '../ui/MomentCard';
 import { Async } from '../ui/states';
 import { useToast } from '../ui/Toast';
@@ -88,35 +93,62 @@ function ContinueCard({
 }) {
   const { start, starting } = useStartWatching();
   const cover = coverOf(release.series, release);
-  const name = releaseName(release);
   const open = isOpenFor(session, release);
   const next = release.type === 'season' ? nextEpisode(release.season) : null;
   const canStart = release.type === 'movie' || next !== null;
+  const ticks = episodeTicks(release);
+  const toGo = toGoLine(release);
 
   return (
     <div className="cw-item">
-      <article className={`cw${cover ? '' : ' no-image'}`}>
-        {cover && (
-          <span
-            className="cw-image im"
-            style={bg(sized(cover, SLOT.hero))}
-            role="img"
-            aria-label={`${release.series.title} cover`}
-          />
-        )}
-        {release.series.japanese_title && (
-          <span className="cw-jp" lang="ja" aria-hidden="true">
-            {release.series.japanese_title}
-          </span>
-        )}
-        <div className="cw-over">
-          <h3>{name}</h3>
-          <p className="cw-line num">
-            {open && session ? `Episode ${session.episode_number ?? ''} is running` : episodeLine(release)}
+      <TintedHero
+        as="article"
+        variant="card"
+        series={{ title: release.series.title, image_url: cover }}
+        className="cw"
+        aria-labelledby={`cw-title-${releaseKey(release)}`}
+      >
+        <Link className="cw-cover" to={`/show/${release.series.id}`} tabIndex={-1} aria-hidden="true">
+          {cover ? (
+            <span className="cw-image im" style={bg(sized(cover, SLOT.wall))} />
+          ) : (
+            <GeneratedCover
+              title={release.series.title}
+              japaneseTitle={release.series.japanese_title}
+              slot="watching"
+              decorative
+            />
+          )}
+        </Link>
+        <div className="cw-body">
+          <p className="cw-status">
+            <StatusDot status="WATCHING" label="Watching" />
+            {release.series.seasons.length + release.series.movies.length > 1 && (
+              <span> · {releaseOf(release).title}</span>
+            )}
           </p>
-          <div className="cw-progress" aria-hidden="true">
-            <i style={{ width: `${progressOf(release) * 100}%` }} />
-          </div>
+          <h3 id={`cw-title-${releaseKey(release)}`}>{release.series.title}</h3>
+          <p className="cw-line num">
+            {open && session ? (
+              `Episode ${session.episode_number ?? ''} is running`
+            ) : (
+              <>
+                {episodeLine(release)}
+                {toGo && <span className="cw-togo"> · {toGo}</span>}
+              </>
+            )}
+          </p>
+          {ticks ? (
+            <ol className="cw-ticks" aria-hidden="true">
+              {ticks.map((watched, i) => (
+                <li key={i} className={watched ? 'is-watched' : undefined} />
+              ))}
+            </ol>
+          ) : (
+            <div className="cw-progress" aria-hidden="true">
+              <i style={{ width: `${progressOf(release) * 100}%` }} />
+            </div>
+          )}
           <div className="actions">
             {open && session ? (
               <Link className="btn btn-watch" to={`/watch/${session.id}`}>
@@ -150,12 +182,12 @@ function ContinueCard({
                 </>
               )
             )}
-            <Link className="btn cw-open" to={`/show/${release.series.id}`}>
-              Open
+            <Link className="btn btn-quiet cw-open" to={`/show/${release.series.id}`}>
+              Open show
             </Link>
           </div>
         </div>
-      </article>
+      </TintedHero>
       {logged && (
         <EpisodeLoggedBar
           key={logged.id}
@@ -211,7 +243,13 @@ function UpNext({ seriesList }: { seriesList: readonly Series[] }) {
                 {cover ? (
                   <span className="upnext-cover im" style={bg(sized(cover, SLOT.small))} aria-hidden="true" />
                 ) : (
-                  <span className="upnext-cover hold" aria-hidden="true" />
+                  <GeneratedCover
+                    title={release.series.title}
+                    japaneseTitle={release.series.japanese_title}
+                    slot="compact"
+                    className="upnext-cover"
+                    decorative
+                  />
                 )}
                 <div className="upnext-info">
                   <Link className="upnext-title" to={`/show/${release.series.id}`}>

@@ -195,75 +195,96 @@
   color: var(--ink);
 }
 
+/* Watching now (DESIGN §5.1): a TintedHero card, 2:3 cover beside the words. */
 .cw {
-  position: relative;
-  aspect-ratio: var(--ratio-hero);
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: var(--space-5);
+  padding: var(--space-5);
+  color: var(--ink);
+}
+
+.cw-cover {
+  display: block;
+  align-self: start;
+  aspect-ratio: var(--ratio-cover);
   overflow: hidden;
-  border-radius: var(--radius-lg);
-  background: var(--frame);
-  color: var(--on-image);
-  box-shadow: var(--shade);
+  border-radius: var(--radius);
+  background: var(--hold);
 }
 
-.cw-image {
-  position: absolute;
-  inset: 0;
+.cw-cover > .cw-image,
+.cw-cover > .gen-cover {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.cw-jp {
-  position: absolute;
-  top: 18px;
-  right: 18px;
-  max-height: calc(100% - 36px);
-  overflow: hidden;
-  writing-mode: vertical-rl;
-  font: 600 16px var(--font-display);
-  letter-spacing: 0.14em;
-  opacity: 0.85;
-}
-
-.cw-over {
-  position: absolute;
-  inset: 0;
+.cw-body {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  padding: var(--space-5);
-  background: linear-gradient(to top, var(--scrim), rgba(8, 8, 10, 0.1) 60%);
+  min-width: 0;
+}
+
+.cw-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 6px;
+  font-size: var(--text-sm);
+  color: var(--ink);
 }
 
 .cw h3 {
   margin: 0 0 6px;
-  padding-right: 40px;
   font: 800 clamp(24px, 2.6vw, 32px) / 1.1 var(--font-display);
   text-wrap: balance;
 }
 
 .cw-line {
   margin: 0;
-  opacity: 0.85;
+  font-size: var(--text-md);
+}
+
+.cw-togo {
+  font-weight: 700;
+}
+
+.cw-ticks {
+  display: flex;
+  gap: 3px;
+  margin: 12px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.cw-ticks li {
+  flex: 1 1 0;
+  max-width: 14px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--rule-2);
+}
+
+.cw-ticks li.is-watched {
+  background: var(--tint);
 }
 
 .cw-progress {
-  height: 3px;
-  margin: 10px 0 14px;
-  background: rgba(255, 255, 255, 0.25);
+  height: 6px;
+  margin: 12px 0 16px;
+  border-radius: 1px;
+  background: var(--rule-2);
 }
 
 .cw-progress i {
   display: block;
   height: 100%;
-  background: var(--on-image);
+  background: var(--tint);
 }
 
-.cw .btn {
-  border-color: var(--on-image);
-  color: var(--on-image);
-}
-
-.cw .btn-watch {
-  border-color: var(--red);
-  color: var(--on-accent);
+.cw .actions {
+  margin-top: auto;
 }
 
 /* ---------- the watch session ---------- */
@@ -350,25 +371,16 @@
   font-size: var(--text-md);
 }
 
-/* Phones: the card grows to fit its words; the vertical title would cover them. */
+/* Phones: the cover sits beside the title, buttons wrap at full tap height. */
 @media (max-width: 600px) {
   .cw {
-    aspect-ratio: auto;
-    min-height: 240px;
-  }
-
-  .cw-over {
-    position: relative;
-    min-height: 240px;
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: var(--space-4);
     padding: var(--space-4);
   }
 
-  .cw-jp {
-    display: none;
-  }
-
-  .cw h3 {
-    padding-right: 0;
+  .cw .actions .btn {
+    min-height: 44px;
   }
 }
 

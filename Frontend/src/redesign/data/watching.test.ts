@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { JournalEntry, Moment, Movie, Season, Series } from '../api/types';
 import type { ActivityEvent } from './progression/journal';
 import {
+  episodeTicks,
+  toGoLine,
   countPlanned,
   daysAgoIso,
   formatRelativeAge,
@@ -249,5 +251,28 @@ describe('journal resurfacing helpers', () => {
 
     expect(formatRelativeAge('2025-06-15', today)).toBe('1 year ago');
     expect(formatRelativeAge('2026-03-10', today)).toBe('3 months ago');
+  });
+});
+
+describe('episodeTicks and toGoLine', () => {
+  const seasonRelease = (progress: number, total: number | null) => {
+    const season = makeSeason({ progress, total_episodes: total });
+    const series = makeSeries(1, 'Frieren', [season]);
+    return { type: 'season' as const, season, series };
+  };
+
+  it('marks watched episodes and stops at the total', () => {
+    expect(episodeTicks(seasonRelease(2, 4))).toEqual([true, true, false, false]);
+    expect(toGoLine(seasonRelease(14, 28))).toBe('14 to go');
+  });
+
+  it('gives no strip for an unknown or very long season', () => {
+    expect(episodeTicks(seasonRelease(3, null))).toBeNull();
+    expect(episodeTicks(seasonRelease(3, 61))).toBeNull();
+    expect(toGoLine(seasonRelease(3, null))).toBeNull();
+  });
+
+  it('says nothing to go when the season is done', () => {
+    expect(toGoLine(seasonRelease(12, 12))).toBeNull();
   });
 });
