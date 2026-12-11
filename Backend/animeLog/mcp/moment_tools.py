@@ -140,6 +140,19 @@ def add_moment(
         series = AnimeSeries.objects.get(pk=series_id)
     except AnimeSeries.DoesNotExist:
         return {"success": False, "error": f"Series with ID {series_id} not found."}
+    if season_id is not None and movie_id is not None:
+        return {"success": False, "error": "A moment belongs to a season or a movie, not both."}
+    season = movie = None
+    if season_id is not None:
+        try:
+            season = AnimeSeason.objects.get(pk=season_id)
+        except AnimeSeason.DoesNotExist:
+            return {"success": False, "error": f"Season with ID {season_id} not found."}
+    if movie_id is not None:
+        try:
+            movie = AnimeMovie.objects.get(pk=movie_id)
+        except AnimeMovie.DoesNotExist:
+            return {"success": False, "error": f"Movie with ID {movie_id} not found."}
     moment_kind = MOMENT_KIND_ALIASES.get((kind or "").lower(), (kind or "").upper())
     images = list(Image.objects.filter(pk__in=image_ids or []))
     missing = set(image_ids or []) - {i.pk for i in images}
@@ -150,8 +163,8 @@ def add_moment(
         series=series,
         kind=moment_kind,
         text=(text or "").strip(),
-        season_id=season_id,
-        movie_id=movie_id,
+        season=season,
+        movie=movie,
         episode_number=episode_number,
         timestamp_seconds=timestamp_seconds,
         why=(why or "").strip(),
@@ -159,8 +172,9 @@ def add_moment(
         client_id=client_id or None,
     )
     try:
-        people = resolve_characters(series, (), characters or [])
-        save_moment(moment, characters=people, images=images)
+        with transaction.atomic():
+            people = resolve_characters(series, (), characters or [])
+            save_moment(moment, characters=people, images=images)
     except ValidationError as exc:
         return _error(exc)
     return {"success": True, "created": True, "moment": _moment_dict(moment)}
@@ -176,6 +190,8 @@ def update_moment(
     timestamp_seconds: int | None = None,
     characters: list[str] | None = None,
     image_ids: list[int] | None = None,
+    season_id: int | None = None,
+    movie_id: int | None = None,
 ) -> dict[str, Any]:
     """
     Update an existing moment. Only the fields you pass are changed.
@@ -188,13 +204,30 @@ def update_moment(
         kind: 'scene', 'line' or 'character'.
         episode_number: Episode number.
         timestamp_seconds: Time in the episode or movie, in seconds.
-        characters: Character names to replace the moment's tagged characters (known names match, new names are created).
+        characters: Character names to replace the moment's tagged characters (known names match, new names are created; pass [] to clear).
         image_ids: Ordered image IDs to replace the moment's images (pass [] to clear).
+        season_id: Season of this series to move the moment to (clears movie_id).
+        movie_id: Movie of this series to move the moment to (clears season_id).
     """
     try:
         moment = Moment.objects.select_related("series", "season", "movie").get(pk=moment_id)
     except Moment.DoesNotExist:
         return {"success": False, "error": f"Moment with ID {moment_id} not found."}
+
+    if season_id is not None and movie_id is not None:
+        return {"success": False, "error": "A moment belongs to a season or a movie, not both."}
+    if season_id is not None:
+        try:
+            moment.season = AnimeSeason.objects.get(pk=season_id)
+        except AnimeSeason.DoesNotExist:
+            return {"success": False, "error": f"Season with ID {season_id} not found."}
+        moment.movie = None
+    elif movie_id is not None:
+        try:
+            moment.movie = AnimeMovie.objects.get(pk=movie_id)
+        except AnimeMovie.DoesNotExist:
+            return {"success": False, "error": f"Movie with ID {movie_id} not found."}
+        moment.season = None
 
     previous_kind = moment.kind
     if text is not None:

@@ -4,6 +4,7 @@ from django.test import TestCase
 from animeLog.mcp import moment_tools, tools
 from animeLog.mcp.server import mcp_server
 from animeLog.models import (
+    AnimeMovie,
     AnimeSeason,
     AnimeSeries,
     AnimeStatus,
@@ -44,10 +45,21 @@ class MomentMCPToolTests(TestCase):
         self.assertEqual((again["created"], again["moment"]["id"]), (False, moment.pk))
 
     async def test_add_moment_reports_rule_errors(self):
-        res = await moment_tools.add_moment(series_id=self.show.pk, kind="scene", text="  ")
+        res = await moment_tools.add_moment(
+            series_id=self.show.pk, kind="scene", text="  ", characters=["ShouldNotExist"]
+        )
         self.assertFalse(res["success"])
+        self.assertFalse(await FavoriteCharacter.objects.filter(name="ShouldNotExist").aexists())
         res = await moment_tools.add_moment(series_id=self.show.pk, kind="scene", text="Hi", image_ids=[999])
         self.assertIn("999", res["error"])
+        bad_season = await moment_tools.add_moment(series_id=self.show.pk, kind="scene", text="Hi", season_id=999999)
+        self.assertFalse(bad_season["success"])
+        bad_movie = await moment_tools.add_moment(series_id=self.show.pk, kind="scene", text="Hi", movie_id=999999)
+        self.assertFalse(bad_movie["success"])
+        both = await moment_tools.add_moment(
+            series_id=self.show.pk, kind="scene", text="Hi", season_id=self.season.pk, movie_id=1
+        )
+        self.assertFalse(both["success"])
 
     async def test_list_moments(self):
         await moment_tools.add_moment(series_id=self.show.pk, kind="scene", text="The microwave.")
@@ -127,6 +139,23 @@ class MomentMCPToolTests(TestCase):
         missing_img = await moment_tools.update_moment(moment_id=moment_id, image_ids=[999])
         self.assertFalse(missing_img["success"])
         self.assertIn("999", missing_img["error"])
+
+        # Switching release (season <-> movie) and clearing characters
+        movie = await AnimeMovie.objects.acreate(series=self.show, title="Load Region of Déjà Vu")
+        other_season = await AnimeSeason.objects.acreate(series=self.other, title="Season 1", season_number=1)
+        to_movie = await moment_tools.update_moment(moment_id=moment_id, movie_id=movie.pk, characters=[])
+        self.assertTrue(to_movie["success"], to_movie)
+        self.assertIsNone(to_movie["moment"]["season_id"])
+        self.assertEqual(to_movie["moment"]["movie_id"], movie.pk)
+        self.assertEqual(to_movie["moment"]["characters"], [])
+        to_season = await moment_tools.update_moment(moment_id=moment_id, season_id=self.season.pk)
+        self.assertTrue(to_season["success"], to_season)
+        self.assertEqual(to_season["moment"]["season_id"], self.season.pk)
+        self.assertIsNone(to_season["moment"]["movie_id"])
+        self.assertFalse((await moment_tools.update_moment(moment_id=moment_id, season_id=self.season.pk, movie_id=movie.pk))["success"])
+        self.assertFalse((await moment_tools.update_moment(moment_id=moment_id, season_id=999999))["success"])
+        self.assertFalse((await moment_tools.update_moment(moment_id=moment_id, movie_id=999999))["success"])
+        self.assertFalse((await moment_tools.update_moment(moment_id=moment_id, season_id=other_season.pk))["success"])
 
     async def test_session_flow(self):
         res = await moment_tools.start_watch_session(season_id=self.season.pk)
