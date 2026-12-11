@@ -5,6 +5,7 @@
 import type { ImportCounts } from '../data/backup';
 import { http, withQuery, type Query } from './http';
 import type {
+  AmendedSession,
   AnimeLookup,
   Character,
   CharacterOverview,
@@ -12,6 +13,7 @@ import type {
   Gallery,
   GallerySource,
   Genre,
+  LoggedSession,
   Moment,
   MomentInput,
   MomentKind,
@@ -25,6 +27,7 @@ import type {
   Season,
   Series,
   TargetKey,
+  UnloggedRelease,
   WatchSession,
 } from './types';
 
@@ -89,10 +92,15 @@ export const api = {
   sessions: {
     start: (input: { season?: number; movie?: number; episode_number?: number; client_id?: string }) =>
       http.post<WatchSession>('/sessions/', input),
+    log: (input: { season?: number; movie?: number; episode_number?: number; client_id?: string }) =>
+      http.post<LoggedSession>('/sessions/log/', input),
     pause: (id: number) => http.post<WatchSession>(`/sessions/${id}/pause/`),
     resume: (id: number) => http.post<WatchSession>(`/sessions/${id}/resume/`),
     finish: (id: number, input: { episode_score?: number | null; thought?: string; advance_progress?: boolean }) =>
       http.post<FinishedSession>(`/sessions/${id}/finish/`, input),
+    amend: (id: number, input: { episode_score?: number | null; thought?: string }) =>
+      http.patch<AmendedSession>(`/sessions/${id}/`, input),
+    unlog: (id: number) => http.post<UnloggedRelease>(`/sessions/${id}/unlog/`),
     discard: (id: number) => http.delete(`/sessions/${id}/`),
   },
 
@@ -184,15 +192,18 @@ export const api = {
 };
 
 export type {
+  AmendedSession,
   Character,
   CharacterOverview,
   Gallery,
   Genre,
+  LoggedSession,
   Moment,
   RankingSummary,
   RankList,
   Ranking,
   SearchResults,
   Series,
+  UnloggedRelease,
   WatchSession,
 };

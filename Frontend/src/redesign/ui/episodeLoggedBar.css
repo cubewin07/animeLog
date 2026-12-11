@@ -1,0 +1,143 @@
+/* Post-log inline bar for scoring, one thought, adding a moment, and Undo. */
+
+.logged-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+}
+
+.logged-bar-title {
+  font-size: var(--text-md);
+}
+
+.logged-bar-scores {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.logged-bar-score {
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.logged-bar-score:hover {
+  border-color: var(--ink-2);
+}
+
+.logged-bar-score[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 700;
+}
+
+.logged-bar-thought {
+  flex: 1 1 220px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.logged-bar-saved {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.logged-bar-saved:not(:empty) {
+  padding-left: var(--space-2);
+}
+
+.logged-bar-thought input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--field);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-base);
+}
+
+.logged-bar-thought input:focus {
+  outline: none;
+  border-bottom-color: var(--ink);
+}
+
+.logged-bar-adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.logged-bar-add {
+  height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius);
+  background: transparent;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.logged-bar-add:hover {
+  border-color: currentColor;
+}
+
+.logged-bar-add.is-scene {
+  color: var(--blue);
+}
+
+.logged-bar-add.is-line {
+  color: var(--red);
+}
+
+.logged-bar-add.is-character {
+  color: var(--ochre);
+}
+
+.logged-bar-undo {
+  height: 40px;
+  padding: 0 var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.logged-bar-dismiss {
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+
+.logged-bar-dismiss:hover {
+  color: var(--ink);
+}
+
+.logged-bar-error {
+  flex: 1 0 100%;
+  margin: 0;
+}

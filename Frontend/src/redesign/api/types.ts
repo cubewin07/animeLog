@@ -78,11 +78,22 @@ export interface WatchSession {
   client_id: string | null;
 }
 
-export interface FinishedSession extends WatchSession {
+export interface LoggedSession extends WatchSession {
   release_progress: number;
   release_status: string;
   completed_release: boolean;
   episode_note: number | null;
+}
+
+export type FinishedSession = LoggedSession;
+
+export interface AmendedSession extends WatchSession {
+  episode_note: number | null;
+}
+
+export interface UnloggedRelease {
+  release_progress: number;
+  release_status: string;
 }
 
 export type RankKind = 'ANIME' | 'SCENE' | 'LINE' | 'CHARACTER_MOMENT' | 'CHARACTER';
