@@ -10,6 +10,7 @@
   place-items: center;
   aspect-ratio: var(--ratio-frame);
   overflow: hidden;
+  border: 1px solid var(--rule);
   border-radius: var(--radius);
   background: var(--frame);
 }

@@ -43,6 +43,10 @@
   border-block: 1px solid var(--rule);
 }
 
+.tinted-hero .stats {
+  border-block-color: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+
 .stats div {
   display: flex;
   flex-direction: column-reverse;

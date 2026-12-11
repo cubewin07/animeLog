@@ -56,9 +56,9 @@
   max-height: 72vh;
   overflow: auto;
   padding: 6px 0 10px;
-  border: 1px solid var(--rule-2);
+  border: 1px solid var(--rule);
   border-radius: var(--radius-lg);
-  background: var(--bg);
+  background: var(--paper);
   box-shadow: var(--shade-pop);
 }
 
@@ -87,7 +87,8 @@
 }
 
 .search-option[aria-selected='true'] {
-  background: var(--paper);
+  background: var(--hold);
+  box-shadow: inset 2px 0 0 var(--ink);
 }
 
 .search-thumb {

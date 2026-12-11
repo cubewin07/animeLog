@@ -59,6 +59,7 @@
   left: 8px;
   bottom: 8px;
   padding: 1px 8px;
+  border: 1px solid var(--rule);
   border-radius: var(--radius-sm);
   background: var(--paper);
   color: var(--ink);
@@ -180,7 +181,7 @@
   position: absolute;
   inset: auto 0 0;
   padding: 26px 10px 8px;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.78), transparent);
+  background: linear-gradient(to top, var(--scrim), transparent);
   color: var(--on-image);
   font-size: var(--text-xs);
   text-align: left;
