@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, paths } from '../../api/endpoints';
 import { describeError } from '../../api/http';
-import type { CharacterOverview, Gallery, Moment, MomentKind } from '../../api/types';
+import type { CharacterOverview, Gallery, Moment, MomentKind, Series } from '../../api/types';
+import { coverOf } from '../../data/library';
 import { useApi } from '../../data/useApi';
 import { AddImagesTile } from '../../gallery/AddImagesTile';
 import { altOf, refreshPictures, useGalleryViewer } from '../../gallery/useGalleryViewer';
@@ -12,6 +13,7 @@ import { Dialog } from '../../ui/Dialog';
 import { Dropzone } from '../../ui/Dropzone';
 import { LineIcon, CharacterIcon } from '../../ui/icons';
 import { MomentCard, MomentGrid } from '../../ui/MomentCard';
+import { TintedHero } from '../../ui/TintedHero';
 import { Async, ErrorState, Loading } from '../../ui/states';
 import { useToast } from '../../ui/Toast';
 import { NotFound } from '../PlacePage';
@@ -102,54 +104,62 @@ function PortraitDialog({ person, onClose }: { person: CharacterOverview; onClos
 
 function Hero({ person }: { person: CharacterOverview }) {
   const [choosing, setChoosing] = useState(false);
+  const show = useApi<Series>(paths.oneSeries(person.series));
+  const showTintSeries = {
+    title: show.data?.title ?? person.series_title,
+    image_url: show.data ? coverOf(show.data) : null,
+  };
+
   return (
-    <section className="show-hero is-character">
-      {person.image_url ? (
-        <div
-          className="show-hero-cover is-portrait im"
-          style={bg(sized(person.image_url, SLOT.hero))}
-          role="img"
-          aria-label={`${person.name} portrait`}
-        />
-      ) : (
-        <button type="button" className="show-hero-cover is-portrait hold" onClick={() => setChoosing(true)}>
-          + Add a portrait
-        </button>
-      )}
-      <div>
-        <p className="eyebrow">
-          <Link to={`/show/${person.series}`}>{person.series_title}</Link>
-        </p>
-        <h1>{person.name}</h1>
-        <dl className="stats">
-          <div>
-            <dt>My ranking</dt>
-            <dd>{person.rank ? `#${person.rank}` : '—'}</dd>
-          </div>
-          <div>
-            <dt>Moments</dt>
-            <dd>{person.counts.character_moments + person.counts.scenes}</dd>
-          </div>
-          <div>
-            <dt>Lines</dt>
-            <dd>{person.counts.lines}</dd>
-          </div>
-          <div>
-            <dt>Images</dt>
-            <dd>{person.counts.images}</dd>
-          </div>
-        </dl>
-        <div className="actions">
-          <button type="button" className="btn" onClick={() => setChoosing(true)}>
-            Change portrait
+    <TintedHero variant="full" series={showTintSeries} className="show-hero-band">
+      <div className="show-hero-inner show-hero is-character">
+        {person.image_url ? (
+          <div
+            className="show-hero-cover is-portrait im"
+            style={bg(sized(person.image_url, SLOT.hero))}
+            role="img"
+            aria-label={`${person.name} portrait`}
+          />
+        ) : (
+          <button type="button" className="show-hero-cover is-portrait hold" onClick={() => setChoosing(true)}>
+            + Add a portrait
           </button>
-          <Link className="btn btn-quiet" to="/characters">
-            All characters
-          </Link>
+        )}
+        <div>
+          <p className="eyebrow">
+            <Link to={`/show/${person.series}`}>{person.series_title}</Link>
+          </p>
+          <h1>{person.name}</h1>
+          <dl className="stats">
+            <div>
+              <dt>My ranking</dt>
+              <dd className={person.rank === 1 ? 'is-first' : undefined}>{person.rank ? `#${person.rank}` : '—'}</dd>
+            </div>
+            <div>
+              <dt>Moments</dt>
+              <dd>{person.counts.character_moments + person.counts.scenes}</dd>
+            </div>
+            <div>
+              <dt>Lines</dt>
+              <dd>{person.counts.lines}</dd>
+            </div>
+            <div>
+              <dt>Images</dt>
+              <dd>{person.counts.images}</dd>
+            </div>
+          </dl>
+          <div className="actions">
+            <button type="button" className="btn" onClick={() => setChoosing(true)}>
+              Change portrait
+            </button>
+            <Link className="btn btn-quiet" to="/characters">
+              All characters
+            </Link>
+          </div>
         </div>
+        {choosing && <PortraitDialog person={person} onClose={() => setChoosing(false)} />}
       </div>
-      {choosing && <PortraitDialog person={person} onClose={() => setChoosing(false)} />}
-    </section>
+    </TintedHero>
   );
 }
 
@@ -233,80 +243,82 @@ export function CharacterPage() {
   const label: Record<Tab, string> = { overview: 'Overview', moments: 'Moments', gallery: 'Gallery' };
 
   return (
-    <main className="page">
+    <main>
       <Hero person={person} />
-      <nav className="section-tabs" aria-label="Character sections">
-        {TABS.map((key) => (
-          <Link
-            key={key}
-            to={key === 'overview' ? `/character/${person.id}` : `/character/${person.id}/${key}`}
-            aria-current={tab === key ? 'page' : undefined}
-          >
-            {label[key]}
-            {counts[key] !== undefined && <span className="dim num">{counts[key]}</span>}
-          </Link>
-        ))}
-      </nav>
+      <div className="page show-content">
+        <nav className="section-tabs" aria-label="Character sections">
+          {TABS.map((key) => (
+            <Link
+              key={key}
+              to={key === 'overview' ? `/character/${person.id}` : `/character/${person.id}/${key}`}
+              aria-current={tab === key ? 'page' : undefined}
+            >
+              {label[key]}
+              {counts[key] !== undefined && <span className="dim num">{counts[key]}</span>}
+            </Link>
+          ))}
+        </nav>
 
-      {tab === 'overview' && (
-        <>
-          {person.why && (
+        {tab === 'overview' && (
+          <>
+            {person.why && (
+              <section>
+                <h2>Why they matter</h2>
+                <p className="quote">{person.why}</p>
+              </section>
+            )}
             <section>
-              <h2>Why they matter</h2>
-              <p className="quote">{person.why}</p>
+              <h2>
+                Moments{' '}
+                {person.counts.moments > 3 && (
+                  <Link to={`/character/${person.id}/moments`}>All {person.counts.moments}</Link>
+                )}
+              </h2>
+              {person.best_moments.length ? (
+                <MomentGrid>
+                  {person.best_moments.slice(0, 3).map((moment) => (
+                    <MomentCard key={moment.id} moment={moment} onOpen={opener.open} />
+                  ))}
+                </MomentGrid>
+              ) : (
+                <p className="empty">Nothing saved about {person.name} yet.</p>
+              )}
+              <CharacterAdds person={person} onAdd={add} />
             </section>
-          )}
-          <section>
-            <h2>
-              Moments{' '}
-              {person.counts.moments > 3 && (
-                <Link to={`/character/${person.id}/moments`}>All {person.counts.moments}</Link>
-              )}
-            </h2>
-            {person.best_moments.length ? (
-              <MomentGrid>
-                {person.best_moments.slice(0, 3).map((moment) => (
-                  <MomentCard key={moment.id} moment={moment} onOpen={opener.open} />
-                ))}
-              </MomentGrid>
-            ) : (
-              <p className="empty">Nothing saved about {person.name} yet.</p>
-            )}
+            <section>
+              <h2>
+                Gallery{' '}
+                {person.counts.images > 5 && (
+                  <Link to={`/character/${person.id}/gallery`}>All {person.counts.images} images</Link>
+                )}
+              </h2>
+              <GalleryTiles person={person} all={false} />
+            </section>
+          </>
+        )}
+
+        {tab === 'moments' && (
+          <>
             <CharacterAdds person={person} onAdd={add} />
-          </section>
-          <section>
-            <h2>
-              Gallery{' '}
-              {person.counts.images > 5 && (
-                <Link to={`/character/${person.id}/gallery`}>All {person.counts.images} images</Link>
+            <Async
+              resource={moments}
+              empty={`Nothing saved about ${person.name} yet.`}
+              isEmpty={(list) => list.length === 0}
+            >
+              {(list) => (
+                <MomentGrid>
+                  {list.map((moment) => (
+                    <MomentCard key={moment.id} moment={moment} onOpen={opener.open} />
+                  ))}
+                </MomentGrid>
               )}
-            </h2>
-            <GalleryTiles person={person} all={false} />
-          </section>
-        </>
-      )}
+            </Async>
+          </>
+        )}
 
-      {tab === 'moments' && (
-        <>
-          <CharacterAdds person={person} onAdd={add} />
-          <Async
-            resource={moments}
-            empty={`Nothing saved about ${person.name} yet.`}
-            isEmpty={(list) => list.length === 0}
-          >
-            {(list) => (
-              <MomentGrid>
-                {list.map((moment) => (
-                  <MomentCard key={moment.id} moment={moment} onOpen={opener.open} />
-                ))}
-              </MomentGrid>
-            )}
-          </Async>
-        </>
-      )}
-
-      {tab === 'gallery' && <GalleryTiles person={person} all />}
-      {opener.element}
+        {tab === 'gallery' && <GalleryTiles person={person} all />}
+        {opener.element}
+      </div>
     </main>
   );
 }

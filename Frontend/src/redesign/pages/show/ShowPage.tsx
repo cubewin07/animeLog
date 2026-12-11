@@ -18,6 +18,8 @@ import { CoverPicker } from '../../gallery/CoverPicker';
 import { ShowDetailsDialog } from '../../titles/ShowDetailsDialog';
 import { Dialog } from '../../ui/Dialog';
 import { GeneratedCover } from '../../ui/GeneratedCover';
+import { StatusDot } from '../../ui/StatusDot';
+import { TintedHero } from '../../ui/TintedHero';
 import { ErrorState, Loading } from '../../ui/states';
 import { NotFound } from '../PlacePage';
 import { ShowEpisodes } from './ShowEpisodes';
@@ -94,66 +96,71 @@ function Hero({ series }: { series: Series }) {
   const finished = showStatus(series) === 'finished';
 
   return (
-    <section className="show-hero">
-      {cover ? (
-        <div
-          className="show-hero-cover im"
-          style={bg(sized(cover, SLOT.hero))}
-          role="img"
-          aria-label={`${series.title} cover`}
-        />
-      ) : (
-        <button type="button" className="show-hero-cover is-generated" onClick={() => setChoosingCover(true)}>
-          <GeneratedCover title={series.title} japaneseTitle={series.japanese_title} slot="hero" decorative />
-          <span className="show-hero-cover-chip">+ Choose a cover</span>
-        </button>
-      )}
-      <div>
-        {series.japanese_title && (
-          <p className="eyebrow" lang="ja">
-            {series.japanese_title}
-          </p>
+    <TintedHero variant="full" series={{ title: series.title, image_url: cover }} className="show-hero-band">
+      <div className="show-hero-inner show-hero">
+        {cover ? (
+          <div
+            className="show-hero-cover im"
+            style={bg(sized(cover, SLOT.hero))}
+            role="img"
+            aria-label={`${series.title} cover`}
+          />
+        ) : (
+          <button type="button" className="show-hero-cover is-generated" onClick={() => setChoosingCover(true)}>
+            <GeneratedCover title={series.title} japaneseTitle={series.japanese_title} slot="hero" decorative />
+            <span className="show-hero-cover-chip">+ Choose a cover</span>
+          </button>
         )}
-        <h1>{series.title}</h1>
-        {series.genres.length > 0 && <p className="dim show-genres">{series.genres.map((g) => g.name).join(' · ')}</p>}
-        <dl className="stats">
-          <div>
-            <dt>Score</dt>
-            <dd>{score ?? '—'}</dd>
-          </div>
-          <div>
-            <dt>All-time</dt>
-            <dd>{rank ? `#${rank}` : '—'}</dd>
-          </div>
-          {bestGenre && (
-            <div>
-              <dt>{bestGenre.genre.name}</dt>
-              <dd>#{bestGenre.rank}</dd>
-            </div>
+        <div>
+          {series.japanese_title && (
+            <p className="eyebrow" lang="ja">
+              {series.japanese_title}
+            </p>
           )}
-          <div>
-            <dt>Episodes</dt>
-            <dd className="num">{finished || !total ? (total ?? watched) : `${watched}/${total}`}</dd>
+          <p className="dim show-status">
+            <StatusDot status={showStatus(series)} />
+            {series.genres.length > 0 && ` · ${series.genres.map((g) => g.name).join(' · ')}`}
+          </p>
+          <h1>{series.title}</h1>
+          <dl className="stats">
+            <div>
+              <dt>Score</dt>
+              <dd>{score ?? '—'}</dd>
+            </div>
+            <div>
+              <dt>All-time</dt>
+              <dd className={rank === 1 ? 'is-first' : undefined}>{rank ? `#${rank}` : '—'}</dd>
+            </div>
+            {bestGenre && (
+              <div>
+                <dt>{bestGenre.genre.name}</dt>
+                <dd>#{bestGenre.rank}</dd>
+              </div>
+            )}
+            <div>
+              <dt>Episodes</dt>
+              <dd className="num">{finished || !total ? (total ?? watched) : `${watched}/${total}`}</dd>
+            </div>
+          </dl>
+          <div className="actions">
+            <WatchButton series={series} />
+            <button type="button" className="btn" onClick={() => setChoosingCover(true)}>
+              Change cover
+            </button>
+            <button type="button" className="btn btn-quiet" onClick={() => setEditing(true)}>
+              Edit show
+            </button>
           </div>
-        </dl>
-        <div className="actions">
-          <WatchButton series={series} />
-          <button type="button" className="btn" onClick={() => setChoosingCover(true)}>
-            Change cover
-          </button>
-          <button type="button" className="btn btn-quiet" onClick={() => setEditing(true)}>
-            Edit show
-          </button>
         </div>
+        {editing && <ShowDetailsDialog series={series} onClose={() => setEditing(false)} />}
+        {choosingCover && (
+          <Dialog title={`Choose a cover for ${series.title}`} size="wide" onClose={() => setChoosingCover(false)}>
+            <p className="dim">Any image saved to {series.title} or to one of its moments.</p>
+            <CoverPicker series={series} />
+          </Dialog>
+        )}
       </div>
-      {editing && <ShowDetailsDialog series={series} onClose={() => setEditing(false)} />}
-      {choosingCover && (
-        <Dialog title={`Choose a cover for ${series.title}`} size="wide" onClose={() => setChoosingCover(false)}>
-          <p className="dim">Any image saved to {series.title} or to one of its moments.</p>
-          <CoverPicker series={series} />
-        </Dialog>
-      )}
-    </section>
+    </TintedHero>
   );
 }
 
@@ -217,14 +224,16 @@ export function ShowPage() {
 
   const series = show.data;
   return (
-    <main className="page">
-      {show.error !== undefined && <ErrorState error={show.error} onRetry={() => void show.reload()} />}
+    <main>
       <Hero series={series} />
-      <SectionTabs series={series} tab={tab} />
-      {tab === 'overview' && <ShowOverview series={series} />}
-      {tab === 'episodes' && <ShowEpisodes series={series} />}
-      {tab === 'moments' && <ShowMoments series={series} />}
-      {tab === 'gallery' && <ShowGallery series={series} />}
+      <div className="page show-content">
+        {show.error !== undefined && <ErrorState error={show.error} onRetry={() => void show.reload()} />}
+        <SectionTabs series={series} tab={tab} />
+        {tab === 'overview' && <ShowOverview series={series} />}
+        {tab === 'episodes' && <ShowEpisodes series={series} />}
+        {tab === 'moments' && <ShowMoments series={series} />}
+        {tab === 'gallery' && <ShowGallery series={series} />}
+      </div>
     </main>
   );
 }
