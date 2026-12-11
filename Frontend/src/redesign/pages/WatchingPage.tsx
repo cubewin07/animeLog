@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { paths } from '../api/endpoints';
+import { api, paths } from '../api/endpoints';
+import { describeError } from '../api/http';
 import type { LoggedSession, Moment, MomentKind, Series, WatchSession } from '../api/types';
 import {
+  WATCHING,
   coverOf,
   episodeLine,
   inProgress,
@@ -13,11 +15,14 @@ import {
   type Release,
 } from '../data/library';
 import { useLogEpisode, useStartWatching } from '../data/sessions';
+import { invalidate } from '../data/store';
 import { useApi } from '../data/useApi';
+import { countPlanned, todayIsoDate, upNext, upNextMeta } from '../data/watching';
 import { useMomentOpener } from '../moments/useMomentOpener';
 import { EpisodeLoggedBar } from '../ui/EpisodeLoggedBar';
 import { MomentCard, MomentGrid } from '../ui/MomentCard';
 import { Async } from '../ui/states';
+import { useToast } from '../ui/Toast';
 import './watching.css';
 import { SLOT, bg, sized } from '../ui/images';
 
@@ -150,6 +155,71 @@ function ContinueCard({
   );
 }
 
+function UpNext({ seriesList }: { seriesList: readonly Series[] }) {
+  const toast = useToast();
+  const [startingKey, setStartingKey] = useState<string | null>(null);
+  const rows = upNext(seriesList);
+  const totalPlanned = countPlanned(seriesList);
+
+  const startWatching = async (release: Release) => {
+    const key = releaseKey(release);
+    setStartingKey(key);
+    try {
+      await api.releases.update(release.type, releaseOf(release).id, {
+        status: WATCHING,
+        start_date: todayIsoDate(),
+      });
+      await invalidate('/series/', '/search/');
+    } catch (error) {
+      toast(describeError(error));
+    } finally {
+      setStartingKey(null);
+    }
+  };
+
+  return (
+    <section className="watching-upnext">
+      <h2>
+        Up next {totalPlanned > 0 && <Link to="/library">Plan to watch · {totalPlanned}</Link>}
+      </h2>
+      {rows.length > 0 && (
+        <div className="upnext-list">
+          {rows.map((release) => {
+            const key = releaseKey(release);
+            const cover = coverOf(release.series, release);
+            return (
+              <div key={key} className="upnext-row">
+                {cover ? (
+                  <span className="upnext-cover im" style={bg(sized(cover, SLOT.small))} aria-hidden="true" />
+                ) : (
+                  <span className="upnext-cover hold" aria-hidden="true" />
+                )}
+                <div className="upnext-info">
+                  <Link className="upnext-title" to={`/show/${release.series.id}`}>
+                    {releaseName(release)}
+                  </Link>
+                  <span className="upnext-meta">{upNextMeta(release)}</span>
+                </div>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={startingKey === key}
+                  onClick={() => void startWatching(release)}
+                >
+                  {startingKey === key ? 'Starting…' : 'Start watching'}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <Link className="upnext-add" to="/library?add=1">
+        + Add a show to watch next
+      </Link>
+    </section>
+  );
+}
+
 function SavedLately() {
   const moments = useApi<Moment[]>(paths.moments());
   const opener = useMomentOpener();
@@ -247,6 +317,9 @@ export function WatchingPage() {
           </div>
         )}
       </Async>
+      <div className="watching-band">
+        <UpNext seriesList={shows.data ?? []} />
+      </div>
       <SavedLately />
       {opener.element}
     </main>
