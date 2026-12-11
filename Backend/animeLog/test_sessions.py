@@ -347,3 +347,49 @@ class SessionServiceUnlogTests(TestCase):
         open_session, _ = session_service.start(season=self.season, episode_number=2)
         with self.assertRaises(ValidationError):
             session_service.unlog(open_session)
+
+    def test_unlog_movie_restores_partial_minutes_before_log(self):
+        self.movie.progress_minutes = 40
+        self.movie.status = AnimeStatus.WATCHING
+        self.movie.save(update_fields=["progress_minutes", "status"])
+
+        session, release, completed, _, _ = session_service.log(movie=self.movie)
+        self.assertTrue(completed)
+        self.assertEqual((release.progress_minutes, release.status), (100, AnimeStatus.COMPLETED))
+        self.assertEqual(session.progress_before, 40)
+
+        reverted = session_service.unlog(session)
+        self.assertEqual((reverted.progress_minutes, reverted.status), (40, AnimeStatus.WATCHING))
+
+    def test_unlog_season_restores_multi_episode_jump(self):
+        self.season.total_episodes = 10
+        self.season.progress = 2
+        self.season.save(update_fields=["total_episodes", "progress"])
+
+        session, release, _, _, _ = session_service.log(season=self.season, episode_number=5)
+        self.assertEqual(release.progress, 5)
+        self.assertEqual(session.progress_before, 2)
+
+        reverted = session_service.unlog(session)
+        self.assertEqual(reverted.progress, 2)
+        self.assertEqual(reverted.status, AnimeStatus.WATCHING)
+
+    def test_unlog_relogged_current_episode_leaves_progress_alone(self):
+        self.season.total_episodes = 10
+        self.season.progress = 2
+        self.season.save(update_fields=["total_episodes", "progress"])
+
+        session, release, _, _, _ = session_service.log(season=self.season, episode_number=2)
+        self.assertEqual(release.progress, 2)
+        self.assertEqual(session.progress_before, 2)
+
+        reverted = session_service.unlog(session)
+        self.assertEqual(reverted.progress, 2)
+
+    def test_unlog_falls_back_when_progress_before_is_null(self):
+        session, _, _, _, _ = session_service.log(season=self.season)
+        WatchSession.objects.filter(pk=session.pk).update(progress_before=None)
+        session.refresh_from_db()
+
+        reverted = session_service.unlog(session)
+        self.assertEqual((reverted.progress, reverted.status), (1, AnimeStatus.WATCHING))

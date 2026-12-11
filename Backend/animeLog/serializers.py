@@ -678,12 +678,29 @@ class AnimeSeriesSerializer(serializers.ModelSerializer):
         return data
 
 
+class NamedCountSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    count = serializers.IntegerField()
+
+
+class MomentCountsSerializer(serializers.Serializer):
+    scene = serializers.IntegerField()
+    line = serializers.IntegerField()
+    character = serializers.IntegerField()
+
+
 class JournalStatsSerializer(serializers.Serializer):
     activeWatching = serializers.IntegerField()
     totalCompleted = serializers.IntegerField()
     totalLessons = serializers.IntegerField()
     rewatchesCount = serializers.IntegerField()
     charactersCount = serializers.IntegerField()
+    episodesWatched = serializers.IntegerField()
+    minutesWatched = serializers.IntegerField()
+    momentCounts = MomentCountsSerializer()
+    scoreSpread = serializers.ListField(child=serializers.IntegerField())
+    topGenres = NamedCountSerializer(many=True)
+    topStudios = NamedCountSerializer(many=True)
 
 
 class ActivityEventSerializer(serializers.ModelSerializer):
