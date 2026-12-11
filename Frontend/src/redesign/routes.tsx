@@ -3,6 +3,7 @@ import { GalleryPage } from './gallery/GalleryPage';
 import { FavoritesPage } from './pages/FavoritesPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { NotesPage } from './pages/NotesPage';
+import { RecapPage } from './pages/RecapPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { NotFound } from './pages/PlacePage';
 import { WatchPage } from './pages/WatchPage';
@@ -31,6 +32,7 @@ export const routes: RouteObject[] = [
       { path: '/gallery/:showId?', element: <GalleryPage /> },
       { path: '/favorites/:kind?', element: <FavoritesPage /> },
       { path: '/notes', element: <NotesPage /> },
+      { path: '/me/recap/:year', element: <RecapPage /> },
       { path: '/settings', element: <SettingsPage /> },
       { path: '*', element: <NotFound /> },
     ],
