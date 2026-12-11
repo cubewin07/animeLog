@@ -382,6 +382,20 @@
   .cw .actions .btn {
     min-height: 44px;
   }
+
+  /* Up next: cover and title on one line, the button full width below. */
+  .upnext-row {
+    flex-wrap: wrap;
+  }
+
+  .upnext-info {
+    flex-basis: calc(100% - 68px - var(--space-4));
+  }
+
+  .upnext-row > .btn {
+    width: 100%;
+    min-height: 44px;
+  }
 }
 
 @media (max-width: 820px) {

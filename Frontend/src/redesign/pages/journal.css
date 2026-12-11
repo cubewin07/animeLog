@@ -31,6 +31,7 @@
 }
 
 .journal-kind-tab {
+  flex: none;
   min-height: var(--target);
   padding: 0 var(--space-3);
   border: 0;

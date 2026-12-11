@@ -120,6 +120,7 @@
 }
 
 .section-tabs a {
+  flex: none;
   margin-bottom: -1px;
   padding: 12px 0;
   border-bottom: 2px solid transparent;
