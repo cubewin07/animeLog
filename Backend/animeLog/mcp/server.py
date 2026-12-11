@@ -37,6 +37,7 @@ mcp_server = MCPServer(
 # Exploration & Search
 mcp_server.add_tool(tools.search_journal)
 mcp_server.add_tool(tools.get_journal)
+mcp_server.add_tool(tools.get_stats)
 mcp_server.add_tool(tools.get_journal_overview)
 mcp_server.add_tool(tools.get_series_detail)
 mcp_server.add_tool(tools.list_genres_and_studios)
@@ -96,7 +97,7 @@ mcp_server.add_tool(moment_tools.get_recap)
 
 @mcp_server.resource("journal://stats")
 async def resource_stats() -> str:
-    """Current journal statistics (active watching, completed counts, lessons)."""
+    """Current journal statistics shown on Me (counts, episodes/minutes, moments, score spread, top genres/studios)."""
     return await resources.get_stats_resource()
 
 

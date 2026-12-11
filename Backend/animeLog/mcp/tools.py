@@ -34,6 +34,7 @@ from animeLog.models import (
 )
 from animeLog.services import undo
 from animeLog.services.journal import DEFAULT_LIMIT, JOURNAL_KINDS, journal_feed
+from animeLog.services.stats import journal_stats
 from animeLog.services.activity import (
     record_character_activity,
     record_episode_note_activity,
@@ -201,30 +202,32 @@ def get_journal(
 
 
 @sync_to_async
+def get_stats() -> dict[str, Any]:
+    """
+    Return the full journal statistics shown on Me: active watching, completed, lessons,
+    rewatches, characters, episodes/minutes watched, moment counts, score spread, top genres
+    and top studios (matching GET /api/stats/).
+    """
+    return journal_stats()
+
+
+@sync_to_async
 def get_journal_overview() -> dict[str, Any]:
     """
     Get high-level summary statistics and currently active anime.
     """
     active_anime_seasons = AnimeSeason.objects.filter(status=AnimeStatus.WATCHING).select_related("series")
     active_anime_movies = AnimeMovie.objects.filter(status=AnimeStatus.WATCHING).select_related("series")
-
-    completed_seasons = AnimeSeason.objects.filter(status=AnimeStatus.COMPLETED).count()
-    completed_movies = AnimeMovie.objects.filter(status=AnimeStatus.COMPLETED).count()
-
-    lessons_count = (
-        AnimeSeason.objects.exclude(notes__isnull=True).exclude(notes="").count()
-        + AnimeMovie.objects.exclude(notes__isnull=True).exclude(notes="").count()
-        + Rewatch.objects.exclude(notes__isnull=True).exclude(notes="").count()
-        + EpisodeNote.objects.exclude(note="").count()
-    )
+    stats = journal_stats()
 
     return {
         "stats": {
-            "active_watching_count": active_anime_seasons.count() + active_anime_movies.count(),
-            "total_completed": completed_seasons + completed_movies,
-            "total_lessons_count": lessons_count,
-            "rewatches_count": Rewatch.objects.count(),
-            "favorite_characters_count": FavoriteCharacter.objects.count(),
+            **stats,
+            "active_watching_count": stats["activeWatching"],
+            "total_completed": stats["totalCompleted"],
+            "total_lessons_count": stats["totalLessons"],
+            "rewatches_count": stats["rewatchesCount"],
+            "favorite_characters_count": stats["charactersCount"],
         },
         "active_watching": [
             {

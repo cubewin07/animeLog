@@ -14,21 +14,13 @@ from animeLog.models import (
     Rewatch,
 )
 from animeLog.services.journal import MAX_LIMIT, journal_feed
+from animeLog.services.stats import journal_stats
 
 
 @sync_to_async
 def get_stats_resource() -> str:
-    """Return JSON string of current journal statistics."""
-    stats = {
-        "active_watching_seasons": AnimeSeason.objects.filter(status=AnimeStatus.WATCHING).count(),
-        "active_watching_movies": AnimeMovie.objects.filter(status=AnimeStatus.WATCHING).count(),
-        "completed_seasons": AnimeSeason.objects.filter(status=AnimeStatus.COMPLETED).count(),
-        "completed_movies": AnimeMovie.objects.filter(status=AnimeStatus.COMPLETED).count(),
-        "total_series": AnimeSeries.objects.count(),
-        "total_rewatches": Rewatch.objects.count(),
-        "total_favorite_characters": FavoriteCharacter.objects.count(),
-    }
-    return json.dumps(stats, indent=2)
+    """Return JSON string of current journal statistics matching GET /api/stats/."""
+    return json.dumps(journal_stats(), indent=2)
 
 
 @sync_to_async

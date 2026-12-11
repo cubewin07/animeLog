@@ -454,9 +454,10 @@ class MomentMCPToolTests(TestCase):
             "remove_from_rank_list",
             "get_recap",
             "get_journal",
+            "get_stats",
             "delete_journal_entry",
             "undo_delete",
             "export_journal_backup",
         }
         self.assertTrue(expected <= names, expected - names)
-        self.assertEqual(len(names), 44)
+        self.assertEqual(len(names), 45)

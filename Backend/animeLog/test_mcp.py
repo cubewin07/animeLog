@@ -264,9 +264,73 @@ class MCPToolsTestCase(TestCase):
         self.assertEqual(texts_by_kind["episode"], "The journey begins after the quest ends.")
         self.assertEqual(texts_by_kind["moment"], "Perspective on fleeting human lives.")
 
+    async def test_get_stats_matches_api_and_overview_and_resource(self):
+        s_res = await tools.log_anime_series(
+            title="Frieren",
+            genres=["Fantasy", "Drama"],
+            initial_season_episodes=28,
+            initial_season_status="COMPLETED",
+            initial_season_rating=10,
+            initial_season_notes="Appreciating the time we have.",
+            studios=["Madhouse"],
+        )
+        series_id = s_res["series_id"]
+        season_id = s_res["season_id"]
+
+        await tools.add_anime_movie(
+            series_id=series_id,
+            title="Bonus Film",
+            status="WATCHING",
+            total_minutes=120,
+            progress_minutes=45,
+            rating=8,
+            studios=["Bones"],
+        )
+        await tools.add_episode_note(
+            season_id=season_id,
+            episode_number=1,
+            note="Quiet start.",
+        )
+        await tools.add_favorite_character(
+            series_id=series_id,
+            name="Himmel",
+            why="Kindness.",
+        )
+        await tools.log_rewatch(
+            target_type="season",
+            target_id=season_id,
+            rating=10,
+            notes="Still shines.",
+        )
+        await moment_tools.add_moment(
+            series_id=series_id,
+            kind="line",
+            text="Mere ten years.",
+        )
+
+        api_res = await sync_to_async(APIClient().get)("/api/stats/")
+        self.assertEqual(api_res.status_code, 200)
+        api_stats = api_res.json()
+
+        tool_stats = await tools.get_stats()
+        resource_stats = json.loads(await resources.get_stats_resource())
+        self.assertEqual(tool_stats, api_stats)
+        self.assertEqual(resource_stats, api_stats)
+
+        overview = await tools.get_journal_overview()
+        for key, value in api_stats.items():
+            self.assertEqual(overview["stats"][key], value)
+        self.assertEqual(overview["stats"]["active_watching_count"], api_stats["activeWatching"])
+        self.assertEqual(overview["stats"]["total_completed"], api_stats["totalCompleted"])
+        self.assertEqual(overview["stats"]["total_lessons_count"], api_stats["totalLessons"])
+        self.assertEqual(overview["stats"]["rewatches_count"], api_stats["rewatchesCount"])
+        self.assertEqual(overview["stats"]["favorite_characters_count"], api_stats["charactersCount"])
+
     async def test_mcp_resources_and_prompts(self):
-        stats_str = await resources.get_stats_resource()
-        self.assertIn("total_series", stats_str)
+        stats_data = json.loads(await resources.get_stats_resource())
+        self.assertIn("episodesWatched", stats_data)
+        self.assertIn("momentCounts", stats_data)
+        self.assertIn("scoreSpread", stats_data)
 
         lessons_str = await resources.get_lessons_resource()
         lessons_data = json.loads(lessons_str)
