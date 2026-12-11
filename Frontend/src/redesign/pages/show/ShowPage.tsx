@@ -28,6 +28,7 @@ import { EpisodeLoggedBar } from '../../ui/EpisodeLoggedBar';
 import { GeneratedCover } from '../../ui/GeneratedCover';
 import { StatusDot } from '../../ui/StatusDot';
 import { TintedHero } from '../../ui/TintedHero';
+import { rovingTabIndex } from '../../ui/tabs';
 import { useToast } from '../../ui/Toast';
 import { ErrorState, Loading } from '../../ui/states';
 import { NotFound } from '../PlacePage';
@@ -248,22 +249,39 @@ function Hero({
             </div>
           </div>
         </div>
-        <div className="release-switcher" role="tablist" aria-label="Seasons and movies">
-          {releases.map((release) => {
-            const key = releaseKey(release);
-            return (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                className="release-tab"
-                aria-selected={key === activeKey}
-                onClick={() => onSelectRelease(release)}
-              >
-                {releaseTabLabel(release)}
-              </button>
-            );
-          })}
+        <div className="release-switcher">
+          <div
+            className="release-tabs"
+            role="tablist"
+            aria-label="Seasons and movies"
+            onKeyDown={(event) => {
+              const current = releases.findIndex((release) => releaseKey(release) === activeKey);
+              const target = rovingTabIndex(event.key, Math.max(current, 0), releases.length);
+              if (target === null) return;
+              event.preventDefault();
+              onSelectRelease(releases[target]);
+              const tabs = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+              tabs[target]?.focus();
+            }}
+          >
+            {releases.map((release) => {
+              const key = releaseKey(release);
+              const selectedTab = key === activeKey;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  className="release-tab"
+                  aria-selected={selectedTab}
+                  tabIndex={selectedTab || (!activeKey && release === releases[0]) ? 0 : -1}
+                  onClick={() => onSelectRelease(release)}
+                >
+                  {releaseTabLabel(release)}
+                </button>
+              );
+            })}
+          </div>
           <button type="button" className="release-tab is-add" onClick={() => setAddingRelease(true)}>
             + Season or movie
           </button>

@@ -27,6 +27,12 @@
   scrollbar-width: none;
 }
 
+.release-tabs {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
 .release-tab {
   flex: none;
   min-height: 40px;
