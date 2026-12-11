@@ -791,6 +791,60 @@ class AnimeLogAPITests(JournalAPIFixtureMixin, APITestCase):
         )  # 1 season note + 1 episode note + 1 rewatch note
         self.assertEqual(response.data["rewatchesCount"], 1)
         self.assertEqual(response.data["charactersCount"], 1)
+        self.assertEqual(response.data["episodesWatched"], 28)
+        self.assertEqual(response.data["minutesWatched"], 28 * 24)
+        self.assertEqual(response.data["momentCounts"], {"scene": 0, "line": 0, "character": 0})
+        self.assertEqual(response.data["scoreSpread"], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1])
+        self.assertEqual(response.data["topGenres"], [{"name": "Fantasy", "count": 1}])
+        self.assertEqual(response.data["topStudios"], [{"name": "Madhouse", "count": 1}])
+
+    def test_journal_stats_extended_metrics_and_query_count(self):
+        from .models import Moment, MomentKind
+
+        # Add a second show with a movie, unprogressed show, 6 genres & 6 studios, and moments.
+        drama = Genre.objects.create(name="Drama")
+        extra_genres = [Genre.objects.create(name=f"G{i}") for i in range(5)]
+        bones = Studio.objects.create(name="Bones")
+        extra_studios = [Studio.objects.create(name=f"Studio{i}") for i in range(5)]
+
+        movie_show = AnimeSeries.objects.create(title="Spirited Away")
+        movie_show.genres.add(self.genre_fantasy, drama, *extra_genres)
+        movie = AnimeMovie.objects.create(
+            series=movie_show,
+            title="Spirited Away",
+            status=AnimeStatus.COMPLETED,
+            progress_minutes=125,
+            total_minutes=125,
+            rating=9,
+            notes="   ",  # whitespace-only should not count as a lesson
+        )
+        movie.studios.add(self.studio_madhouse, bones, *extra_studios)
+
+        # Unprogressed show must be excluded from topGenres and topStudios.
+        planned = AnimeSeries.objects.create(title="Planned Show")
+        planned.genres.add(drama)
+        planned_season = AnimeSeason.objects.create(
+            series=planned, title="S1", season_number=1, progress=0, rating=10, notes=""
+        )
+        planned_season.studios.add(bones)
+
+        Moment.objects.create(kind=MomentKind.SCENE, series=self.series, text="Sunrise")
+        Moment.objects.create(kind=MomentKind.SCENE, series=self.series, text="Snow")
+        Moment.objects.create(kind=MomentKind.LINE, series=self.series, text="Mere ten years.")
+        Moment.objects.create(kind=MomentKind.CHARACTER, series=self.series, text="Himmel smiled.")
+
+        with self.assertNumQueries(11):
+            res = self.client.get("/api/stats/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["totalLessons"], 3)
+        self.assertEqual(res.data["episodesWatched"], 28)
+        self.assertEqual(res.data["minutesWatched"], 28 * 24 + 125)
+        self.assertEqual(res.data["momentCounts"], {"scene": 2, "line": 1, "character": 1})
+        self.assertEqual(res.data["scoreSpread"], [0, 0, 0, 0, 0, 0, 0, 0, 1, 2])
+        self.assertEqual(len(res.data["topGenres"]), 5)
+        self.assertEqual(res.data["topGenres"][0], {"name": "Fantasy", "count": 2})
+        self.assertEqual(len(res.data["topStudios"]), 5)
+        self.assertEqual(res.data["topStudios"][0], {"name": "Madhouse", "count": 2})
 
     def test_seed_journal_idempotency(self):
         call_command("seed_journal")
