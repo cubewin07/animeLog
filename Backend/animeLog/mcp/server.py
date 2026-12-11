@@ -6,7 +6,7 @@ along with resources and prompts conforming to the Streamable HTTP standard.
 """
 
 from mcp.server import MCPServer
-from . import tools, resources, prompts
+from . import moment_tools, tools, resources, prompts
 
 # Create the MCP Server instance
 mcp_server = MCPServer(
@@ -14,12 +14,18 @@ mcp_server = MCPServer(
     instructions=(
         "You are the personal secretary and journal assistant for AnimeLog. "
         "The user's journal is not just a catalog, but a sanctuary for memories, reflections, "
-        "and life lessons learned from watching anime and reading books. "
-        "Help the user log franchises, record seasons and movies, update watching/reading progress, "
+        "and life lessons learned from watching anime. "
+        "Help the user log franchises, record seasons and movies, update watching progress, "
         "save memorable quotes and lessons in notes, record rewatch passes, and catalog favorite characters. "
-        "Always search first if you are unsure if a series or book already exists."
+        "Save and edit scenes, lines and character moments with add_moment / update_moment, "
+        "run the episode clock with start_watch_session / finish_watch_session, "
+        "keep rankings and custom lists with get_ranking / place_in_ranking and the rank-list tools "
+        "(list_rank_lists, create_rank_list, rename_rank_list, add_to_rank_list, remove_from_rank_list), "
+        "undo recent deletes or removals for an hour with undo_delete, "
+        "and export a full JSON backup with export_journal_backup. "
+        "Always search first if you are unsure if a series already exists."
     ),
-    version="1.1.0",
+    version="1.2.0",
 )
 
 # ---------------------------------------------------------------------------
@@ -30,7 +36,6 @@ mcp_server = MCPServer(
 mcp_server.add_tool(tools.search_journal)
 mcp_server.add_tool(tools.get_journal_overview)
 mcp_server.add_tool(tools.get_series_detail)
-mcp_server.add_tool(tools.get_book_detail)
 mcp_server.add_tool(tools.list_genres_and_studios)
 mcp_server.add_tool(tools.add_genre)
 mcp_server.add_tool(tools.add_studio)
@@ -40,6 +45,7 @@ mcp_server.add_tool(tools.lookup_external_metadata)
 mcp_server.add_tool(tools.smart_log_anime)
 mcp_server.add_tool(tools.get_taste_and_lessons_synthesis)
 mcp_server.add_tool(tools.export_journal_markdown)
+mcp_server.add_tool(tools.export_journal_backup)
 
 # Anime Franchises & Progress
 mcp_server.add_tool(tools.log_anime_series)
@@ -57,13 +63,25 @@ mcp_server.add_tool(tools.update_rewatch)
 mcp_server.add_tool(tools.add_favorite_character)
 mcp_server.add_tool(tools.update_favorite_character)
 
-# Books
-mcp_server.add_tool(tools.log_book)
-mcp_server.add_tool(tools.update_book)
-mcp_server.add_tool(tools.update_book_progress)
-
-# Unified Deletion
+# Unified Deletion & Undo
 mcp_server.add_tool(tools.delete_journal_entry)
+mcp_server.add_tool(tools.undo_delete)
+
+# Moments, the episode clock, rankings and rank lists
+mcp_server.add_tool(moment_tools.add_moment)
+mcp_server.add_tool(moment_tools.update_moment)
+mcp_server.add_tool(moment_tools.list_moments)
+mcp_server.add_tool(moment_tools.start_watch_session)
+mcp_server.add_tool(moment_tools.get_current_watch_session)
+mcp_server.add_tool(moment_tools.finish_watch_session)
+mcp_server.add_tool(moment_tools.get_ranking)
+mcp_server.add_tool(moment_tools.place_in_ranking)
+mcp_server.add_tool(moment_tools.remove_from_ranking)
+mcp_server.add_tool(moment_tools.list_rank_lists)
+mcp_server.add_tool(moment_tools.create_rank_list)
+mcp_server.add_tool(moment_tools.rename_rank_list)
+mcp_server.add_tool(moment_tools.add_to_rank_list)
+mcp_server.add_tool(moment_tools.remove_from_rank_list)
 
 # ---------------------------------------------------------------------------
 # Register Resources
@@ -71,19 +89,19 @@ mcp_server.add_tool(tools.delete_journal_entry)
 
 @mcp_server.resource("journal://stats")
 async def resource_stats() -> str:
-    """Current journal statistics (active watching/reading, completed counts, lessons)."""
+    """Current journal statistics (active watching, completed counts, lessons)."""
     return await resources.get_stats_resource()
 
 
 @mcp_server.resource("journal://active")
 async def resource_active() -> str:
-    """List of currently active anime and books being watched or read."""
+    """List of anime currently being watched."""
     return await resources.get_active_resource()
 
 
 @mcp_server.resource("journal://lessons")
 async def resource_lessons() -> str:
-    """All reflection notes and life lessons recorded across anime, books, characters, and rewatches."""
+    """All reflection notes and life lessons recorded across anime, characters, and rewatches."""
     return await resources.get_lessons_resource()
 
 

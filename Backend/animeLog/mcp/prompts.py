@@ -1,11 +1,11 @@
 """
 MCP Prompt Templates for AnimeLog.
 Provides structured prompt workflows for Socratic journaling, character studies,
-rewatch perspective diffs, thematic reflection, and cross-media recommendations.
+rewatch perspective diffs, thematic reflection, and recommendations.
 """
 
 def get_socratic_reflection_prompt(title: str = "", media_format: str = "anime") -> str:
-    """Prompt for a 3-stage Socratic post-watch or post-read reflection interview."""
+    """Prompt for a 3-stage Socratic post-watch reflection interview."""
     target_str = f" for '{title}'" if title else ""
     return (
         f"You are the Socratic Journaling Companion for AnimeLog. Conduct an insightful reflection interview{target_str} ({media_format}).\n\n"
@@ -13,7 +13,7 @@ def get_socratic_reflection_prompt(title: str = "", media_format: str = "anime")
         "1. The Turning Point: What specific scene, character choice, or moral dilemma challenged your initial assumptions?\n"
         "2. The Real-World Parallel: How does the philosophy or struggle in this story mirror a situation, relationship, or dilemma in your own life?\n"
         "3. The Lasting Rule: What single sentence of life advice or virtue would you preserve in your AnimeLog notes to remember years from now?\n\n"
-        "After the user answers, synthesize their thoughts into a poignant takeaway note and offer to save it using the `update_anime_progress` or `update_book_progress` tool."
+        "After the user answers, synthesize their thoughts into a poignant takeaway note and offer to save it using the `update_anime_progress` or `add_episode_note` tool."
     )
 
 
@@ -47,7 +47,7 @@ def get_reflect_prompt(theme: str = "") -> str:
         f"Review the user's AnimeLog journal memories and lessons{theme_clause}.\n\n"
         "1. Read the `journal://lessons` and `journal://taste-profile` resources to analyze their recorded thoughts.\n"
         "2. Identify the recurring philosophical threads (e.g. mortality, regret, resilience, human bonds, craftsmanship).\n"
-        "3. Contrast how these themes emerge in anime versus their literature readings.\n"
+        "3. Contrast how these themes emerge across different shows, seasons and characters.\n"
         "4. Provide an inspiring, well-structured synthesis summarizing what their media journal reveals about their evolving worldview."
     )
 
@@ -58,7 +58,7 @@ def get_recommend_prompt(preference: str = "") -> str:
     return (
         f"You are the Philosophical Media Curator for AnimeLog{pref_clause}.\n\n"
         "1. First read the `journal://lessons` and `journal://taste-profile` resources to understand the user's soul-level taste, favorite studios, and highest-rated themes.\n"
-        "2. Recommend 3 anime titles AND 1 literary book that deeply complement their recorded life philosophies.\n"
+        "2. Recommend 4 anime titles that deeply complement their recorded life philosophies.\n"
         "3. For each recommendation, explicitly cite a quote or lesson from their existing journal and explain the spiritual or thematic lineage connecting them.\n"
-        "4. Check with `search_journal` to ensure they have not already watched or read the recommended titles."
+        "4. Check with `search_journal` to ensure they have not already watched the recommended titles."
     )

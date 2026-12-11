@@ -4,13 +4,13 @@ Export service for AnimeLog personal journal.
 Generates:
 1. Unified Obsidian-ready single-document Markdown with YAML frontmatter,
    proper multi-line blockquotes, and [[wikilinks]].
-2. Multi-file Obsidian vault structure for archive/zip downloads.
+2. Version 2.0 JSON journal backup payload shared by GET /api/export/ and MCP.
 """
 
 from datetime import date
-from typing import Optional
+from typing import Any, Optional
 from django.db.models import QuerySet
-from animeLog.models import AnimeSeries, Book, Rewatch, FavoriteCharacter
+from animeLog.models import AnimeSeries, Rewatch, FavoriteCharacter
 
 
 def format_blockquote(text: Optional[str], prefix: str = "> ") -> str:
@@ -36,19 +36,15 @@ def escape_yaml_string(val: Optional[str]) -> str:
     return f'"{escaped}"'
 
 
-def generate_journal_markdown(
+def _export_querysets(
     series_qs: Optional[QuerySet] = None,
-    books_qs: Optional[QuerySet] = None,
     rewatches_qs: Optional[QuerySet] = None,
     characters_qs: Optional[QuerySet] = None,
-) -> str:
-    """
-    Generate unified Obsidian-ready Markdown export of the entire journal.
-    Includes proper [[wikilinks]] connecting series, characters, and rewatches.
-    """
+) -> tuple[QuerySet, QuerySet, QuerySet]:
     if series_qs is None:
         series_qs = (
-            AnimeSeries.objects.prefetch_related(
+            AnimeSeries.objects.select_related("cover_image")
+            .prefetch_related(
                 "genres",
                 "seasons__studios",
                 "seasons__episode_notes",
@@ -56,13 +52,6 @@ def generate_journal_markdown(
                 "favorite_characters",
                 "rewatches",
             )
-            .all()
-            .order_by("-created_at")
-        )
-    if books_qs is None:
-        books_qs = (
-            Book.objects.select_related("cover_image")
-            .prefetch_related("genres")
             .all()
             .order_by("-created_at")
         )
@@ -74,6 +63,54 @@ def generate_journal_markdown(
             .all()
             .order_by("name")
         )
+    return series_qs, rewatches_qs, characters_qs
+
+
+def generate_journal_json(
+    series_qs: Optional[QuerySet] = None,
+    rewatches_qs: Optional[QuerySet] = None,
+    characters_qs: Optional[QuerySet] = None,
+) -> dict[str, Any]:
+    """
+    Generate the version 2.0 JSON journal backup payload shared by GET /api/export/ and MCP.
+    """
+    from animeLog.serializers import (
+        AnimeSeriesSerializer,
+        FavoriteCharacterSerializer,
+        RewatchSerializer,
+    )
+    from animeLog.services.backup import export_data as export_backup_data
+
+    series_qs, rewatches_qs, characters_qs = _export_querysets(
+        series_qs=series_qs,
+        rewatches_qs=rewatches_qs,
+        characters_qs=characters_qs,
+    )
+    return {
+        "version": "2.0",
+        "exported_at": date.today().isoformat(),
+        "series": AnimeSeriesSerializer(series_qs, many=True).data,
+        "rewatches": RewatchSerializer(rewatches_qs, many=True).data,
+        "characters": FavoriteCharacterSerializer(characters_qs, many=True).data,
+        # Moments, rankings, lists and finished watch sessions, by name (services/backup.py).
+        **export_backup_data(),
+    }
+
+
+def generate_journal_markdown(
+    series_qs: Optional[QuerySet] = None,
+    rewatches_qs: Optional[QuerySet] = None,
+    characters_qs: Optional[QuerySet] = None,
+) -> str:
+    """
+    Generate unified Obsidian-ready Markdown export of the entire journal.
+    Includes proper [[wikilinks]] connecting series, characters, and rewatches.
+    """
+    series_qs, rewatches_qs, characters_qs = _export_querysets(
+        series_qs=series_qs,
+        rewatches_qs=rewatches_qs,
+        characters_qs=characters_qs,
+    )
 
     today_str = date.today().isoformat()
     md_lines = [
@@ -125,18 +162,6 @@ def generate_journal_markdown(
                 md_lines.append(f"\n{format_blockquote(movie.notes)}\n")
 
         md_lines.append("")
-
-    md_lines.append("## Literature & Books\n")
-    for b in books_qs:
-        b_score = f" · Rating: {b.rating}/10" if b.rating else ""
-        md_lines.append(
-            f"### [[{b.title}]] by {b.author or 'Unknown'} ({b.status}{b_score})"
-        )
-        md_lines.append(
-            f"- Progress: {b.progress}/{b.total_pages or '?'} pages"
-        )
-        if b.notes:
-            md_lines.append(f"\n{format_blockquote(b.notes)}\n")
 
     md_lines.append("## Rewatches & Return Passes\n")
     for r in rewatches_qs:

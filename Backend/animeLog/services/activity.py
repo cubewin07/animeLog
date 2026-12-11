@@ -12,8 +12,6 @@ from animeLog.models import (
     AnimeMovie,
     AnimeSeason,
     AnimeStatus,
-    Book,
-    BookStatus,
     EpisodeNote,
     FavoriteCharacter,
     Rewatch,
@@ -89,45 +87,6 @@ def record_release_activity(
     old_notes = (prev_notes or "").strip()
     if new_notes and new_notes != old_notes:
         record_activity(ActivityKind.NOTE_WRITTEN, target_type, release.id, title, delta=1)
-
-
-def record_book_activity(
-    book: Book,
-    *,
-    prev_progress: int = 0,
-    prev_status: str = "",
-    prev_notes: str = "",
-    progress_delta: int | None = None,
-) -> None:
-    """Record progress, completion, and note events for a Book."""
-    if prev_status == BookStatus.COMPLETED and book.status != BookStatus.COMPLETED:
-        record_activity(ActivityKind.COMPLETED, "book", book.id, book.title, delta=-1)
-
-    if progress_delta is not None:
-        if progress_delta != 0:
-            record_activity(
-                ActivityKind.BOOK_PROGRESS,
-                "book",
-                book.id,
-                book.title,
-                delta=progress_delta,
-            )
-    elif book.progress > prev_progress:
-        record_activity(
-            ActivityKind.BOOK_PROGRESS,
-            "book",
-            book.id,
-            book.title,
-            delta=book.progress - prev_progress,
-        )
-
-    if prev_status != BookStatus.COMPLETED and book.status == BookStatus.COMPLETED:
-        record_activity(ActivityKind.COMPLETED, "book", book.id, book.title, delta=1)
-
-    new_notes = (book.notes or "").strip()
-    old_notes = (prev_notes or "").strip()
-    if new_notes and new_notes != old_notes:
-        record_activity(ActivityKind.NOTE_WRITTEN, "book", book.id, book.title, delta=1)
 
 
 def record_episode_note_activity(

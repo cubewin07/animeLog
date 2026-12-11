@@ -1,3 +1,5 @@
+import uuid
+
 from django.contrib.contenttypes.fields import GenericForeignKey, GenericRelation
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
@@ -113,7 +115,15 @@ class AnimeSeries(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     genres = models.ManyToManyField(Genre, blank=True, related_name="anime_series")
+    gallery_images = models.ManyToManyField(
+        Image,
+        blank=True,
+        related_name="series_galleries",
+        help_text="Images saved straight to the show. Moment and character images join them in the gallery",
+    )
     rewatches = GenericRelation("Rewatch", related_query_name="anime_series")
+    rank_entries = GenericRelation("RankEntry", related_query_name="anime_series")
+    rank_list_items = GenericRelation("RankListItem", related_query_name="anime_series")
 
     class Meta:
         verbose_name = "Anime Series"
@@ -163,6 +173,8 @@ class AnimeSeason(models.Model):
 
     studios = models.ManyToManyField(Studio, blank=True, related_name="anime_seasons")
     rewatches = GenericRelation("Rewatch", related_query_name="anime_season")
+    rank_entries = GenericRelation("RankEntry", related_query_name="anime_season")
+    rank_list_items = GenericRelation("RankListItem", related_query_name="anime_season")
 
     class Meta:
         verbose_name = "Anime Season"
@@ -253,6 +265,8 @@ class AnimeMovie(models.Model):
 
     studios = models.ManyToManyField(Studio, blank=True, related_name="anime_movies")
     rewatches = GenericRelation("Rewatch", related_query_name="anime_movie")
+    rank_entries = GenericRelation("RankEntry", related_query_name="anime_movie")
+    rank_list_items = GenericRelation("RankListItem", related_query_name="anime_movie")
 
     class Meta:
         verbose_name = "Anime Movie"
@@ -466,6 +480,8 @@ class FavoriteCharacter(models.Model):
         blank=True,
         related_name="favorite_characters",
     )
+    rank_entries = GenericRelation("RankEntry", related_query_name="favorite_character")
+    rank_list_items = GenericRelation("RankListItem", related_query_name="favorite_character")
 
     class Meta:
         verbose_name = "Favorite Character"
@@ -480,57 +496,11 @@ class FavoriteCharacter(models.Model):
         return f"{self.name} ({self.series.title})"
 
 
-class BookStatus(models.TextChoices):
-    READING = "READING", "Reading"
-    COMPLETED = "COMPLETED", "Completed"
-    ON_HOLD = "ON_HOLD", "On Hold"
-    DROPPED = "DROPPED", "Dropped"
-    PLAN_TO_READ = "PLAN_TO_READ", "Plan to Read"
-
-
-class Book(models.Model):
-    title = models.CharField(max_length=255)
-    cover_image = models.ForeignKey(
-        Image,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="books",
-    )
-    status = models.CharField(
-        max_length=20,
-        choices=BookStatus.choices,
-        default=BookStatus.PLAN_TO_READ,
-    )
-    rating = models.PositiveSmallIntegerField(
-        null=True,
-        blank=True,
-        validators=[MinValueValidator(1), MaxValueValidator(10)],
-        help_text="Rating score (1-10)",
-    )
-    progress = models.PositiveIntegerField(default=0, help_text="Current page/chapter progress")
-    start_date = models.DateField(null=True, blank=True)
-    finish_date = models.DateField(null=True, blank=True)
-    notes = models.TextField(null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    total_pages = models.PositiveIntegerField(null=True, blank=True)
-    author = models.CharField(max_length=100, null=True, blank=True)
-
-    genres = models.ManyToManyField(Genre, blank=True, related_name="books")
-
-    class Meta:
-        verbose_name = "Book"
-        verbose_name_plural = "Books"
-        ordering = ["-created_at"]
-
-    def __str__(self):
-        return self.title
-
-
 class ActivityKind(models.TextChoices):
     EPISODE_PROGRESS = "EPISODE_PROGRESS", "Episode progress"
     MOVIE_PROGRESS = "MOVIE_PROGRESS", "Movie progress"
-    BOOK_PROGRESS = "BOOK_PROGRESS", "Book progress"
+    # Books were removed (D5). Their past events stay so XP and streaks keep their history.
+    BOOK_PROGRESS = "BOOK_PROGRESS", "Book progress (archived)"
     NOTE_WRITTEN = "NOTE_WRITTEN", "Note written"
     CHARACTER_ADDED = "CHARACTER_ADDED", "Character note"
     REWATCH_LOGGED = "REWATCH_LOGGED", "Rewatch logged"
@@ -557,3 +527,433 @@ class ActivityEvent(models.Model):
 
     def __str__(self):
         return f"{self.get_kind_display()}: {self.title}"
+
+
+class MomentKind(models.TextChoices):
+    SCENE = "SCENE", "Scene"
+    LINE = "LINE", "Line"
+    CHARACTER = "CHARACTER", "Character moment"
+
+
+class CaptureSource(models.TextChoices):
+    MANUAL = "MANUAL", "Manual"
+    EXTENSION = "EXTENSION", "Browser extension"
+    MCP = "MCP", "MCP"
+    IMPORT = "IMPORT", "Import"
+
+
+class Moment(models.Model):
+    """A scene, line or character moment saved from an episode or movie."""
+
+    uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    kind = models.CharField(max_length=16, choices=MomentKind.choices)
+    series = models.ForeignKey(
+        AnimeSeries,
+        on_delete=models.CASCADE,
+        related_name="moments",
+    )
+    season = models.ForeignKey(
+        AnimeSeason,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="moments",
+    )
+    movie = models.ForeignKey(
+        AnimeMovie,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="moments",
+    )
+    episode_number = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+    )
+    timestamp_seconds = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="Position in the episode or movie, in seconds",
+    )
+    text = models.TextField(help_text="What happens, the line itself, or what the character did")
+    why = models.TextField(blank=True, default="", help_text="Why it matters")
+    characters = models.ManyToManyField(
+        FavoriteCharacter,
+        blank=True,
+        related_name="moments",
+        help_text="For a line: who said it. For a character moment: who it is about",
+    )
+    images = models.ManyToManyField(
+        Image,
+        through="MomentImage",
+        blank=True,
+        related_name="moments",
+    )
+    source = models.CharField(
+        max_length=16,
+        choices=CaptureSource.choices,
+        default=CaptureSource.MANUAL,
+    )
+    source_meta = models.JSONField(default=dict, blank=True)
+    client_id = models.CharField(
+        max_length=64,
+        null=True,
+        blank=True,
+        unique=True,
+        help_text="Idempotency key sent by the extension or another app",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    rank_entries = GenericRelation("RankEntry", related_query_name="moment")
+    rank_list_items = GenericRelation("RankListItem", related_query_name="moment")
+
+    class Meta:
+        verbose_name = "Moment"
+        verbose_name_plural = "Moments"
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(fields=["series", "kind"]),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(season__isnull=True) | models.Q(movie__isnull=True),
+                name="moment_season_or_movie",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(episode_number__isnull=True) | models.Q(episode_number__gte=1),
+                name="moment_episode_number_positive",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if not (self.text or "").strip():
+            errors["text"] = "Write what happens, the line, or what the character did."
+        if self.season_id and self.movie_id:
+            errors["movie"] = "A moment belongs to a season or a movie, not both."
+        if self.season_id and self.series_id and self.season.series_id != self.series_id:
+            errors["season"] = "This season belongs to a different series."
+        if self.movie_id and self.series_id and self.movie.series_id != self.series_id:
+            errors["movie"] = "This movie belongs to a different series."
+        if (
+            self.season_id
+            and self.episode_number is not None
+            and self.season.total_episodes is not None
+            and self.episode_number > self.season.total_episodes
+        ):
+            errors["episode_number"] = (
+                f"Episode number ({self.episode_number}) cannot exceed season total episodes ({self.season.total_episodes})."
+            )
+        if errors:
+            raise ValidationError(errors)
+
+    @property
+    def ordered_images(self):
+        return [link.image for link in self.image_links.select_related("image").order_by("position", "id")]
+
+    def __str__(self):
+        preview = (self.text or "")[:40]
+        return f"{self.get_kind_display()}: {preview}"
+
+
+class MomentImage(models.Model):
+    """Links an image to a moment. The lowest position is shown on the card."""
+
+    moment = models.ForeignKey(Moment, on_delete=models.CASCADE, related_name="image_links")
+    image = models.ForeignKey(Image, on_delete=models.CASCADE, related_name="moment_links")
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "Moment image"
+        verbose_name_plural = "Moment images"
+        ordering = ["position", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["moment", "image"], name="unique_moment_image"),
+        ]
+
+    def __str__(self):
+        return f"{self.moment} #{self.position}"
+
+
+class WatchSession(models.Model):
+    """One sitting with an episode (or a movie): the clock you watch along with.
+
+    `elapsed_seconds` is time already banked; while the clock runs, `running_since`
+    marks when it last started. Paused means `running_since` is empty.
+    """
+
+    uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    season = models.ForeignKey(
+        AnimeSeason,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="watch_sessions",
+    )
+    movie = models.ForeignKey(
+        AnimeMovie,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="watch_sessions",
+    )
+    episode_number = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+    )
+    started_at = models.DateTimeField(default=timezone.now)
+    running_since = models.DateTimeField(null=True, blank=True, default=timezone.now)
+    elapsed_seconds = models.PositiveIntegerField(default=0)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    episode_score = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(10)],
+        help_text="Score for this episode (1-10), asked when you finish",
+    )
+    thought = models.TextField(blank=True, default="", help_text="One thought after the episode")
+    source = models.CharField(
+        max_length=16,
+        choices=CaptureSource.choices,
+        default=CaptureSource.MANUAL,
+    )
+    client_id = models.CharField(max_length=64, null=True, blank=True, unique=True)
+
+    class Meta:
+        verbose_name = "Watch session"
+        verbose_name_plural = "Watch sessions"
+        ordering = ["-started_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(season__isnull=False, movie__isnull=True)
+                    | models.Q(season__isnull=True, movie__isnull=False)
+                ),
+                name="watch_session_season_xor_movie",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(season__isnull=True) | models.Q(episode_number__isnull=False, episode_number__gte=1),
+                name="watch_session_season_needs_episode",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(finished_at__isnull=True) | models.Q(finished_at__gte=models.F("started_at")),
+                name="watch_session_finish_after_start",
+            ),
+            models.UniqueConstraint(
+                models.Value(1),
+                condition=models.Q(finished_at__isnull=True),
+                name="one_open_watch_session",
+                violation_error_message="Another episode is already running. Finish it first.",
+            ),
+        ]
+
+    @property
+    def is_open(self):
+        return self.finished_at is None
+
+    @property
+    def is_running(self):
+        return self.is_open and self.running_since is not None
+
+    def elapsed(self, now=None):
+        """Seconds watched so far, counting the current run if the clock is going."""
+        total = self.elapsed_seconds
+        if self.is_running:
+            now = now or timezone.now()
+            total += max(0, int((now - self.running_since).total_seconds()))
+        return total
+
+    def pause(self, now=None):
+        if self.is_running:
+            self.elapsed_seconds = self.elapsed(now)
+            self.running_since = None
+
+    def resume(self, now=None):
+        if self.is_open and self.running_since is None:
+            self.running_since = now or timezone.now()
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if bool(self.season_id) == bool(self.movie_id):
+            errors["season"] = "Pick a season episode or a movie."
+        if self.season_id and self.episode_number is None:
+            errors["episode_number"] = "Which episode are you watching?"
+        if (
+            self.season_id
+            and self.episode_number is not None
+            and self.season.total_episodes is not None
+            and self.episode_number > self.season.total_episodes
+        ):
+            errors["episode_number"] = (
+                f"Episode number ({self.episode_number}) cannot exceed season total episodes ({self.season.total_episodes})."
+            )
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        target = self.movie.title if self.movie_id else f"{self.season} ep {self.episode_number}"
+        return f"Watching {target}"
+
+
+class RankKind(models.TextChoices):
+    ANIME = "ANIME", "Anime"
+    SCENE = "SCENE", "Scenes"
+    LINE = "LINE", "Lines"
+    CHARACTER_MOMENT = "CHARACTER_MOMENT", "Character moments"
+    CHARACTER = "CHARACTER", "Characters"
+
+
+# Which models each ranking may hold. Moments must also match the kind (MOMENT_KIND_FOR_RANK).
+RANK_TARGET_MODELS = {
+    RankKind.ANIME: {"animeseries", "animeseason", "animemovie"},
+    RankKind.SCENE: {"moment"},
+    RankKind.LINE: {"moment"},
+    RankKind.CHARACTER_MOMENT: {"moment"},
+    RankKind.CHARACTER: {"favoritecharacter"},
+}
+MOMENT_KIND_FOR_RANK = {
+    RankKind.SCENE: MomentKind.SCENE,
+    RankKind.LINE: MomentKind.LINE,
+    RankKind.CHARACTER_MOMENT: MomentKind.CHARACTER,
+}
+RANK_TARGET_LIMIT = models.Q(
+    app_label="animeLog",
+    model__in=["animeseries", "animeseason", "animemovie", "moment", "favoritecharacter"],
+)
+
+
+def validate_rank_target(kind, content_type, obj):
+    """Raise ValidationError unless `obj` may sit in a `kind` ranking."""
+    allowed = RANK_TARGET_MODELS.get(kind, set())
+    if content_type is None or content_type.model not in allowed:
+        raise ValidationError(f"{RankKind(kind).label} rankings can't hold this item.")
+    expected = MOMENT_KIND_FOR_RANK.get(kind)
+    if expected and obj is not None and obj.kind != expected:
+        raise ValidationError(f"Only {MomentKind(expected).label.lower()}s go in this ranking.")
+
+
+class RankEntry(models.Model):
+    """One item's place in the all-time order for its kind.
+
+    There is exactly one order per kind. Genre, show and custom-list views are
+    filters over it, so they can never contradict each other. Use
+    animeLog.services.rankings to change positions.
+    """
+
+    kind = models.CharField(max_length=20, choices=RankKind.choices)
+    content_type = models.ForeignKey(
+        ContentType,
+        on_delete=models.CASCADE,
+        limit_choices_to=RANK_TARGET_LIMIT,
+    )
+    object_id = models.PositiveIntegerField()
+    content_object = GenericForeignKey("content_type", "object_id")
+    position = models.PositiveIntegerField(help_text="0 is the top of the all-time order")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Rank entry"
+        verbose_name_plural = "Rank entries"
+        ordering = ["kind", "position", "id"]
+        indexes = [models.Index(fields=["kind", "position"])]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["kind", "content_type", "object_id"],
+                name="unique_rank_entry_per_kind",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        validate_rank_target(
+            self.kind,
+            self.content_type if self.content_type_id else None,
+            self.content_object,
+        )
+
+    def __str__(self):
+        return f"#{self.position + 1} {self.get_kind_display()}: {self.content_object}"
+
+
+class RankList(models.Model):
+    """A list you make yourself ("Comfort shows", "Leaders"). Shown in all-time order."""
+
+    uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    name = models.CharField(max_length=100)
+    kind = models.CharField(max_length=20, choices=RankKind.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Rank list"
+        verbose_name_plural = "Rank lists"
+        ordering = ["kind", "name"]
+        constraints = [
+            models.UniqueConstraint(fields=["kind", "name"], name="unique_rank_list_name_per_kind"),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.get_kind_display()})"
+
+
+class RankListItem(models.Model):
+    """Membership in a RankList. The order always comes from RankEntry."""
+
+    rank_list = models.ForeignKey(RankList, on_delete=models.CASCADE, related_name="items")
+    content_type = models.ForeignKey(
+        ContentType,
+        on_delete=models.CASCADE,
+        limit_choices_to=RANK_TARGET_LIMIT,
+    )
+    object_id = models.PositiveIntegerField()
+    content_object = GenericForeignKey("content_type", "object_id")
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Rank list item"
+        verbose_name_plural = "Rank list items"
+        ordering = ["added_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["rank_list", "content_type", "object_id"],
+                name="unique_rank_list_item",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.rank_list_id:
+            validate_rank_target(
+                self.rank_list.kind,
+                self.content_type if self.content_type_id else None,
+                self.content_object,
+            )
+
+    def __str__(self):
+        return f"{self.content_object} in {self.rank_list}"
+
+
+class DeletedBatch(models.Model):
+    """What one delete removed, kept for a while so *Undo* can put it back.
+
+    `payload` holds every row the delete removed (cascades included), serialized
+    as JSON. `nulled` lists the rows whose foreign key the delete set to NULL, as
+    [model label, pk, attname, old value]. Use animeLog.services.undo.
+    """
+
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    label = models.CharField(max_length=255)
+    payload = models.TextField()
+    nulled = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = "Deleted batch"
+        verbose_name_plural = "Deleted batches"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Deleted {self.label}"

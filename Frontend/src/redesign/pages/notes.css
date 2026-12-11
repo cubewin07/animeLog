@@ -1,0 +1,104 @@
+/* Notes and the quiet XP (README §3, DESIGN §6 XP). */
+
+.notes-level {
+  margin: var(--space-2) 0 0;
+}
+
+.notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.note {
+  display: grid;
+  grid-template-columns: 110px 56px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.note time {
+  padding-top: 2px;
+  font-size: 14px;
+}
+
+.note-cover {
+  display: block;
+  aspect-ratio: var(--ratio-cover);
+  border-radius: var(--radius-sm);
+}
+
+.note-where {
+  margin: 0;
+}
+
+.note-text {
+  max-width: 60ch;
+  margin: 6px 0 0;
+  font: 600 18px / 1.65 var(--font-display);
+}
+
+.progress {
+  margin-top: var(--space-8);
+}
+
+.progress-level {
+  margin: 0 0 var(--space-3);
+}
+
+.progress-level b {
+  font: 800 20px var(--font-display);
+}
+
+.progress-bar {
+  height: 4px;
+  max-width: 520px;
+  background: var(--rule);
+}
+
+.progress-bar i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+.achievements {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.achievements li {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--rule-2);
+  border-radius: var(--radius);
+  font-size: 14px;
+}
+
+.achievements li.is-unlocked {
+  border-style: solid;
+  border-color: var(--rule);
+  background: var(--paper);
+}
+
+.achievements b {
+  font-size: var(--text-md);
+}
+
+@media (max-width: 820px) {
+  .note {
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: var(--space-3) var(--space-4);
+  }
+
+  .note time {
+    grid-column: 1 / -1;
+  }
+}

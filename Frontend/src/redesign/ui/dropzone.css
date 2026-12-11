@@ -1,0 +1,29 @@
+.dropzone {
+  display: block;
+  padding: var(--space-5);
+  border: 1px dashed var(--rule-2);
+  border-radius: var(--radius);
+  color: var(--ink-2);
+  text-align: center;
+  cursor: pointer;
+}
+
+.dropzone:hover {
+  color: var(--ink);
+  border-color: var(--ink-2);
+}
+
+.dropzone:has(input:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.dropzone.is-over {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.dropzone.is-disabled {
+  opacity: 0.5;
+  cursor: default;
+}

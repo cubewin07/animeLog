@@ -1,18 +1,26 @@
+from datetime import timedelta
+import json
+from asgiref.sync import sync_to_async
 from django.test import TestCase
+from django.utils import timezone
+from rest_framework.test import APIClient
 from animeLog.models import (
     AnimeMovie,
     AnimeSeason,
     AnimeSeries,
     AnimeStatus,
-    Book,
-    BookStatus,
+    DeletedBatch,
     EpisodeNote,
     FavoriteCharacter,
     Genre,
+    Moment,
+    MomentKind,
+    RankKind,
+    RankList,
     Rewatch,
     Studio,
 )
-from animeLog.mcp import tools, resources, prompts
+from animeLog.mcp import moment_tools, tools, resources, prompts
 from animeLog.mcp.server import mcp_server
 
 
@@ -143,33 +151,11 @@ class MCPToolsTestCase(TestCase):
         rewatch = await Rewatch.objects.aget(pk=rewatch_res["rewatch_id"])
         self.assertEqual(rewatch.rating, 10)
 
-    async def test_book_logging_and_progress(self):
-        book_res = await tools.log_book(
-            title="Atomic Habits",
-            author="James Clear",
-            total_pages=320,
-            notes="You do not rise to the level of your goals, you fall to the level of your systems.",
-            genres=["Self-Help", "Productivity"],
-        )
-        self.assertTrue(book_res["success"])
-        book_id = book_res["book_id"]
-
-        # Update progress to completed
-        up_res = await tools.update_book_progress(book_id, progress=320, rating=9)
-        self.assertTrue(up_res["success"])
-        self.assertEqual(up_res["status"], BookStatus.COMPLETED)
-
     async def test_search_journal_and_overview(self):
         await tools.log_anime_series(
             title="Steins;Gate",
             initial_season_notes="El Psy Kongroo. The weight of time travel and sacrifice.",
             genres=["Sci-Fi", "Thriller"],
-        )
-        await tools.log_book(
-            title="Klara and the Sun",
-            author="Kazuo Ishiguro",
-            notes="What does it mean to have a human heart?",
-            genres=["Sci-Fi"],
         )
 
         # Search across all
@@ -177,15 +163,14 @@ class MCPToolsTestCase(TestCase):
         self.assertGreaterEqual(len(results), 1)
         self.assertEqual(results[0]["title"], "Steins;Gate")
 
-        # Search book
-        book_results = await tools.search_journal("Ishiguro", media_type="books")
-        self.assertEqual(len(book_results), 1)
-        self.assertEqual(book_results[0]["title"], "Klara and the Sun")
+        # Books are gone (D5): the search no longer knows the type
+        self.assertEqual(await tools.search_journal("Ishiguro", media_type="books"), [])
 
         # Overview stats
         overview = await tools.get_journal_overview()
         self.assertIn("stats", overview)
-        self.assertGreaterEqual(overview["stats"]["total_lessons_count"], 2)
+        self.assertGreaterEqual(overview["stats"]["total_lessons_count"], 1)
+        self.assertNotIn("active_reading_count", overview["stats"])
 
     async def test_mcp_resources_and_prompts(self):
         stats_str = await resources.get_stats_resource()
@@ -293,29 +278,115 @@ class MCPToolsTestCase(TestCase):
         self.assertEqual(rewatch.rating, 10)
         self.assertEqual(rewatch.notes, "Pass 2: Found so much deeper symbolism.")
 
-    async def test_update_book_and_delete_entry(self):
-        b_res = await tools.log_book(
-            title="Siddhartha",
-            author="Hermann Hesse",
-            status="READING",
-            total_pages=152,
-            notes="Wisdom cannot be imparted.",
-        )
-        book_id = b_res["book_id"]
+    async def test_delete_journal_entry_no_longer_accepts_books(self):
+        res = await tools.delete_journal_entry("book", 1)
+        self.assertFalse(res["success"])
+        self.assertIn("Invalid target_type", res["error"])
 
-        up_book = await tools.update_book(
-            book_id=book_id,
-            rating=10,
-            notes="Wisdom is not communicable; words cannot capture the whole.",
+    async def test_delete_series_with_seasons_and_moments_and_undo(self):
+        s_res = await tools.log_anime_series(title="Frieren", initial_season_episodes=28)
+        series_id = s_res["series_id"]
+        season_id = s_res["season_id"]
+        s2_res = await tools.add_anime_season(series_id=series_id, title="Season 2", season_number=2)
+        season2_id = s2_res["season_id"]
+        moment = await Moment.objects.acreate(
+            series_id=series_id,
+            season_id=season_id,
+            kind=MomentKind.LINE,
+            episode_number=1,
+            text="Himmel the Hero.",
         )
-        self.assertTrue(up_book["success"])
-        b = await Book.objects.aget(pk=book_id)
-        self.assertEqual(b.rating, 10)
+        moment_id = moment.pk
 
-        # Delete entry
-        del_res = await tools.delete_journal_entry("book", book_id)
-        self.assertTrue(del_res["success"])
-        self.assertFalse(await Book.objects.filter(pk=book_id).aexists())
+        del_res = await tools.delete_journal_entry("series", series_id)
+        self.assertTrue(del_res["success"], del_res)
+        self.assertTrue(del_res["undo_token"])
+        self.assertFalse(await AnimeSeries.objects.filter(pk=series_id).aexists())
+        self.assertFalse(await AnimeSeason.objects.filter(pk__in=[season_id, season2_id]).aexists())
+        self.assertFalse(await Moment.objects.filter(pk=moment_id).aexists())
+
+        undo_res = await tools.undo_delete(del_res["undo_token"])
+        self.assertTrue(undo_res["success"], undo_res)
+        self.assertTrue(await AnimeSeries.objects.filter(pk=series_id).aexists())
+        self.assertTrue(await AnimeSeason.objects.filter(pk=season_id).aexists())
+        self.assertTrue(await AnimeSeason.objects.filter(pk=season2_id).aexists())
+        restored_moment = await Moment.objects.aget(pk=moment_id)
+        self.assertEqual(restored_moment.series_id, series_id)
+        self.assertEqual(restored_moment.season_id, season_id)
+        self.assertEqual(restored_moment.text, "Himmel the Hero.")
+
+        # Reusing the same token fails cleanly
+        again = await tools.undo_delete(del_res["undo_token"])
+        self.assertFalse(again["success"])
+        self.assertIn("too late", again["error"].lower())
+
+    async def test_delete_moment_and_rank_list_with_undo_and_bad_tokens(self):
+        series = await AnimeSeries.objects.acreate(title="Mushishi")
+        moment = await Moment.objects.acreate(series=series, kind=MomentKind.SCENE, text="River of light.")
+        rl = await RankList.objects.acreate(name="Comfort", kind=RankKind.ANIME)
+
+        m_del = await tools.delete_journal_entry("moment", moment.pk)
+        self.assertTrue(m_del["success"], m_del)
+        self.assertFalse(await Moment.objects.filter(pk=moment.pk).aexists())
+        m_undo = await tools.undo_delete(m_del["undo_token"])
+        self.assertTrue(m_undo["success"], m_undo)
+        self.assertTrue(await Moment.objects.filter(pk=moment.pk).aexists())
+
+        rl_del = await tools.delete_journal_entry("rank-list", rl.pk)
+        self.assertTrue(rl_del["success"], rl_del)
+        self.assertFalse(await RankList.objects.filter(pk=rl.pk).aexists())
+        rl_undo = await tools.undo_delete(f"  {rl_del['undo_token']}  ")
+        self.assertTrue(rl_undo["success"], rl_undo)
+        self.assertTrue(await RankList.objects.filter(pk=rl.pk).aexists())
+
+        # Bad and malformed tokens
+        bad_uuid = await tools.undo_delete("00000000-0000-0000-0000-000000000000")
+        self.assertFalse(bad_uuid["success"])
+        self.assertIn("too late", bad_uuid["error"].lower())
+
+        malformed = await tools.undo_delete("not-a-token")
+        self.assertFalse(malformed["success"])
+        self.assertIn("too late", malformed["error"].lower())
+
+        # Expired token
+        m_del2 = await tools.delete_journal_entry("moment", moment.pk)
+        await DeletedBatch.objects.aupdate(created_at=timezone.now() - timedelta(hours=2))
+        expired = await tools.undo_delete(m_del2["undo_token"])
+        self.assertFalse(expired["success"])
+        self.assertIn("too late", expired["error"].lower())
+
+        # CannotRestore when parent is gone
+        moment2 = await Moment.objects.acreate(series=series, kind=MomentKind.SCENE, text="Mountain path.")
+        m2_del = await tools.delete_journal_entry("moment", moment2.pk)
+        await tools.delete_journal_entry("series", series.pk)
+        conflict = await tools.undo_delete(m2_del["undo_token"])
+        self.assertFalse(conflict["success"])
+        self.assertIn("can't come back", conflict["error"].lower())
+
+    async def test_mcp_delete_ranked_series_closes_gaps_and_rejects_orphaned_rank_undo(self):
+        first = (await tools.log_anime_series(title="Ping Pong"))["series_id"]
+        second = (await tools.log_anime_series(title="Mushishi"))["series_id"]
+        await moment_tools.place_in_ranking("anime", "series", first)
+        await moment_tools.place_in_ranking("anime", "series", second)
+
+        deleted = await tools.delete_journal_entry("series", first)
+        self.assertTrue(deleted["success"], deleted)
+        ranking_after_delete = await moment_tools.get_ranking("anime")
+        self.assertEqual([(e["rank"], e["id"]) for e in ranking_after_delete["entries"]], [(1, second)])
+
+        restored = await tools.undo_delete(deleted["undo_token"])
+        self.assertTrue(restored["success"], restored)
+        ranking_after_undo = await moment_tools.get_ranking("anime")
+        self.assertEqual([(e["rank"], e["id"]) for e in ranking_after_undo["entries"]], [(1, first), (2, second)])
+
+        removed = await moment_tools.remove_from_ranking("anime", "series", first)
+        self.assertTrue(removed["undo_token"])
+        await tools.delete_journal_entry("series", first)
+        orphaned_undo = await tools.undo_delete(removed["undo_token"])
+        self.assertFalse(orphaned_undo["success"])
+        self.assertIn("can't come back", orphaned_undo["error"].lower())
+        ranking_final = await moment_tools.get_ranking("anime")
+        self.assertEqual([(e["rank"], e["id"]) for e in ranking_final["entries"]], [(1, second)])
 
     from unittest.mock import patch
 
@@ -371,6 +442,66 @@ class MCPToolsTestCase(TestCase):
         md = await tools.export_journal_markdown()
         self.assertIn("Vinland Saga", md)
         self.assertIn("A true warrior needs no sword.", md)
+
+    async def test_export_journal_backup_matches_rest_export(self):
+        from mcp.server.mcpserver.utilities.func_metadata import func_metadata
+        from animeLog.services.importer import import_journal_json
+
+        s_res = await tools.log_anime_series(
+            title="Frieren",
+            initial_season_episodes=28,
+            initial_season_notes="Appreciating the time we have.",
+            genres=["Fantasy"],
+            studios=["Madhouse"],
+        )
+        series_id = s_res["series_id"]
+        season_id = s_res["season_id"]
+        movie_res = await tools.add_anime_movie(series_id=series_id, title="Frieren Movie")
+        await tools.add_favorite_character(series_id=series_id, name="Himmel", why="True kindness.")
+        await moment_tools.add_moment(series_id=series_id, kind="line", text="It wasn't even a tenth of my life.")
+        await moment_tools.place_in_ranking("anime", "series", series_id)
+        rl_res = await moment_tools.create_rank_list("anime", "Comfort")
+        await moment_tools.add_to_rank_list(rl_res["list"]["id"], "series", series_id)
+
+        # Finished watch session is exported; an open session is excluded.
+        await moment_tools.start_watch_session(season_id=season_id, episode_number=1)
+        await moment_tools.finish_watch_session(episode_score=9, thought="Quiet beginning.")
+        await moment_tools.start_watch_session(movie_id=movie_res["movie_id"])
+
+        backup = await tools.export_journal_backup()
+        self.assertEqual(backup["version"], "2.0")
+        for key in ("version", "exported_at", "series", "rewatches", "characters", "moments", "rankings", "rank_lists", "sessions"):
+            self.assertIn(key, backup)
+        self.assertEqual(backup["series"][0]["title"], "Frieren")
+        self.assertEqual(backup["moments"][0]["text"], "It wasn't even a tenth of my life.")
+        self.assertEqual(backup["rank_lists"][0]["name"], "Comfort")
+        self.assertEqual(len(backup["sessions"]), 1)
+        self.assertEqual(backup["sessions"][0]["thought"], "Quiet beginning.")
+
+        # Must be cleanly JSON-serializable and pass MCP wire conversion
+        serialized = json.dumps(backup)
+        wire = func_metadata(tools.export_journal_backup).convert_result(backup)
+        self.assertFalse(wire.is_error)
+        self.assertEqual(json.loads(wire.content[0].text), json.loads(serialized))
+
+        rest_res = await sync_to_async(APIClient().get)("/api/export/")
+        self.assertEqual(rest_res.status_code, 200)
+        self.assertEqual(json.loads(serialized), rest_res.json())
+
+        # Round-trip restore into an empty journal
+        await AnimeSeries.objects.all().adelete()
+        await RankList.objects.all().adelete()
+        await Genre.objects.all().adelete()
+        restored = await sync_to_async(import_journal_json)(json.loads(serialized))
+        imported = restored["imported"]
+        self.assertEqual(imported["series"], 1)
+        self.assertEqual(imported["moments"], 1)
+        self.assertEqual(imported["ranked"], 1)
+        self.assertEqual(imported["lists"], 1)
+        self.assertEqual(imported["sessions"], 1)
+        self.assertEqual(await AnimeSeries.objects.acount(), 1)
+        self.assertEqual(await Moment.objects.acount(), 1)
+        self.assertEqual(await RankList.objects.acount(), 1)
 
     def test_new_mcp_prompts_and_resources(self):
         socratic = prompts.get_socratic_reflection_prompt("Frieren")

@@ -3,7 +3,6 @@ External metadata lookup and remote asset ingestion service.
 
 Integrates with:
 - Jikan v4 API (unofficial MyAnimeList REST API, no key required) for Anime & Characters
-- OpenLibrary Search API (no key required) for Books
 - Remote image download into the local/Cloudinary Image library
 """
 
@@ -29,8 +28,6 @@ ALLOWED_IMAGE_DOMAINS = {
     "cdn.myanimelist.net",
     "images.myanimelist.net",
     "myanimelist.net",
-    "covers.openlibrary.org",
-    "openlibrary.org",
 }
 MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
 
@@ -170,59 +167,6 @@ def search_character_metadata(query: str, limit: int = 8) -> list[dict[str, Any]
             "name_kanji": item.get("name_kanji") or None,
             "about": (item.get("about") or "").strip(),
             "portrait_url": portrait_url,
-        })
-
-    cache.set(cache_key, results, CACHE_TTL_SECONDS)
-    return results
-
-
-def search_book_metadata(query: str, limit: int = 8) -> list[dict[str, Any]]:
-    """
-    Search OpenLibrary API for books and literature.
-    Results are cached for 24 hours.
-    """
-    clean_query = query.strip()
-    if not clean_query:
-        return []
-
-    cache_key = f"animelog_lookup_book_{slugify(clean_query)}_{limit}"
-    cached = cache.get(cache_key)
-    if cached is not None:
-        return cached
-
-    url = f"https://openlibrary.org/search.json?q={urllib.parse.quote(clean_query)}&limit={max(1, min(limit, 25))}"
-    try:
-        response = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=REQUEST_TIMEOUT)
-    except Exception as exc:
-        logger.warning("Failed to connect to OpenLibrary for '%s': %s", clean_query, exc)
-        raise ExternalServiceError(f"Unable to connect to OpenLibrary: {exc}")
-
-    if response.status_code != 200:
-        logger.warning("OpenLibrary API error %s", response.status_code)
-        raise ExternalServiceError(f"OpenLibrary returned error {response.status_code}.", 502)
-
-    try:
-        docs = response.json().get("docs", [])
-    except Exception as exc:
-        logger.warning("Failed to parse OpenLibrary response: %s", exc)
-        raise ExternalServiceError("Invalid response received from OpenLibrary.", 502)
-
-    results = []
-    for doc in docs:
-        authors = doc.get("author_name") or []
-        author_str = authors[0] if authors else None
-        cover_id = doc.get("cover_i")
-        cover_url = f"https://covers.openlibrary.org/b/id/{cover_id}-L.jpg" if cover_id else ""
-
-        results.append({
-            "source": "openlibrary",
-            "key": doc.get("key"),
-            "title": doc.get("title") or "",
-            "author": author_str,
-            "total_pages": doc.get("number_of_pages_median") or None,
-            "genres": (doc.get("subject") or [])[:5],
-            "first_publish_year": doc.get("first_publish_year"),
-            "cover_url": cover_url,
         })
 
     cache.set(cache_key, results, CACHE_TTL_SECONDS)
