@@ -69,7 +69,24 @@ def start(*, season=None, movie=None, episode_number=None, source=CaptureSource.
 
 
 def _locked(session):
-    return WatchSession.objects.select_for_update().get(pk=session.pk)
+    return WatchSession.objects.select_related("season__series", "movie__series").select_for_update().get(pk=session.pk)
+
+
+_UNSET = object()
+
+
+def _strip_thought(note_text, thought):
+    """Remove a session's previous thought from an episode note without touching older text."""
+    text = note_text or ""
+    thought = (thought or "").strip()
+    if not thought:
+        return text
+    if text == thought:
+        return ""
+    suffix = f"\n\n{thought}"
+    if text.endswith(suffix):
+        return text[: -len(suffix)]
+    return text
 
 
 @transaction.atomic
@@ -235,3 +252,75 @@ def finish(session, *, episode_score=None, thought="", advance_progress=True, no
         advance_progress=advance_progress,
     )
     return session, release, completed_now, episode_note
+
+
+@transaction.atomic
+def amend(session, *, episode_score=_UNSET, thought=_UNSET):
+    """Set score and/or thought on a finished session, keeping its episode note or movie rating in step."""
+    session = _locked(session)
+    if session.is_open:
+        raise ValidationError("Finish this session before amending it.")
+
+    prev_score = session.episode_score
+    prev_thought = (session.thought or "").strip()
+
+    if episode_score is not _UNSET:
+        session.episode_score = episode_score
+    if thought is not _UNSET:
+        session.thought = (thought or "").strip()
+    session.full_clean()
+    session.save(update_fields=["episode_score", "thought"])
+
+    episode_note = None
+    if session.season_id:
+        note = (
+            EpisodeNote.objects.select_related("season__series")
+            .filter(season_id=session.season_id, episode_number=session.episode_number)
+            .first()
+        )
+        prev_note = note.note if note else ""
+
+        if thought is not _UNSET:
+            base = _strip_thought(prev_note, prev_thought)
+            if session.thought:
+                if not base:
+                    updated_text = session.thought
+                elif session.thought in base:
+                    updated_text = base
+                else:
+                    updated_text = f"{base}\n\n{session.thought}"
+            else:
+                updated_text = base
+
+            if note is None:
+                if updated_text:
+                    note = EpisodeNote(
+                        season=session.season,
+                        episode_number=session.episode_number,
+                        note=updated_text,
+                        rating=session.episode_score,
+                    )
+                    note.save()
+                    record_episode_note_activity(note, prev_note="")
+            elif not updated_text:
+                note.delete()
+                note = None
+            else:
+                note.note = updated_text
+                if episode_score is not _UNSET:
+                    note.rating = session.episode_score
+                note.save()
+                record_episode_note_activity(note, prev_note=prev_note)
+        elif episode_score is not _UNSET and note is not None:
+            note.rating = session.episode_score
+            note.save(update_fields=["rating"])
+
+        episode_note = note
+    else:
+        if episode_score is not _UNSET:
+            release = AnimeMovie.objects.select_for_update().get(pk=session.movie_id)
+            if release.rating is None or (prev_score is not None and release.rating == prev_score):
+                release.rating = session.episode_score
+                release.save(update_fields=["rating"])
+
+    return session, episode_note

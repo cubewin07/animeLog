@@ -189,3 +189,89 @@ class SessionServiceLogTests(TestCase):
             session_service.log(season=self.season)
         with self.assertRaises(ValidationError):
             session_service.log(season=self.season, episode_number=4)
+
+
+class SessionServiceAmendTests(TestCase):
+    def setUp(self):
+        self.series = AnimeSeries.objects.create(title="Frieren")
+        self.season = AnimeSeason.objects.create(
+            series=self.series, title="Season 1", season_number=1, total_episodes=10, progress=1,
+            status=AnimeStatus.WATCHING,
+        )
+        self.movie = AnimeMovie.objects.create(series=self.series, title="The Movie", total_minutes=100)
+
+    def test_amend_with_thought_creates_note_and_records_activity(self):
+        session, _, _, _, _ = session_service.log(season=self.season)
+        session, note = session_service.amend(session, thought="Sunrise on the ridge.")
+        self.assertIsNotNone(note)
+        self.assertEqual(note.note, "Sunrise on the ridge.")
+        self.assertEqual(session.thought, "Sunrise on the ridge.")
+        self.assertTrue(ActivityEvent.objects.filter(kind=ActivityKind.NOTE_WRITTEN).exists())
+
+    def test_amend_twice_replaces_thought_without_duplicating(self):
+        session, _, _, _, _ = session_service.log(season=self.season)
+        session, _ = session_service.amend(session, thought="First draft.")
+        session, note = session_service.amend(session, thought="Second draft.")
+        self.assertEqual(note.note, "Second draft.")
+        self.assertEqual(EpisodeNote.objects.count(), 1)
+
+    def test_amend_keeps_older_note_text_when_appending_and_reamending(self):
+        EpisodeNote.objects.create(season=self.season, episode_number=2, note="First watch.")
+        session, _, _, _, _ = session_service.log(season=self.season)
+        session, note = session_service.amend(session, thought="Rewatch thought.")
+        self.assertEqual(note.note, "First watch.\n\nRewatch thought.")
+
+        session, note = session_service.amend(session, thought="Updated rewatch thought.")
+        self.assertEqual(note.note, "First watch.\n\nUpdated rewatch thought.")
+
+        # Clearing this session's thought leaves the older note intact.
+        session, note = session_service.amend(session, thought="")
+        self.assertEqual(note.note, "First watch.")
+
+    def test_amend_score_sets_note_rating_and_bare_score_creates_no_empty_note(self):
+        session, _, _, _, _ = session_service.log(season=self.season)
+        session, note = session_service.amend(session, episode_score=9)
+        self.assertIsNone(note)
+        self.assertEqual(session.episode_score, 9)
+        self.assertFalse(EpisodeNote.objects.exists())
+
+        # Adding a thought afterwards carries the session's score onto the created note.
+        session, note = session_service.amend(session, thought="Worth waiting for.")
+        self.assertEqual((note.note, note.rating), ("Worth waiting for.", 9))
+
+        session, note = session_service.amend(session, episode_score=10)
+        self.assertEqual(note.rating, 10)
+
+    def test_amend_clearing_sole_thought_deletes_note(self):
+        session, _, _, _, _ = session_service.log(season=self.season)
+        session, _ = session_service.amend(session, thought="Temporary thought.")
+        session, note = session_service.amend(session, thought="")
+        self.assertIsNone(note)
+        self.assertFalse(EpisodeNote.objects.exists())
+
+    def test_amend_movie_score_updates_rating_only_when_empty_or_from_this_session(self):
+        session, _, _, _, _ = session_service.log(movie=self.movie)
+        session, _ = session_service.amend(session, episode_score=8)
+        self.movie.refresh_from_db()
+        self.assertEqual(self.movie.rating, 8)
+
+        session, _ = session_service.amend(session, episode_score=9)
+        self.movie.refresh_from_db()
+        self.assertEqual(self.movie.rating, 9)
+
+        # If the user changed the movie's rating separately, amending the session doesn't overwrite it.
+        self.movie.rating = 7
+        self.movie.save(update_fields=["rating"])
+        session_service.amend(session, episode_score=10)
+        self.movie.refresh_from_db()
+        self.assertEqual(self.movie.rating, 7)
+
+    def test_amend_rejects_open_session_and_invalid_score(self):
+        open_session, _ = session_service.start(season=self.season, episode_number=2)
+        with self.assertRaises(ValidationError):
+            session_service.amend(open_session, episode_score=8)
+
+        open_session.finished_at = timezone.now()
+        open_session.save(update_fields=["finished_at"])
+        with self.assertRaises(ValidationError):
+            session_service.amend(open_session, episode_score=11)
