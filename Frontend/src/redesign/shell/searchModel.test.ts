@@ -73,7 +73,7 @@ describe('toOptions', () => {
       ['Shows', '/show/1'],
       ['Characters', '/character/2'],
       ['Moments', '/show/1/moments?moment=3'],
-      ['Notes', '/show/1'],
+      ['Journal', '/show/1'],
     ]);
     expect(options[2].detail).toBe('Frieren · Ep 4');
   });
@@ -154,11 +154,12 @@ describe('toActions', () => {
     expect(noActive.map((a) => a.title)).toEqual(ACTION_PLACES.map((p) => `Go to ${p.label}`));
   });
 
-  it('matches routed place names only (including Settings, without Me) and returns [] for unmatched queries', () => {
+  it('matches routed place names (including Me, Journal, Settings) and returns [] for unmatched queries', () => {
     const watching = [makeWatchingRelease(1, 'Frieren')];
 
     expect(toActions('set', { watching }).map((a) => a.title)).toEqual(['Go to Settings']);
-    expect(toActions('me', { watching }).map((a) => a.title)).toEqual([]);
+    expect(toActions('me', { watching }).map((a) => a.title)).toEqual(['Go to Me']);
+    expect(toActions('jour', { watching }).map((a) => a.title)).toEqual(['Go to Journal']);
     expect(toActions('cowboy', { watching })).toEqual([]);
   });
 

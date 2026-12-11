@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { paths } from '../api/endpoints';
 import { invalidate } from '../data/store';
+import { LevelChip } from './LevelChip';
 import { LivePill } from './LivePill';
 import { PLACES, placeFor } from './nav';
 import { useCaptureKeys } from './useCaptureKeys';
@@ -46,6 +47,7 @@ export function Layout({ search }: { search?: ReactNode }) {
           ))}
         </nav>
         {search}
+        <LevelChip />
         <LivePill />
       </header>
       <div id="main">
@@ -53,6 +55,9 @@ export function Layout({ search }: { search?: ReactNode }) {
       </div>
       <footer className="footer">
         <span className="footer-links">
+          <Link to="/me" className="dim">
+            Me
+          </Link>
           <Link to="/settings" className="dim">
             Settings
           </Link>

@@ -1,0 +1,99 @@
+import type { ActivityEvent } from './progression/journal';
+import { toLocalDateKey } from './progression/streak';
+import { LEVEL_TIERS } from './progression/xp';
+
+export interface HeatmapCell {
+  date: string;
+  count: number;
+  level: 0 | 1 | 2 | 3;
+}
+
+export interface HeatmapResult {
+  cells: HeatmapCell[];
+  activeDays: number;
+  totalEvents: number;
+  summary: string;
+}
+
+const MS_PER_DAY = 86_400_000;
+
+function bucketLevel(count: number): 0 | 1 | 2 | 3 {
+  if (count <= 0) return 0;
+  if (count === 1) return 1;
+  if (count <= 3) return 2;
+  return 3;
+}
+
+/**
+ * Builds a `weeks * 7` daily activity heatmap ending on `today` (oldest first).
+ * Backfilled events are skipped so imported history doesn't inflate recent weeks.
+ */
+export function buildHeatmap(
+  events: readonly ActivityEvent[],
+  today: Date = new Date(),
+  weeks = 26
+): HeatmapResult {
+  const totalDays = Math.max(1, weeks) * 7;
+  const countsByDate = new Map<string, number>();
+
+  for (const event of events) {
+    if (event.backfilled) continue;
+    const key = toLocalDateKey(event.created_at);
+    if (!key) continue;
+    countsByDate.set(key, (countsByDate.get(key) ?? 0) + event.delta);
+  }
+
+  const endLocal = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const cells: HeatmapCell[] = [];
+  let activeDays = 0;
+  let totalEvents = 0;
+
+  for (let offset = totalDays - 1; offset >= 0; offset -= 1) {
+    const dayDate = new Date(endLocal.getTime() - offset * MS_PER_DAY);
+    const key = toLocalDateKey(dayDate) ?? '';
+    const count = Math.max(0, countsByDate.get(key) ?? 0);
+    if (count > 0) {
+      activeDays += 1;
+      totalEvents += count;
+    }
+    cells.push({
+      date: key,
+      count,
+      level: bucketLevel(count),
+    });
+  }
+
+  const summary = `Activity calendar for the last ${weeks} weeks: ${activeDays} active ${
+    activeDays === 1 ? 'day' : 'days'
+  }, ${totalEvents} ${totalEvents === 1 ? 'entry' : 'entries'}.`;
+
+  return { cells, activeDays, totalEvents, summary };
+}
+
+/** Formats watched minutes as rounded hours ("0 h" when zero, at least "1 h" when > 0). */
+export function formatHoursWatched(minutes: number): string {
+  if (minutes <= 0) return '0 h';
+  return `${Math.max(1, Math.round(minutes / 60))} h`;
+}
+
+export interface ScoreBar {
+  score: number;
+  count: number;
+  pct: number;
+}
+
+/** Converts the 10-element `scoreSpread` array into chart bars scaled to the tallest bar. */
+export function scoreBars(spread: readonly number[]): ScoreBar[] {
+  const counts = Array.from({ length: 10 }, (_, i) => Math.max(0, spread[i] ?? 0));
+  const max = Math.max(...counts, 0);
+  return counts.map((count, i) => ({
+    score: i + 1,
+    count,
+    pct: max > 0 ? Math.round((count / max) * 100) : 0,
+  }));
+}
+
+/** Name of the tier after `level`, or null at top level. */
+export function nextLevelName(level: number): string | null {
+  return LEVEL_TIERS.find((tier) => tier.level === level + 1)?.name ?? null;
+}

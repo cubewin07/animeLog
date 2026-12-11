@@ -95,9 +95,28 @@
   text-overflow: ellipsis;
 }
 
-/* The search box takes the free space; the pill then sits right after it. */
-.topbar-search + .live-pill {
+/* The search box takes the free space; the chip and pill sit right after it. */
+.topbar-search + .level-chip,
+.topbar-search ~ .live-pill {
   margin-left: 0;
+}
+
+.level-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.level-chip-streak {
+  color: var(--ink-2);
 }
 
 .live-dot {
@@ -157,9 +176,10 @@
   }
 }
 
-/* Between phone and desktop there's no room for the brand name or the show title. */
+/* Between phone and desktop there's no room for the brand name, streak text or show title. */
 @media (max-width: 1060px) {
   .brand-name,
+  .level-chip-streak,
   .live-text {
     display: none;
   }
@@ -174,8 +194,13 @@
   }
 
   .brand-name,
+  .level-chip-streak,
   .live-text {
     display: none;
+  }
+
+  .level-chip {
+    min-height: var(--target);
   }
 
   .tabs {

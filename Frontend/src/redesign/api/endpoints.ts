@@ -16,11 +16,13 @@ import type {
   JournalEntry,
   JournalEntryKind,
   JournalPageResponse,
+  JournalStats,
   LoggedSession,
   Moment,
   MomentInput,
   MomentKind,
   Movie,
+  NamedCount,
   RankKindSlug,
   RankList,
   RankSlice,
@@ -78,9 +80,11 @@ export const paths = {
   characterGallery: (id: number) => `/characters/${id}/gallery/`,
   genres: () => '/genres/',
   studios: () => '/studios/',
+  stats: () => '/stats/',
   activity: (since?: string) => withQuery('/activity/', { since }),
-  journal: (params: { kind?: JournalEntryKind | string; q?: string; before?: string; limit?: number } = {}) =>
-    withQuery('/journal/', params as Query),
+  journal: (
+    params: { kind?: JournalEntryKind | string; q?: string; series?: number; limit?: number; offset?: number } = {}
+  ) => withQuery('/journal/', params as Query),
   search: (q: string) => withQuery('/search/', { q }),
 };
 
@@ -201,7 +205,7 @@ export const api = {
 
   journal: {
     list: (
-      params: { kind?: JournalEntryKind | string; q?: string; before?: string; limit?: number } = {},
+      params: { kind?: JournalEntryKind | string; q?: string; series?: number; limit?: number; offset?: number } = {},
       signal?: AbortSignal
     ) => http.get<JournalPageResponse>(paths.journal(params), undefined, signal),
   },
@@ -222,8 +226,10 @@ export type {
   JournalEntry,
   JournalEntryKind,
   JournalPageResponse,
+  JournalStats,
   LoggedSession,
   Moment,
+  NamedCount,
   RankingSummary,
   RankList,
   Ranking,

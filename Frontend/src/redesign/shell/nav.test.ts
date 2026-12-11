@@ -10,7 +10,7 @@ describe('placeFor', () => {
     expect(placeFor('/character/5')).toBe('Characters');
     expect(placeFor('/gallery/3')).toBe('Gallery');
     expect(placeFor('/favorites/line/all')).toBe('Favorites');
-    expect(placeFor('/notes')).toBe('Notes');
+    expect(placeFor('/journal')).toBe('Journal');
   });
 
   it("doesn't match look-alike paths", () => {

@@ -57,6 +57,6 @@ test('old addresses open the new pages', async ({ page, journal }) => {
   const show = await journal.show({ title: 'Frieren' });
   await page.goto(`/anime/${show.id}`);
   await expect(page).toHaveURL(new RegExp(`/show/${show.id}$`));
-  await page.goto('/journal');
-  await expect(page).toHaveURL(/\/notes$/);
+  await page.goto('/notes');
+  await expect(page).toHaveURL(/\/journal$/);
 });
