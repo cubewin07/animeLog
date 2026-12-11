@@ -16,6 +16,7 @@ import { journalKindLabel } from '../data/watching';
 import { GeneratedCover } from '../ui/GeneratedCover';
 import { SLOT, bg, sized } from '../ui/images';
 import { ErrorState, Loading } from '../ui/states';
+import { JournalReadDialog } from './JournalReadDialog';
 import './journal.css';
 
 const PAGE_SIZE = 50;
@@ -60,7 +61,7 @@ function EntryThumb({ entry }: { entry: JournalEntry }) {
 /** Journal: unified timeline of episode thoughts, lessons, moment whys, characters, and rewatches. */
 export function JournalPage() {
   const [params, setParams] = useSearchParams();
-  const { kind, q } = parseJournalParams(params);
+  const { kind, q, read } = parseJournalParams(params);
   const [draftQ, setDraftQ] = useState(q);
   const [syncedQ, setSyncedQ] = useState(q);
 
@@ -111,6 +112,7 @@ export function JournalPage() {
   const hasMore = entries.length < totalCount;
   const groups = useMemo(() => groupEntriesByMonth(entries), [entries]);
   const isFiltered = kind !== 'all' || q.trim().length > 0;
+  const readIndex = read ? entries.findIndex((entry) => entry.id === read) : -1;
 
   const loadEarlier = async () => {
     const currentExtra = extra.key === queryKey ? extra.items : [];
@@ -172,6 +174,16 @@ export function JournalPage() {
               onChange={(event) => setDraftQ(event.target.value)}
             />
           </label>
+          <button
+            type="button"
+            className="btn"
+            disabled={entries.length === 0}
+            onClick={() => {
+              if (entries[0]) updateQuery({ read: entries[0].id });
+            }}
+          >
+            Read mode
+          </button>
         </div>
       </div>
 
@@ -212,14 +224,19 @@ export function JournalPage() {
                       const { label, tone } = journalKindLabel(entry);
                       return (
                         <li key={entry.id} className="journal-item">
-                          <div className="journal-row">
+                          <button
+                            type="button"
+                            className="journal-row"
+                            data-entry-id={entry.id}
+                            onClick={() => updateQuery({ read: entry.id })}
+                          >
                             <EntryThumb entry={entry} />
                             <div className="journal-body">
                               <span className={`journal-kind is-${tone}`}>{label}</span>
                               <p className="journal-text">{entry.text}</p>
                               <span className="journal-meta num">{journalRowMeta(entry)}</span>
                             </div>
-                          </div>
+                          </button>
                         </li>
                       );
                     })}
@@ -244,6 +261,14 @@ export function JournalPage() {
             </div>
           )}
         </>
+      )}
+      {readIndex >= 0 && (
+        <JournalReadDialog
+          entries={entries}
+          index={readIndex}
+          onSelect={(id) => updateQuery({ read: id })}
+          onClose={() => updateQuery({ read: null })}
+        />
       )}
     </main>
   );
