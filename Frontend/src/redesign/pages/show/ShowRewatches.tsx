@@ -333,12 +333,12 @@ export function ShowRewatches({ series, selected }: { series: Series; selected: 
         resource={rewatches}
         empty={
           creating ? null : (
-            <p className="empty">
+            <>
               No rewatches yet.{' '}
               <button type="button" className="link-btn" onClick={() => setCreating(true)}>
                 Start a rewatch
               </button>
-            </p>
+            </>
           )
         }
         isEmpty={(list) => list.length === 0}
