@@ -204,6 +204,88 @@ class MomentMCPToolTests(TestCase):
         self.assertFalse((await moment_tools.log_episode())["success"])
         self.assertFalse((await moment_tools.log_episode(season_id=999999))["success"])
 
+    async def test_amend_episode(self):
+        logged = await moment_tools.log_episode(season_id=self.season.pk, client_id="mcp-amend-1")
+        sid = logged["session"]["id"]
+
+        # Amend thought only -> creates EpisodeNote, leaves score None.
+        res_thought = await moment_tools.amend_episode(sid, thought="Quiet magic.")
+        self.assertTrue(res_thought["success"], res_thought)
+        self.assertEqual(res_thought["episode_note_change"], "created")
+        self.assertIsNone(res_thought["session"]["episode_score"])
+        self.assertEqual(res_thought["session"]["thought"], "Quiet magic.")
+        note = await EpisodeNote.objects.aget(pk=res_thought["episode_note_id"])
+        self.assertEqual((note.note, note.rating), ("Quiet magic.", None))
+
+        # Amend score only -> updates EpisodeNote, leaves thought untouched.
+        res_score = await moment_tools.amend_episode(sid, episode_score=9)
+        self.assertTrue(res_score["success"], res_score)
+        self.assertEqual(res_score["episode_note_change"], "updated")
+        self.assertEqual(res_score["session"]["episode_score"], 9)
+        self.assertEqual(res_score["session"]["thought"], "Quiet magic.")
+        await note.arefresh_from_db()
+        self.assertEqual((note.note, note.rating), ("Quiet magic.", 9))
+
+        # Clear score -> clears score, preserves thought.
+        res_clear_score = await moment_tools.amend_episode(sid, clear_episode_score=True)
+        self.assertTrue(res_clear_score["success"], res_clear_score)
+        self.assertEqual(res_clear_score["episode_note_change"], "updated")
+        self.assertIsNone(res_clear_score["session"]["episode_score"])
+        await note.arefresh_from_db()
+        self.assertEqual((note.note, note.rating), ("Quiet magic.", None))
+
+        # Both episode_score and clear_episode_score fails cleanly.
+        both = await moment_tools.amend_episode(sid, episode_score=8, clear_episode_score=True)
+        self.assertFalse(both["success"])
+
+        # Clear thought -> deletes EpisodeNote when no older text remains.
+        res_clear_thought = await moment_tools.amend_episode(sid, thought="")
+        self.assertTrue(res_clear_thought["success"], res_clear_thought)
+        self.assertEqual(res_clear_thought["episode_note_change"], "deleted")
+        self.assertIsNone(res_clear_thought["episode_note_id"])
+        self.assertEqual(res_clear_thought["session"]["thought"], "")
+        self.assertFalse(await EpisodeNote.objects.filter(pk=note.pk).aexists())
+
+        # Out-of-range score, unknown ID, and open session fail cleanly.
+        self.assertFalse((await moment_tools.amend_episode(sid, episode_score=11))["success"])
+        self.assertFalse((await moment_tools.amend_episode(999999, thought="x"))["success"])
+        other_season = await AnimeSeason.objects.acreate(
+            series=self.other, title="Season 1", season_number=1, total_episodes=28
+        )
+        open_sid = (await moment_tools.start_watch_session(season_id=other_season.pk))["session"]["id"]
+        self.assertFalse((await moment_tools.amend_episode(open_sid, thought="Early"))["success"])
+
+    async def test_unlog_episode(self):
+        logged = await moment_tools.log_episode(season_id=self.season.pk)
+        self.assertEqual(logged["release_progress"], 2)
+        self.assertEqual(logged["release_status"], AnimeStatus.COMPLETED)
+        sid = logged["session"]["id"]
+
+        await moment_tools.amend_episode(sid, thought="Memorable finale.", episode_score=10)
+        self.assertTrue(await EpisodeNote.objects.filter(season=self.season, episode_number=2).aexists())
+
+        unlogged = await moment_tools.unlog_episode(sid)
+        self.assertTrue(unlogged["success"], unlogged)
+        self.assertEqual(unlogged["release_type"], "season")
+        self.assertEqual(unlogged["release_id"], self.season.pk)
+        self.assertEqual(unlogged["release_progress"], 1)
+        self.assertEqual(unlogged["release_status"], AnimeStatus.WATCHING)
+        self.assertFalse(await EpisodeNote.objects.filter(season=self.season, episode_number=2).aexists())
+
+        # Unlogging twice fails cleanly.
+        again = await moment_tools.unlog_episode(sid)
+        self.assertFalse(again["success"])
+
+        # Unknown id and open session fail cleanly.
+        self.assertFalse((await moment_tools.unlog_episode(999999))["success"])
+        other_season = await AnimeSeason.objects.acreate(
+            series=self.other, title="Season 1", season_number=1, total_episodes=28
+        )
+        open_sid = (await moment_tools.start_watch_session(season_id=other_season.pk))["session"]["id"]
+        open_res = await moment_tools.unlog_episode(open_sid)
+        self.assertFalse(open_res["success"])
+        self.assertIn("finished", open_res["error"].lower())
+
     async def test_get_recap(self):
         from datetime import date
 
@@ -360,6 +442,8 @@ class MomentMCPToolTests(TestCase):
             "get_current_watch_session",
             "finish_watch_session",
             "log_episode",
+            "amend_episode",
+            "unlog_episode",
             "get_ranking",
             "place_in_ranking",
             "remove_from_ranking",
@@ -374,4 +458,4 @@ class MomentMCPToolTests(TestCase):
             "export_journal_backup",
         }
         self.assertTrue(expected <= names, expected - names)
-        self.assertEqual(len(names), 41)
+        self.assertEqual(len(names), 43)
