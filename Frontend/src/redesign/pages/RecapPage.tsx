@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { paths } from '../api/endpoints';
+import { describeError } from '../api/http';
 import type { Recap } from '../api/types';
 import { nextSlideHint, recapSlides, type Slide } from '../data/recap';
 import { useApi } from '../data/useApi';
@@ -8,6 +9,7 @@ import { GeneratedCover } from '../ui/GeneratedCover';
 import { CharacterIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, LineIcon, SceneIcon } from '../ui/icons';
 import { bg, SLOT, sized } from '../ui/images';
 import { isTyping } from '../ui/keys';
+import { shareRecapSlide } from '../ui/shareCard';
 import { ErrorState, Loading } from '../ui/states';
 import { TintedHero } from '../ui/TintedHero';
 import { useToast } from '../ui/Toast';
@@ -173,6 +175,7 @@ function RecapStory({ recap }: { recap: Recap }) {
   const toast = useToast();
   const slides = useMemo(() => recapSlides(recap), [recap]);
   const [rawIndex, setRawIndex] = useState(0);
+  const [sharing, setSharing] = useState(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   const index = slides.length ? Math.min(rawIndex, slides.length - 1) : 0;
@@ -255,6 +258,20 @@ function RecapStory({ recap }: { recap: Recap }) {
     );
   }
 
+  const onShare = async () => {
+    if (!slide || sharing) return;
+    setSharing(true);
+    try {
+      const outcome = await shareRecapSlide(slide, recap.year);
+      if (outcome === 'shared') toast('Card shared');
+      else if (outcome === 'downloaded') toast('Saved card as PNG');
+    } catch (error) {
+      toast(describeError(error));
+    } finally {
+      setSharing(false);
+    }
+  };
+
   const isFirst = index === 0;
   const isLast = index === slides.length - 1;
 
@@ -301,9 +318,10 @@ function RecapStory({ recap }: { recap: Recap }) {
             <button
               type="button"
               className="btn btn-primary recap-share"
-              onClick={() => toast('Share card is coming next')}
+              disabled={sharing}
+              onClick={() => void onShare()}
             >
-              Share this card
+              {sharing ? 'Preparing card…' : 'Share this card'}
             </button>
             {isLast ? (
               <Link className="btn recap-done-link" to="/me">
