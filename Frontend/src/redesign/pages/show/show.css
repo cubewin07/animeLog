@@ -10,8 +10,44 @@
   padding-top: 0;
 }
 
+.show-content .logged-bar {
+  margin-top: var(--space-4);
+}
+
 .show-content .section-tabs {
   margin-top: var(--space-3);
+}
+
+.release-switcher {
+  display: flex;
+  gap: 6px;
+  margin-top: var(--space-5);
+  padding-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.release-tab {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--ink) 26%, transparent);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.release-tab[aria-selected='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 700;
+}
+
+.release-tab.is-add {
+  border-style: dashed;
 }
 
 .show-hero {

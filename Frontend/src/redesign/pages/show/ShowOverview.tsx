@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { paths } from '../../api/endpoints';
 import type { Gallery, Moment, Series } from '../../api/types';
-import { releaseOf, releasesOf } from '../../data/library';
+import { releaseOf, releasesOf, type Release } from '../../data/library';
 import { useApi } from '../../data/useApi';
 import { AddImagesTile } from '../../gallery/AddImagesTile';
 import { useGalleryViewer } from '../../gallery/useGalleryViewer';
@@ -100,7 +100,7 @@ function GalleryPreview({ series }: { series: Series }) {
   );
 }
 
-export function ShowOverview({ series }: { series: Series }) {
+export function ShowOverview({ series, selected: _selected }: { series: Series; selected?: Release | null }) {
   const moments = useApi<Moment[]>(paths.moments({ series: series.id }));
   const opener = useMomentOpener();
   return (
