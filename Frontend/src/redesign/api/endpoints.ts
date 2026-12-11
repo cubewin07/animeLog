@@ -26,6 +26,11 @@ import type {
   RankSlice,
   Ranking,
   RankingSummary,
+  Recap,
+  RecapCharacter,
+  RecapMoment,
+  RecapSeries,
+  RecapShow,
   SearchResults,
   Season,
   Series,
@@ -78,6 +83,7 @@ export const paths = {
   activity: (since?: string) => withQuery('/activity/', { since }),
   journal: (params: { kind?: JournalEntryKind | string; q?: string; before?: string; limit?: number } = {}) =>
     withQuery('/journal/', params as Query),
+  recap: (year: number | string) => `/recap/${year}/`,
   search: (q: string) => withQuery('/search/', { q }),
 };
 
@@ -202,6 +208,10 @@ export const api = {
       signal?: AbortSignal
     ) => http.get<JournalPageResponse>(paths.journal(params), undefined, signal),
   },
+
+  recap: {
+    get: (year: number | string, signal?: AbortSignal) => http.get<Recap>(paths.recap(year), undefined, signal),
+  },
 };
 
 export type {
@@ -218,6 +228,11 @@ export type {
   RankingSummary,
   RankList,
   Ranking,
+  Recap,
+  RecapCharacter,
+  RecapMoment,
+  RecapSeries,
+  RecapShow,
   SearchResults,
   Series,
   UnloggedRelease,
