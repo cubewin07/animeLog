@@ -1677,6 +1677,47 @@ class ActivityEventAPITests(JournalAPIFixtureMixin, APITestCase):
         )
         self.assertEqual(bad_rating.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_existing_plan_to_watch_with_score_allows_unrelated_patch(self):
+        legacy_season = AnimeSeason.objects.create(
+            series=self.series,
+            season_number=9,
+            title="Legacy Planned",
+            status=AnimeStatus.PLAN_TO_WATCH,
+            progress=0,
+            total_episodes=12,
+            rating=8,
+        )
+        res = self.client.patch(
+            f"/api/seasons/{legacy_season.pk}/",
+            {"notes": "Saving a note while still planned."},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
+        self.assertEqual(res.data["notes"], "Saving a note while still planned.")
+        self.assertEqual(res.data["rating"], 8)
+
+        # Touching rating with a non-null score while staying PLAN_TO_WATCH at 0 is rejected; clearing it works.
+        bad_patch = self.client.patch(f"/api/seasons/{legacy_season.pk}/", {"rating": 9}, format="json")
+        self.assertEqual(bad_patch.status_code, status.HTTP_400_BAD_REQUEST)
+        clear_patch = self.client.patch(f"/api/seasons/{legacy_season.pk}/", {"rating": None}, format="json")
+        self.assertEqual(clear_patch.status_code, status.HTTP_200_OK)
+        self.assertIsNone(clear_patch.data["rating"])
+
+        legacy_movie = AnimeMovie.objects.create(
+            series=self.series,
+            title="Legacy Planned Movie",
+            status=AnimeStatus.PLAN_TO_WATCH,
+            progress_minutes=0,
+            rating=7,
+        )
+        movie_res = self.client.patch(
+            f"/api/movies/{legacy_movie.pk}/",
+            {"notes": "Movie note."},
+            format="json",
+        )
+        self.assertEqual(movie_res.status_code, status.HTTP_200_OK, movie_res.data)
+        self.assertEqual(movie_res.data["notes"], "Movie note.")
+
     def test_season_and_movie_reopen_emit_completed_negative_delta(self):
         season = AnimeSeason.objects.create(
             series=self.series,

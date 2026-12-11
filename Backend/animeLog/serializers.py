@@ -378,12 +378,13 @@ class AnimeSeasonSerializer(serializers.ModelSerializer):
                     "progress": f"Progress ({progress}) cannot exceed total episodes ({total})."
                 }
             )
-        status = attrs.get("status") if "status" in attrs else getattr(self.instance, "status", AnimeStatus.PLAN_TO_WATCH)
-        rating = attrs.get("rating") if "rating" in attrs else getattr(self.instance, "rating", None)
-        if status == AnimeStatus.PLAN_TO_WATCH and (progress or 0) == 0 and rating is not None:
-            raise serializers.ValidationError(
-                {"rating": "A Plan to watch entry cannot have a score."}
-            )
+        if self.instance is None or "status" in attrs or "rating" in attrs:
+            status = attrs.get("status") if "status" in attrs else getattr(self.instance, "status", AnimeStatus.PLAN_TO_WATCH)
+            rating = attrs.get("rating") if "rating" in attrs else getattr(self.instance, "rating", None)
+            if status == AnimeStatus.PLAN_TO_WATCH and (progress or 0) == 0 and rating is not None:
+                raise serializers.ValidationError(
+                    {"rating": "A Plan to watch entry cannot have a score."}
+                )
         return attrs
 
     def update(self, instance, validated_data):
@@ -500,12 +501,13 @@ class AnimeMovieSerializer(serializers.ModelSerializer):
                     "progress_minutes": f"Progress minutes ({progress}) cannot exceed total minutes ({total})."
                 }
             )
-        status = attrs.get("status") if "status" in attrs else getattr(self.instance, "status", AnimeStatus.PLAN_TO_WATCH)
-        rating = attrs.get("rating") if "rating" in attrs else getattr(self.instance, "rating", None)
-        if status == AnimeStatus.PLAN_TO_WATCH and (progress or 0) == 0 and rating is not None:
-            raise serializers.ValidationError(
-                {"rating": "A Plan to watch entry cannot have a score."}
-            )
+        if self.instance is None or "status" in attrs or "rating" in attrs:
+            status = attrs.get("status") if "status" in attrs else getattr(self.instance, "status", AnimeStatus.PLAN_TO_WATCH)
+            rating = attrs.get("rating") if "rating" in attrs else getattr(self.instance, "rating", None)
+            if status == AnimeStatus.PLAN_TO_WATCH and (progress or 0) == 0 and rating is not None:
+                raise serializers.ValidationError(
+                    {"rating": "A Plan to watch entry cannot have a score."}
+                )
         return attrs
 
     def update(self, instance, validated_data):
