@@ -121,8 +121,10 @@ export function withStatus(draft: ReleaseDraft, status: AnimeStatus, on = today(
       finishDate: draft.finishDate || on,
     };
   }
-  if (status === 'WATCHING') return { ...draft, status, startDate: draft.startDate || on };
-  if (status === 'PLAN_TO_WATCH') return { ...draft, status, progress: '0' };
+  if (status === 'WATCHING') return { ...draft, status, startDate: draft.startDate || on, finishDate: '' };
+  if (status === 'PLAN_TO_WATCH') {
+    return { ...draft, status, progress: '0', startDate: '', finishDate: '', rating: '' };
+  }
   return { ...draft, status };
 }
 
@@ -147,16 +149,17 @@ export function checkRelease(draft: ReleaseDraft): ReleaseErrors {
 
 /** The body for POST/PATCH /seasons/ or /movies/. */
 export function releaseInput(draft: ReleaseDraft) {
+  const planned = draft.status === 'PLAN_TO_WATCH';
   const shared = {
     title: draft.title.trim(),
     status: draft.status,
-    start_date: draft.startDate || null,
-    finish_date: draft.finishDate || null,
-    rating: draft.rating ? Number(draft.rating) : null,
+    start_date: planned ? null : draft.startDate || null,
+    finish_date: planned ? null : draft.finishDate || null,
+    rating: planned ? null : draft.rating ? Number(draft.rating) : null,
     notes: draft.notes.trim() || null,
   };
   const total = draft.total.trim() ? Number(draft.total) : null;
-  const progress = Number(draft.progress || 0);
+  const progress = planned ? 0 : Number(draft.progress || 0);
   if (draft.type === 'season') {
     return { ...shared, season_number: Number(draft.number), total_episodes: total, progress };
   }
