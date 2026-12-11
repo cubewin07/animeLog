@@ -10,6 +10,7 @@ from typing import Any
 
 from asgiref.sync import sync_to_async
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Q
 
 from animeLog.models import (
@@ -33,6 +34,7 @@ from animeLog.serializers_moments import (
 )
 from animeLog.services import rankings
 from animeLog.services import sessions as session_service
+from animeLog.services import undo
 from animeLog.services.moments import resolve_characters, save_moment
 
 
@@ -378,6 +380,7 @@ def place_in_ranking(
 def remove_from_ranking(kind: str, target_type: str, target_id: int) -> dict[str, Any]:
     """
     Take an item out of a ranking. The rest close the gap.
+    Returns an undo_token (None if the item wasn't ranked) that can restore it for an hour via undo_delete.
 
     Args:
         kind: 'anime', 'scene', 'line', 'character-moment' or 'character'.
@@ -389,5 +392,12 @@ def remove_from_ranking(kind: str, target_type: str, target_id: int) -> dict[str
         target = _target(target_type, target_id)
     except ValidationError as exc:
         return _error(exc)
-    rankings.remove(rank_kind, target)
-    return {"success": True, "message": f"Removed from the {RankKind(rank_kind).label.lower()} ranking."}
+    with transaction.atomic():
+        entries = rankings.entries_for(rank_kind, target)
+        token = undo.delete_with_undo(entries, label=f"{rank_kind} rank: {target}") if entries.exists() else None
+        rankings.close_gaps(rank_kind)
+    return {
+        "success": True,
+        "message": f"Removed from the {RankKind(rank_kind).label.lower()} ranking.",
+        "undo_token": token,
+    }

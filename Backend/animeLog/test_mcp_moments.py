@@ -1,6 +1,6 @@
 from django.test import TestCase
 
-from animeLog.mcp import moment_tools
+from animeLog.mcp import moment_tools, tools
 from animeLog.mcp.server import mcp_server
 from animeLog.models import (
     AnimeSeason,
@@ -78,9 +78,20 @@ class MomentMCPToolTests(TestCase):
         self.assertEqual([e["title"] for e in res["entries"]], ["Frieren", "Steins;Gate"])
         res = await moment_tools.get_ranking("anime", genre="fantasy")
         self.assertEqual([e["title"] for e in res["entries"]], ["Frieren"])
-        await moment_tools.remove_from_ranking("anime", "series", self.other.pk)
+        removed = await moment_tools.remove_from_ranking("anime", "series", self.other.pk)
+        self.assertTrue(removed["success"])
+        self.assertTrue(removed["undo_token"])
         res = await moment_tools.get_ranking("anime")
         self.assertEqual([(e["rank"], e["title"]) for e in res["entries"]], [(1, "Steins;Gate")])
+
+        restored = await tools.undo_delete(removed["undo_token"])
+        self.assertTrue(restored["success"], restored)
+        res = await moment_tools.get_ranking("anime")
+        self.assertEqual([(e["rank"], e["title"]) for e in res["entries"]], [(1, "Frieren"), (2, "Steins;Gate")])
+
+        unranked_remove = await moment_tools.remove_from_ranking("anime", "season", self.season.pk)
+        self.assertTrue(unranked_remove["success"])
+        self.assertIsNone(unranked_remove["undo_token"])
 
     async def test_ranking_errors(self):
         self.assertFalse((await moment_tools.get_ranking("books"))["success"])
