@@ -91,11 +91,11 @@ def resume(session, now=None):
 def _keep_episode_note(season, episode_number, score, thought):
     """Save the score and thought as that episode's note. A new thought is added below an old one."""
     thought = (thought or "").strip()
+    if not thought and score is None:
+        return None
     note = EpisodeNote.objects.filter(season=season, episode_number=episode_number).first()
     if note is None and not thought:
         # A note needs words; a bare score stays on the session.
-        return None
-    if not thought and score is None:
         return None
     prev_note = note.note if note else ""
     if note is None:
@@ -109,11 +109,11 @@ def _keep_episode_note(season, episode_number, score, thought):
     return note
 
 
-def _complete(session, *, episode_score=None, advance_progress=True):
+def _complete(session, *, episode_score=None, advance_progress=True, release=None):
     """Apply progress, episode note and rating updates after a session closes."""
     episode_note = None
     if session.season_id:
-        release = AnimeSeason.objects.select_for_update().select_related("series").get(pk=session.season_id)
+        release = release or AnimeSeason.objects.select_for_update().select_related("series").get(pk=session.season_id)
         was_completed = release.status == AnimeStatus.COMPLETED
         if advance_progress and session.episode_number > release.progress:
             try:
@@ -122,7 +122,7 @@ def _complete(session, *, episode_score=None, advance_progress=True):
                 raise ValidationError({exc.field: exc.message})
         episode_note = _keep_episode_note(release, session.episode_number, episode_score, session.thought)
     else:
-        release = AnimeMovie.objects.select_for_update().select_related("series").get(pk=session.movie_id)
+        release = release or AnimeMovie.objects.select_for_update().select_related("series").get(pk=session.movie_id)
         was_completed = release.status == AnimeStatus.COMPLETED
         if advance_progress and release.total_minutes and release.progress_minutes < release.total_minutes:
             try:
@@ -142,6 +142,73 @@ def _complete(session, *, episode_score=None, advance_progress=True):
 
     completed_now = not was_completed and release.status == AnimeStatus.COMPLETED
     return release, completed_now, episode_note
+
+
+@transaction.atomic
+def log(*, season=None, movie=None, episode_number=None, source=CaptureSource.MANUAL, client_id=None, now=None):
+    """Log an already-finished episode or movie without running the clock.
+
+    Returns (session, release, completed_now, episode_note, created).
+    """
+    if client_id:
+        existing = (
+            WatchSession.objects.select_related("season__series", "movie__series")
+            .filter(client_id=client_id)
+            .first()
+        )
+        if existing is not None:
+            release = existing.season if existing.season_id else existing.movie
+            note = (
+                EpisodeNote.objects.filter(
+                    season_id=existing.season_id, episode_number=existing.episode_number
+                ).first()
+                if existing.season_id
+                else None
+            )
+            return existing, release, False, note, False
+
+    if bool(season) == bool(movie):
+        raise ValidationError({"season": "Pick a season episode or a movie."})
+
+    open_session = current()
+    if open_session is not None and (
+        (season is not None and open_session.season_id == season.pk)
+        or (movie is not None and open_session.movie_id == movie.pk)
+    ):
+        raise SessionConflict(open_session)
+
+    if season is not None:
+        release = AnimeSeason.objects.select_for_update().select_related("series").get(pk=season.pk)
+        if episode_number is None:
+            next_episode = release.progress + 1
+            if release.total_episodes is not None and next_episode > release.total_episodes:
+                raise ValidationError({"episode_number": "This season is already finished. Which episode?"})
+            episode_number = next_episode
+        season = release
+    else:
+        release = AnimeMovie.objects.select_for_update().select_related("series").get(pk=movie.pk)
+        episode_number = None
+        movie = release
+
+    now = now or timezone.now()
+    session = WatchSession(
+        season=season,
+        movie=movie,
+        episode_number=episode_number,
+        started_at=now,
+        finished_at=now,
+        running_since=None,
+        elapsed_seconds=0,
+        source=source,
+        client_id=client_id or None,
+    )
+    session.full_clean()
+    session.save()
+
+    release, completed_now, episode_note = _complete(
+        session, episode_score=None, advance_progress=True, release=release
+    )
+    return session, release, completed_now, episode_note, True
 
 
 @transaction.atomic
