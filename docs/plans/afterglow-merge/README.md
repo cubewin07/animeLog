@@ -24,7 +24,7 @@ Keep how Moments captures (watch sessions, three moment kinds, rankings, galleri
 | M7 | **D1 revised:** XP, level, streak and achievements live on Me and in the level chip, nowhere else. No XP toasts. A Settings switch hides them |
 | M8 | **MyAnimeList list import ships with `ExternalId`** (Moments Stage 8, #6), so a second import matches shows instead of copying them. Not in this plan |
 
-**Open until Stage 0:** default theme (dark, or follow the system), *Favorites* vs *Rankings*, XP in the finale (the draft says no).
+**Settled in Stage 0** ([DESIGN.md](./DESIGN.md)): the theme keeps following the system setting (D6) with Dark as a choice; the place stays **Favorites**; the finale shows no XP (M7).
 
 ## Stages
 
