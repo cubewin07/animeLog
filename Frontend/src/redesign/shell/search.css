@@ -108,6 +108,28 @@
   aspect-ratio: var(--ratio-frame);
 }
 
+.search-badge {
+  flex: none;
+  width: 22px;
+  text-align: center;
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.search-badge.is-watch,
+.search-badge.is-line {
+  color: var(--red);
+}
+
+.search-badge.is-scene {
+  color: var(--blue);
+}
+
+.search-badge.is-character {
+  color: var(--ochre);
+}
+
 .search-text b {
   display: -webkit-box;
   overflow: hidden;

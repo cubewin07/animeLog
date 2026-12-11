@@ -1,12 +1,18 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { paths } from '../api/endpoints';
-import type { SearchResults } from '../api/types';
+import { describeError } from '../api/http';
+import type { SearchResults, Series } from '../api/types';
+import { unloggedMessage } from '../data/episodeLog';
+import { inProgress } from '../data/library';
+import { unlogSession, useLogEpisode, useStartWatching } from '../data/sessions';
 import { useApi } from '../data/useApi';
+import { useMomentOpener } from '../moments/useMomentOpener';
 import { SearchIcon } from '../ui/icons';
 import { KindLabel } from '../ui/kinds';
 import { ErrorState } from '../ui/states';
-import { highlight, toOptions, type SearchOption } from './searchModel';
+import { useToast } from '../ui/Toast';
+import { highlight, toActions, toOptions, type SearchOption } from './searchModel';
 import { isTyping } from '../ui/keys';
 import './search.css';
 import { SLOT, bg, sized } from '../ui/images';
@@ -33,6 +39,10 @@ function Marked({ text, query }: { text: string; query: string }) {
 /** Top-bar search (DESIGN §6 Search). `/` or ⌘K focuses it from anywhere. */
 export function Search() {
   const navigate = useNavigate();
+  const toast = useToast();
+  const { log } = useLogEpisode();
+  const { start } = useStartWatching();
+  const opener = useMomentOpener();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -40,8 +50,14 @@ export function Search() {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const term = useDebounced(query.trim(), 150);
+  const shows = useApi<Series[]>(paths.series());
   const results = useApi<SearchResults>(term ? paths.search(term) : null);
-  const options = useMemo(() => (results.data ? toOptions(results.data) : []), [results.data]);
+  const watching = useMemo(() => inProgress(shows.data ?? []), [shows.data]);
+  const actions = useMemo(() => toActions(term, { watching }), [term, watching]);
+  const options = useMemo(
+    () => [...actions, ...(results.data ? toOptions(results.data) : [])],
+    [actions, results.data]
+  );
   const showing = open && term.length > 0;
   const activeIndex = Math.min(active, Math.max(options.length - 1, 0));
 
@@ -67,11 +83,58 @@ export function Search() {
     return () => document.removeEventListener('pointerdown', onPointer);
   }, [showing]);
 
+  const runLogAction = async (
+    action: Extract<NonNullable<SearchOption['action']>, { type: 'log' }>
+  ) => {
+    const logged = await log({
+      season: action.seasonId,
+      movie: action.movieId,
+      episode_number: action.episodeNumber,
+    });
+    if (!logged) return;
+    const what = logged.episode_number ? `Episode ${logged.episode_number}` : logged.release_title;
+    toast(`${what} of ${logged.series_title} logged`, {
+      label: 'Undo',
+      undo: true,
+      run: () => {
+        void (async () => {
+          try {
+            await unlogSession(logged.id);
+            toast(unloggedMessage(logged));
+          } catch (error) {
+            toast(describeError(error));
+          }
+        })();
+      },
+    });
+  };
+
   const go = (option: SearchOption) => {
     setOpen(false);
     setQuery('');
     inputRef.current?.blur();
-    navigate(option.href);
+    if (option.action) {
+      if (option.action.type === 'log') {
+        void runLogAction(option.action);
+      } else if (option.action.type === 'watch') {
+        void start({
+          season: option.action.seasonId,
+          movie: option.action.movieId,
+          episode_number: option.action.episodeNumber,
+        });
+      } else {
+        opener.create({
+          kind: option.action.kind,
+          series: option.action.seriesId,
+          seriesTitle: option.action.seriesTitle,
+          season: option.action.seasonId ?? null,
+          movie: option.action.movieId ?? null,
+          episode: option.action.episodeNumber ?? null,
+        });
+      }
+      return;
+    }
+    if (option.href) navigate(option.href);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -123,7 +186,7 @@ export function Search() {
       <kbd aria-hidden="true">/</kbd>
       {showing && (
         <div className="search-results" id={listId} role="listbox" aria-label="Search results">
-          {results.pending && <p className="search-note">Searching…</p>}
+          {results.pending && options.length === 0 && <p className="search-note">Searching…</p>}
           {results.error !== undefined && !results.data && (
             <ErrorState error={results.error} onRetry={() => void results.reload()} />
           )}
@@ -146,7 +209,20 @@ export function Search() {
                   onPointerMove={() => setActive(index)}
                   onClick={() => go(option)}
                 >
-                  {option.image ? (
+                  {option.badge ? (
+                    <span
+                      className={`search-badge${
+                        option.kind
+                          ? ` is-${option.kind.toLowerCase()}`
+                          : option.action?.type === 'watch'
+                            ? ' is-watch'
+                            : ''
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {option.badge}
+                    </span>
+                  ) : option.image ? (
                     <span
                       className={`search-thumb is-${option.shape} im`}
                       style={bg(sized(option.image, SLOT.small))}
@@ -156,7 +232,7 @@ export function Search() {
                     <span className={`search-thumb is-${option.shape} hold`} aria-hidden="true" />
                   )}
                   <span className="search-text">
-                    {option.kind && <KindLabel kind={option.kind} />}
+                    {option.kind && option.group !== 'Actions' && <KindLabel kind={option.kind} />}
                     <b>
                       <Marked text={option.title} query={term} />
                     </b>
@@ -168,6 +244,7 @@ export function Search() {
           })}
         </div>
       )}
+      {opener.element}
     </div>
   );
 }
