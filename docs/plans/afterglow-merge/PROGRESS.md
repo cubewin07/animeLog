@@ -48,7 +48,9 @@ The user asked for more polish to the UI and workflow, committed in phases on th
 6. **Lost from `main`, brought back.** Character page: *Edit character* (name, why they matter) and *Delete character* with Undo. Episode dialog: *Write a thought* / *Edit thought* / *Delete thought* for any episode, with Undo in the dialog and the toast; deleting an episode thought is undoable on the backend.
 7. **Page-by-page detail.** Episode tiles carry the thought, the score as n/10 and *Up next* (compact squares on phones). The Watching card says "17 of 28 watched · 11 to go" and shows your last thought when wide. Anime ranking rows read "9/10 · Drama · 24 episodes". Me shows 52 weeks on wide screens, and the heatmap no longer repeats a day where daylight saving ends.
 
-Still not in the redesign (on `main`, not brought back): the MyAnimeList list import by username (the backend endpoint is still there), deleting an image (undo can't bring an image's file back), single-episode rewatches, the global Rewatches page, studio display and studio/genre filters in the Library, and the shareable lesson quote card. Books were removed on purpose (D5).
+8. **Delete an image, and type.** The image viewer deletes an image for good after a warning that names what uses it (asked for: no undo for images). Display type is fluid from phone to desktop; meta lines keep short parts together (DESIGN.md §3).
+
+Not brought back on purpose: the MyAnimeList list import (the JSON backup import covers it; the old `/api/import/mal/` endpoint calls a Jikan list API that no longer answers). Still not in the redesign: single-episode rewatches, the global Rewatches page, studio display and studio/genre filters in the Library, and the shareable lesson quote card. Books were removed on purpose (D5).
 
 Seen but left alone: Me's activity grid skips `backfilled` events on purpose, so a journal built mostly from imported history looks empty there until new logging fills it in.
 
