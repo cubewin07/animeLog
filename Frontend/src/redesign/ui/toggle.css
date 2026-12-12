@@ -33,12 +33,17 @@
 .ctoggle-input::before {
   content: "";
   position: absolute;
-  top: 2px;
-  inset-inline-start: 2px;
-  width: 17px;
-  height: 17px;
+  top: 50%;
+  inset-inline-start: 3px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
-  background: var(--ink-2);
+  background: var(--field);
+  transform: translateY(-50%);
+}
+
+.ctoggle-input:hover:not(:disabled) {
+  border-color: var(--ink);
 }
 
 .ctoggle-input:checked {
@@ -47,7 +52,7 @@
 }
 
 .ctoggle-input:checked::before {
-  transform: translateX(20px);
+  transform: translate(19px, -50%);
   background: var(--bg);
 }
 
