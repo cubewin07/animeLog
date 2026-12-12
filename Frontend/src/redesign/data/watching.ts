@@ -1,9 +1,136 @@
-import type { EpisodeNote, JournalEntry, Moment, Series } from '../api/types';
-import { releaseOf, releasesOf, statusOf, type Release } from './library';
+import type { EpisodeNote, JournalEntry, Moment, Series, WatchSession } from '../api/types';
+import {
+  COMPLETED,
+  WATCHING,
+  nextEpisode,
+  progressOf,
+  releaseOf,
+  releasesOf,
+  statusOf,
+  type Release,
+} from './library';
 import type { ActivityEvent } from './progression/journal';
 import { pickResurfaced } from './resurface';
 
 export const PLAN_TO_WATCH = 'PLAN_TO_WATCH';
+export const ON_HOLD = 'ON_HOLD';
+export const DROPPED = 'DROPPED';
+
+export interface WatchingGroups {
+  /** Actively mid-watch (or currently running in a live session). */
+  active: Release[];
+  /** Marked Watching, still at episode 0–1 (or 0 min for a movie). */
+  justStarted: Release[];
+  /** Marked Watching, but every known episode is already logged. */
+  allWatched: Release[];
+}
+
+function isLiveRelease(release: Release, session: WatchSession | null | undefined): boolean {
+  if (!session) return false;
+  return release.type === 'season'
+    ? session.season === release.season.id
+    : session.movie === release.movie.id;
+}
+
+function isAllEpisodesWatched(release: Release): boolean {
+  if (release.type !== 'season') return false;
+  return release.season.total_episodes != null && nextEpisode(release.season) === null;
+}
+
+function isJustStartedRelease(release: Release): boolean {
+  if (release.type === 'season') return release.season.progress <= 1;
+  return release.movie.progress_minutes <= 0;
+}
+
+function releaseActivityTimestamp(release: Release): string {
+  const item = releaseOf(release);
+  let latest = item.finish_date ?? item.start_date ?? item.created_at ?? '';
+  if (release.type === 'season') {
+    for (const note of release.season.episode_notes) {
+      if (note.created_at > latest) latest = note.created_at;
+    }
+  }
+  return latest;
+}
+
+function compareWatchingReleases(
+  a: Release,
+  b: Release,
+  session?: WatchSession | null
+): number {
+  const liveDiff = Number(isLiveRelease(b, session)) - Number(isLiveRelease(a, session));
+  if (liveDiff !== 0) return liveDiff;
+  const ratioDiff = progressOf(b) - progressOf(a);
+  if (Math.abs(ratioDiff) > 0.001) return ratioDiff;
+  const tsDiff = releaseActivityTimestamp(b).localeCompare(releaseActivityTimestamp(a));
+  if (tsDiff !== 0) return tsDiff;
+  return a.series.title.localeCompare(b.series.title) || releaseOf(a).id - releaseOf(b).id;
+}
+
+/**
+ * Splits `WATCHING` releases into three clear stages so the Watching page stays focused:
+ * - `active`: live session, or genuinely mid-watch (2+ episodes or movie in progress)
+ * - `justStarted`: episode 0–1 (or 0 min movie), not yet done
+ * - `allWatched`: every known episode is already logged, ready to mark Finished
+ */
+export function watchingGroups(
+  seriesList: readonly Series[],
+  session?: WatchSession | null
+): WatchingGroups {
+  const active: Release[] = [];
+  const justStarted: Release[] = [];
+  const allWatched: Release[] = [];
+
+  for (const series of seriesList) {
+    for (const release of releasesOf(series)) {
+      if (statusOf(release) !== WATCHING) continue;
+      if (isLiveRelease(release, session)) {
+        active.push(release);
+      } else if (isAllEpisodesWatched(release)) {
+        allWatched.push(release);
+      } else if (isJustStartedRelease(release)) {
+        justStarted.push(release);
+      } else {
+        active.push(release);
+      }
+    }
+  }
+
+  active.sort((a, b) => compareWatchingReleases(a, b, session));
+  justStarted.sort((a, b) => compareWatchingReleases(a, b, session));
+  allWatched.sort((a, b) => compareWatchingReleases(a, b, session));
+
+  return { active, justStarted, allWatched };
+}
+
+/** All releases with a given backend status (`ON_HOLD`, `COMPLETED`, `DROPPED`, etc.), newest activity first. */
+export function releasesByStatus(seriesList: readonly Series[], status: string): Release[] {
+  return seriesList
+    .flatMap((series) => releasesOf(series).filter((release) => statusOf(release) === status))
+    .sort((a, b) => {
+      const ra = releaseOf(a);
+      const rb = releaseOf(b);
+      const da = status === COMPLETED ? (ra.finish_date ?? ra.created_at) : (ra.start_date ?? ra.created_at);
+      const db = status === COMPLETED ? (rb.finish_date ?? rb.created_at) : (rb.start_date ?? rb.created_at);
+      return db.localeCompare(da) || rb.id - ra.id;
+    });
+}
+
+/**
+ * Short release label for multi-release series, stripping a redundant leading series title
+ * (e.g. "Frieren: Season 2" -> "Season 2") and returning null when a series has only one release.
+ */
+export function releaseSubtitle(release: Release): string | null {
+  if (release.series.seasons.length + release.series.movies.length <= 1) return null;
+  const own = releaseOf(release).title.trim();
+  const seriesTitle = release.series.title.trim();
+  if (!own || own.toLowerCase() === seriesTitle.toLowerCase()) return null;
+  if (own.toLowerCase().startsWith(seriesTitle.toLowerCase())) {
+    const rest = own.slice(seriesTitle.length).replace(/^[\s:–—·-]+/, '').trim();
+    if (rest) return rest;
+  }
+  return own;
+}
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MS_PER_DAY = 86_400_000;

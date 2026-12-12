@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { EpisodeNote, JournalEntry, Moment, Movie, Season, Series } from '../api/types';
 import type { ActivityEvent } from './progression/journal';
 import {
+  DROPPED,
+  ON_HOLD,
   episodeTicks,
   toGoLine,
   lastThought,
@@ -11,9 +13,12 @@ import {
   journalAttribution,
   journalKindLabel,
   pickJournalEntry,
+  releaseSubtitle,
+  releasesByStatus,
   todayIsoDate,
   upNext,
   upNextMeta,
+  watchingGroups,
   weeklyCounts,
   weeklySummary,
 } from './watching';
@@ -301,5 +306,86 @@ describe('lastThought', () => {
   it('is nothing when no watched episode has a thought, or for a movie', () => {
     expect(lastThought(release(17, [note(20, 'Later.')]))).toBeNull();
     expect(lastThought(release(0, []))).toBeNull();
+  });
+});
+
+describe('watchingGroups', () => {
+  it('splits WATCHING releases into active, justStarted, and allWatched', () => {
+    const list: Series[] = [
+      makeSeries(1, 'Frieren', [makeSeason({ id: 1, status: 'WATCHING', progress: 14, total_episodes: 28 })]),
+      makeSeries(2, 'Mushishi', [makeSeason({ id: 2, status: 'WATCHING', progress: 1, total_episodes: 26 })]),
+      makeSeries(3, 'New Show', [makeSeason({ id: 3, status: 'WATCHING', progress: 0, total_episodes: 12 })]),
+      makeSeries(4, 'Tokyo Ghoul', [makeSeason({ id: 4, status: 'WATCHING', progress: 12, total_episodes: 12 })]),
+      makeSeries(5, 'Your Name', [], [makeMovie({ id: 5, status: 'WATCHING', progress_minutes: 45, total_minutes: 106 })]),
+      makeSeries(6, 'Unstarted Movie', [], [makeMovie({ id: 6, status: 'WATCHING', progress_minutes: 0, total_minutes: 90 })]),
+      makeSeries(7, 'Paused Show', [makeSeason({ id: 7, status: 'ON_HOLD', progress: 4, total_episodes: 12 })]),
+    ];
+
+    const groups = watchingGroups(list);
+    expect(groups.active.map((r) => r.series.title)).toEqual(['Frieren', 'Your Name']);
+    expect(groups.justStarted.map((r) => r.series.title)).toEqual(['Mushishi', 'Unstarted Movie', 'New Show']);
+    expect(groups.allWatched.map((r) => r.series.title)).toEqual(['Tokyo Ghoul']);
+  });
+
+  it('promotes a release with an open watch session to the front of active', () => {
+    const list: Series[] = [
+      makeSeries(1, 'Frieren', [makeSeason({ id: 1, status: 'WATCHING', progress: 20, total_episodes: 28 })]),
+      makeSeries(2, 'Mushishi', [makeSeason({ id: 2, status: 'WATCHING', progress: 1, total_episodes: 26 })]),
+    ];
+
+    const groups = watchingGroups(list, {
+      id: 99,
+      uuid: 'u-99',
+      season: 2,
+      movie: null,
+      series: 2,
+      series_title: 'Mushishi',
+      release_title: 'Season 1',
+      cover_url: null,
+      episode_number: 2,
+      total_episodes: 26,
+      started_at: '2026-08-01T10:00:00Z',
+      running_since: '2026-08-01T10:00:00Z',
+      elapsed_seconds: 0,
+      is_running: true,
+      finished_at: null,
+      episode_score: null,
+      thought: '',
+      source: 'MANUAL',
+      client_id: null,
+    });
+
+    expect(groups.active.map((r) => r.series.title)).toEqual(['Mushishi', 'Frieren']);
+    expect(groups.justStarted).toEqual([]);
+  });
+});
+
+describe('releasesByStatus', () => {
+  it('filters releases by status and orders newest first', () => {
+    const list: Series[] = [
+      makeSeries(1, 'Paused A', [makeSeason({ id: 1, status: ON_HOLD, start_date: '2026-01-10' })]),
+      makeSeries(2, 'Paused B', [makeSeason({ id: 2, status: ON_HOLD, start_date: '2026-05-10' })]),
+      makeSeries(3, 'Dropped A', [makeSeason({ id: 3, status: DROPPED, created_at: '2026-03-01T00:00:00Z' })]),
+      makeSeries(4, 'Finished A', [makeSeason({ id: 4, status: 'COMPLETED', finish_date: '2026-07-20' })]),
+      makeSeries(5, 'Finished B', [makeSeason({ id: 5, status: 'COMPLETED', finish_date: '2026-09-02' })]),
+    ];
+
+    expect(releasesByStatus(list, ON_HOLD).map((r) => r.series.title)).toEqual(['Paused B', 'Paused A']);
+    expect(releasesByStatus(list, DROPPED).map((r) => r.series.title)).toEqual(['Dropped A']);
+    expect(releasesByStatus(list, 'COMPLETED').map((r) => r.series.title)).toEqual(['Finished B', 'Finished A']);
+  });
+});
+
+describe('releaseSubtitle', () => {
+  it('omits subtitle for single-release shows and strips redundant series-title prefixes', () => {
+    const single = makeSeries(1, 'Frieren', [makeSeason({ id: 1, title: 'Season 1' })]);
+    expect(releaseSubtitle({ type: 'season', series: single, season: single.seasons[0] })).toBeNull();
+
+    const multi = makeSeries(2, 'I Got a Cheat Skill', [
+      makeSeason({ id: 2, title: 'I Got a Cheat Skill: Real World' }),
+      makeSeason({ id: 3, title: 'Season 2' }),
+    ]);
+    expect(releaseSubtitle({ type: 'season', series: multi, season: multi.seasons[0] })).toBe('Real World');
+    expect(releaseSubtitle({ type: 'season', series: multi, season: multi.seasons[1] })).toBe('Season 2');
   });
 });
