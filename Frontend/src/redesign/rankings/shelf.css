@@ -28,7 +28,7 @@
   border-radius: var(--radius);
   background: var(--paper);
   /* A finger scrolls the shelf; a long press picks the card up. */
-  touch-action: pan-x pan-y;
+  touch-action: pan-x pan-y pinch-zoom;
   transition:
     border-color var(--fast) var(--ease),
     opacity var(--fast) var(--ease);
@@ -129,6 +129,15 @@
   }
 
   .shelf-add {
-    min-height: 36px;
+    min-height: var(--target);
+  }
+}
+
+@media (pointer: coarse) {
+  .shelf-add {
+    min-width: var(--target);
+    min-height: var(--target);
+    padding-inline: var(--space-2);
+    margin-left: calc(-1 * var(--space-2));
   }
 }

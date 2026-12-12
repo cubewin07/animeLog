@@ -17,7 +17,7 @@
   background: var(--bg);
   transform: translateY(var(--shift, 0));
   /* A finger scrolls the page; a long press picks the row up (useRankDrag). */
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 
 .rank-row:hover {
@@ -175,8 +175,8 @@
   }
 
   .rank-moves button {
-    width: 40px;
-    height: 44px;
+    width: var(--target);
+    height: var(--target);
   }
 
   .rank-numeral,
@@ -211,4 +211,12 @@
   padding: var(--space-4);
   color: var(--ink-2);
   text-align: center;
+}
+
+/* Fingers get full-size buttons wherever they are. */
+@media (pointer: coarse) {
+  .rank-moves button {
+    width: var(--target);
+    height: var(--target);
+  }
 }

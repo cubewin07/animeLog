@@ -169,3 +169,131 @@ test.describe('on a phone', () => {
     await expect.poll(() => order(page)).toEqual(['Vinland Saga', 'Frieren', 'Mushishi', 'Ping Pong']);
   });
 });
+
+test.describe('drags that go wrong', () => {
+  test('a keyboard pick-up ends when focus leaves the row', async ({ page, journal }) => {
+    await threeRankedShows(journal);
+    await page.goto('/favorites');
+    await expect.poll(() => order(page)).toEqual(['Frieren', 'Mushishi', 'Ping Pong']);
+
+    await page.locator('.ranking .rank-row').nth(0).focus();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('ArrowDown');
+    await page.getByRole('link', { name: 'All-time' }).focus();
+    await expect(page.locator('[role="status"][aria-live="assertive"]')).toHaveText('Frieren put back.');
+    await expect(page.locator('.rank-row.is-held')).toHaveCount(0);
+
+    // And the mouse works again straight away.
+    const rows = page.locator('.ranking .rank-row');
+    const last = (await rows.nth(2).boundingBox())!;
+    await mouseDrag(page, rows.nth(0), { x: last.x + 40, y: last.y + last.height - 4 });
+    await expect.poll(() => order(page)).toEqual(['Mushishi', 'Ping Pong', 'Frieren']);
+  });
+
+  test('a mouse drag whose release was missed ends on the next move', async ({ page, journal }) => {
+    await threeRankedShows(journal);
+    await page.goto('/favorites');
+    await expect.poll(() => order(page)).toEqual(['Frieren', 'Mushishi', 'Ping Pong']);
+
+    const first = (await page.locator('.ranking .rank-row').nth(0).boundingBox())!;
+    await page.mouse.move(first.x + 40, first.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(first.x + 40, first.y + 140, { steps: 8 });
+    await expect(page.locator('.rank-lifted')).toBeVisible();
+    // The button came up somewhere the page never heard about (another window, a context menu).
+    await page.evaluate(() =>
+      window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', buttons: 0, clientX: 100, clientY: 100 }))
+    );
+    await expect(page.locator('.rank-lifted')).toHaveCount(0);
+    expect(await order(page)).toEqual(['Frieren', 'Mushishi', 'Ping Pong']);
+    await page.mouse.up();
+  });
+
+  test('another pointer does not move or drop the card', async ({ page, journal }) => {
+    await threeRankedShows(journal);
+    await page.goto('/favorites');
+    await expect.poll(() => order(page)).toEqual(['Frieren', 'Mushishi', 'Ping Pong']);
+
+    const first = (await page.locator('.ranking .rank-row').nth(0).boundingBox())!;
+    await page.mouse.move(first.x + 40, first.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(first.x + 40, first.y + 60, { steps: 8 });
+    await page.evaluate(() =>
+      window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 99, pointerType: 'touch', clientX: 10, clientY: 800 }))
+    );
+    await expect(page.locator('.rank-lifted')).toBeVisible();
+    await page.mouse.up();
+  });
+
+  test('a list drop that fails can be tried again', async ({ page, journal }) => {
+    await threeRankedShows(journal);
+    const list = await journal.post<{ id: number }>('/rank-lists/', { name: 'Comfort', kind: 'anime' });
+    const all = await journal.get<{ entries: { target: { id: number } }[] }>('/rankings/anime/');
+    await journal.post(`/rank-lists/${list.id}/items/`, { target: { type: 'series', id: all.entries[0].target.id } });
+    await page.goto(`/favorites?list=${list.id}`);
+    await expect.poll(() => order(page)).toEqual(['Frieren']);
+
+    let failed = false;
+    await page.route('**/api/rankings/anime/place/**', async (route) => {
+      if (failed) return route.fallback();
+      failed = true;
+      await route.fulfill({ status: 500, body: 'no' });
+    });
+    await page.route('**/api/rankings/anime/place', async (route) => {
+      if (failed) return route.fallback();
+      failed = true;
+      await route.fulfill({ status: 500, body: 'no' });
+    });
+    const row = (await page.locator('.ranking .rank-row').nth(0).boundingBox())!;
+    await mouseDrag(page, shelfCard(page, 'Ping Pong'), { x: row.x + 200, y: row.y + row.height - 4 });
+    await expect.poll(() => failed).toBe(true);
+    await expect.poll(() => order(page)).toEqual(['Frieren']);
+
+    await expect(page.locator('.ranking')).toHaveAttribute('aria-busy', 'false');
+    const again = (await page.locator('.ranking .rank-row').nth(0).boundingBox())!;
+    await mouseDrag(page, shelfCard(page, 'Ping Pong'), { x: again.x + 200, y: again.y + again.height - 4 });
+    await expect.poll(() => order(page)).toEqual(['Frieren', 'Ping Pong']);
+  });
+});
+
+test.describe('on a phone, for fingers', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('buttons are at least 44px and pinch-zoom still works on rows and cards', async ({ page, journal }) => {
+    await threeRankedShows(journal);
+    await journal.show({ title: 'Vinland Saga' });
+    await page.goto('/favorites');
+    await expect.poll(() => order(page)).toEqual(['Frieren', 'Mushishi', 'Ping Pong']);
+
+    for (const button of [
+      page.getByRole('button', { name: 'Move Mushishi up' }),
+      page.getByRole('button', { name: 'Add to the end: Vinland Saga' }),
+    ]) {
+      const box = (await button.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    for (const card of [page.locator('.ranking .rank-row').first(), shelfCard(page, 'Vinland Saga')]) {
+      // "manipulation" is the browser's name for pan-x pan-y pinch-zoom.
+      expect(await card.evaluate((el) => getComputedStyle(el).touchAction)).toMatch(/pinch-zoom|manipulation/);
+    }
+  });
+
+  test('a keyboard drag keeps the row on screen', async ({ page, journal }) => {
+    for (let i = 1; i <= 14; i++) {
+      const show = await journal.show({ title: `Show ${String(i).padStart(2, '0')}` });
+      await journal.rank('anime', { type: 'series', id: show.id });
+    }
+    await page.goto('/favorites');
+    await expect.poll(async () => (await order(page)).length).toBe(14);
+
+    await page.locator('.ranking .rank-row').nth(0).focus();
+    await page.keyboard.press('Space');
+    for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(400);
+    const held = (await page.locator('.rank-row.is-held').boundingBox())!;
+    expect(held.y).toBeGreaterThanOrEqual(0);
+    expect(held.y + held.height).toBeLessThanOrEqual(844);
+    await page.keyboard.press('Escape');
+  });
+});

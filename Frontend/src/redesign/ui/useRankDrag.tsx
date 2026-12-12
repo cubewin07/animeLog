@@ -38,6 +38,7 @@ export interface RankDrag {
     'aria-roledescription': 'draggable card';
     onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
     onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void;
+    onBlur: () => void;
   };
   /** Put on the ranking's <ol>; its rows carry data-drag-key. */
   listRef: (element: HTMLOListElement | null) => void;
@@ -206,14 +207,17 @@ export function useRankDrag({
       placeLifted();
       updateGap();
     });
+    cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(autoScroll);
   };
 
   const onPointerDown = (key: string, target: RankTarget, source: DragSource) => (event: ReactPointerEvent<HTMLElement>) => {
-    if (disabled || live.current || event.button !== 0) return;
+    // One drag at a time: a second finger or a press during a drag is ignored.
+    if (disabled || live.current || cleanup.current || event.button !== 0) return;
     if ((event.target as HTMLElement).closest('button, a, input, textarea, select')) return;
     const card = event.currentTarget;
     const kind = event.pointerType === 'touch' ? 'touch' : event.pointerType === 'pen' ? 'pen' : 'mouse';
+    const pointerId = event.pointerId;
     const start = { x: event.clientX, y: event.clientY, at: performance.now() };
     pointer.current = { x: event.clientX, y: event.clientY };
     let started = false;
@@ -232,6 +236,9 @@ export function useRankDrag({
     const timer = kind === 'touch' ? window.setTimeout(startIfReady, 260) : 0;
 
     const move = (e: PointerEvent) => {
+      if (e.pointerId !== pointerId) return;
+      // The button came up where the page couldn't see it (another window, a context menu).
+      if (kind === 'mouse' && e.buttons === 0) return cancel();
       pointer.current = { x: e.clientX, y: e.clientY };
       if (!started) {
         // A finger that moves before the press is long enough is scrolling the page: let it go.
@@ -242,14 +249,18 @@ export function useRankDrag({
       placeLifted();
       updateGap();
     };
-    const up = () => {
+    const up = (e: PointerEvent) => {
+      if (e.pointerId !== pointerId) return;
       if (started) finish(true);
       stop();
     };
-    const cancel = () => {
+    const cancelFor = (e: PointerEvent) => {
+      if (e.pointerId === pointerId) cancel();
+    };
+    function cancel() {
       if (started) finish(false);
       stop();
-    };
+    }
     const key_ = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && started) {
         e.preventDefault();
@@ -271,7 +282,9 @@ export function useRankDrag({
       window.clearTimeout(timer);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('pointercancel', cancelFor);
+      window.removeEventListener('blur', cancel);
+      window.removeEventListener('contextmenu', cancel);
       window.removeEventListener('keydown', key_);
       document.removeEventListener('touchmove', touchMove);
       // The click that follows a drag's pointerup lands on the card: swallow it once.
@@ -280,11 +293,38 @@ export function useRankDrag({
     }
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', cancel);
+    window.addEventListener('pointercancel', cancelFor);
+    window.addEventListener('blur', cancel);
+    window.addEventListener('contextmenu', cancel);
     window.addEventListener('keydown', key_);
     window.addEventListener('click', click, true);
     document.addEventListener('touchmove', touchMove, { passive: false });
     cleanup.current = stop;
+  };
+
+  /** Where the gap is, in page coordinates, for a given gap index. */
+  const gapTopFor = (m: Measure, gap: number) => {
+    const others = m.rows.length - (m.fromIndex !== null ? 1 : 0);
+    if (others === 0) return m.rows[0]?.top ?? m.listTop;
+    return dragLayout(m.rows, m.fromIndex, gap, m.h).placeholderTop;
+  };
+
+  /** A keyboard drag scrolls so the row (or the gap) stays on screen, clear of the top bar and phone tabs. */
+  const keepInView = (gap: number, source: DragSource) => {
+    const m = measure.current;
+    if (!m) return;
+    const top = gapTopFor(m, gap);
+    const height = source.from === 'list' ? m.rows[source.index].height : (m.rows[0]?.height ?? FALLBACK_ROW);
+    const margin = 96;
+    const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    if (top - window.scrollY < margin) window.scrollTo({ top: top - margin, behavior });
+    else if (top + height - window.scrollY > window.innerHeight - margin)
+      window.scrollTo({ top: top + height - window.innerHeight + margin, behavior });
+  };
+
+  /** Focus leaving a picked-up card puts it back, so a stray Space can't leave a drag hanging. */
+  const onBlur = (key: string) => () => {
+    if (live.current?.keyboard && live.current.key === key) finish(false, true);
   };
 
   const onKeyDown = (key: string, target: RankTarget, source: DragSource) => (event: ReactKeyboardEvent<HTMLElement>) => {
@@ -309,6 +349,7 @@ export function useRankDrag({
       const gap = Math.max(0, Math.min(current.gap + (event.key === 'ArrowUp' ? -1 : 1), maxGap(current.source)));
       if (gap !== current.gap) {
         setLive({ ...current, gap });
+        keepInView(gap, current.source);
         setMessage(announce('move', current.target.title, gap + 1, latest.current.total + (current.source.from === 'shelf' ? 1 : 0)));
       }
     } else if (event.key === ' ' || event.key === 'Enter') {
@@ -333,8 +374,7 @@ export function useRankDrag({
   const m = measure.current;
   const layout = state && m && !state.overShelf ? dragLayout(m.rows, m.fromIndex, state.gap, m.h) : null;
   // With no other rows the gap is the top of the list itself.
-  const others = m ? m.rows.length - (m.fromIndex !== null ? 1 : 0) : 0;
-  const gapTop = layout && m ? (others > 0 ? layout.placeholderTop : (m.rows[0]?.top ?? m.listTop)) : 0;
+  const gapTop = layout && m && state ? gapTopFor(m, state.gap) : 0;
 
   const shiftOf = (key: string) => {
     if (!layout || !m || !state) return 0;
@@ -378,6 +418,7 @@ export function useRankDrag({
       'aria-roledescription': 'draggable card',
       onPointerDown: onPointerDown(key, target, source),
       onKeyDown: onKeyDown(key, target, source),
+      onBlur: onBlur(key),
     }),
     listRef,
     state,
