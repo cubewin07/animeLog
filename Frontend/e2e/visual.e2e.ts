@@ -66,8 +66,12 @@ async function shoot(page: Page, url: string, name: string, fullPage = true) {
   await expect(page).toHaveScreenshot(`${name}.png`, {
     // On phones the bottom bar is fixed, so a full-page picture would show it mid-page.
     fullPage,
-    // Dates and the streak change every day.
-    mask: [page.locator('time'), page.locator('.notes-level, .progress')],
+    // Dates, the streak and the heatmap change every day.
+    mask: [
+      page.locator('time'),
+      page.locator('a[href^="/me/recap/"]'),
+      page.locator('.level-chip, .me-heatmap, .me-stat, .upnext-meta, .journal-month, .journal-meta, .progress'),
+    ],
   });
 }
 
@@ -77,7 +81,8 @@ const SCREENS = [
   ['/show/1', 'show'],
   ['/show/1/moments', 'show-moments'],
   ['/favorites', 'favorites'],
-  ['/notes', 'notes'],
+  ['/journal', 'journal'],
+  ['/me', 'me'],
   ['/settings', 'settings'],
 ] as const;
 

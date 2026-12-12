@@ -1,5 +1,60 @@
 /* Show page: hero, section tabs, overview, episodes, gallery (README §3, DESIGN §4–6). */
 
+.show-hero-inner {
+  margin: 0 auto;
+  padding: 34px var(--gutter) var(--space-6);
+}
+
+.show-content {
+  padding-top: 0;
+}
+
+.show-content .logged-bar {
+  margin-top: var(--space-4);
+}
+
+.show-content .section-tabs {
+  margin-top: var(--space-3);
+}
+
+.release-switcher {
+  display: flex;
+  gap: 6px;
+  margin-top: var(--space-5);
+  padding-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.release-tabs {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+.release-tab {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--ink) 26%, transparent);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.release-tab[aria-selected="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 700;
+}
+
+.release-tab.is-add {
+  border-style: dashed;
+}
+
 .show-hero {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
@@ -13,8 +68,10 @@
   box-shadow: var(--shade);
 }
 
+.show-status,
 .show-genres {
-  margin: var(--space-2) 0 0;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
 }
 
 /* Four numbers: score, all-time, best genre, episodes. */
@@ -25,6 +82,10 @@
   margin: var(--space-5) 0;
   padding: var(--space-4) 0;
   border-block: 1px solid var(--rule);
+}
+
+.tinted-hero .stats {
+  border-block-color: color-mix(in srgb, var(--ink) 16%, transparent);
 }
 
 .stats div {
@@ -43,6 +104,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.stats dd.is-first {
+  color: var(--red);
+}
+
 /* Section tabs: links with a count, 2px ink underline on the current one (DESIGN §6). */
 .section-tabs {
   display: flex;
@@ -54,6 +119,7 @@
 }
 
 .section-tabs a {
+  flex: none;
   margin-bottom: -1px;
   padding: 12px 0;
   border-bottom: 2px solid transparent;
@@ -63,7 +129,7 @@
   white-space: nowrap;
 }
 
-.section-tabs a[aria-current='page'] {
+.section-tabs a[aria-current="page"] {
   color: var(--ink);
   border-color: var(--ink);
 }
@@ -87,6 +153,28 @@
   font-size: var(--text-md);
 }
 
+.release-note-meta {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.release-note-toggle {
+  margin-top: var(--space-2);
+  padding-inline: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.release-note-edit {
+  display: grid;
+  gap: var(--space-3);
+  max-width: var(--measure);
+}
+
+.release-note-input {
+  font: 600 var(--text-quote) / var(--leading-serif) var(--font-display);
+}
+
 /* Characters row: portraits 3:4, name under. */
 .char-row {
   display: flex;
@@ -102,7 +190,8 @@
 }
 
 .char-chip .im,
-.char-chip .hold {
+.char-chip .hold,
+.char-chip .gen-portrait {
   display: grid;
   aspect-ratio: var(--ratio-portrait);
   border-radius: var(--radius);
@@ -118,61 +207,155 @@
   line-height: 1.3;
 }
 
-/* Episode tiles: 16:9, number bottom-left, moment count top-right; unwatched ones fade. */
+/* Episode tiles: small cards. Number and score on top, the thought under it, moments at the foot.
+   Watched ones are filled, the next one is marked, the rest are outlined. */
 .episodes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
   margin-top: var(--space-5);
 }
 
 .episode-tile {
-  display: block;
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: left;
-}
-
-/* Dimmed, but the number keeps 3:1 (large text). */
-.episode-tile.is-unwatched {
-  opacity: 0.55;
-}
-
-.episode-frame {
   position: relative;
-  display: block;
-  aspect-ratio: var(--ratio-frame);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 112px;
+  padding: 10px 12px 12px;
+  overflow: hidden;
   border: 1px solid var(--rule);
   border-radius: var(--radius-sm);
   background-color: var(--paper);
+  background-position: center;
+  background-size: cover;
+  color: var(--ink);
+  text-align: left;
+}
+
+.episode-tile.is-unwatched {
+  border-style: dashed;
+  background-color: transparent;
+  color: var(--ink-2);
+}
+
+.episode-tile.is-next {
+  border-color: var(--blue);
+  background-color: transparent;
+}
+
+/* With a still behind it, the words sit on a shade so they stay readable. */
+.episode-tile.im {
+  color: var(--on-image);
+}
+
+.episode-tile.im::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.55),
+    rgba(0, 0, 0, 0.15) 45%,
+    rgba(0, 0, 0, 0.7)
+  );
+}
+
+.episode-tile > * {
+  position: relative;
+}
+
+.episode-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
 }
 
 .episode-number {
-  position: absolute;
-  left: 10px;
-  bottom: 6px;
-  font: 800 26px / 1 var(--font-display);
+  font: 800 var(--text-figure) / 1 var(--font-display);
 }
 
-.episode-frame.im .episode-number {
-  color: var(--on-image);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+.episode-next {
+  color: var(--blue);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.episode-score {
+  margin-left: auto;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.episode-score-of {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+.episode-tile.im .episode-score-of {
+  color: inherit;
+}
+
+.episode-gist {
+  display: -webkit-box;
+  overflow: hidden;
+  font: 500 14px / 1.5 var(--font-display);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .episode-count {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  padding: 0 6px;
-  border-radius: var(--radius-sm);
-  background: var(--ink);
-  color: var(--bg);
+  margin-top: auto;
+  color: var(--ink-2);
   font-size: var(--text-xs);
 }
 
+.episode-tile.im .episode-count {
+  color: inherit;
+}
+
+/* Phones: plain episodes are small squares, five or so to a row; ones with a thought take the row. */
+@media (max-width: 560px) {
+  .episodes {
+    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+    gap: 8px;
+  }
+
+  .episode-tile {
+    min-height: 56px;
+    padding: 8px;
+  }
+
+  .episode-tile.has-gist,
+  .episode-tile.is-next {
+    grid-column: 1 / -1;
+  }
+}
+
 .episode-note {
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+/* An episode's thought in its dialog: read, write, edit (DESIGN §6 Episode dialog). */
+.episode-thought,
+.episode-thought-edit,
+.episode-thought-empty {
+  margin: 0 0 var(--space-4);
+}
+
+.episode-thought-meta {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.episode-thought-edit {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.episode-thought-input {
+  max-width: var(--measure);
+  font: 600 var(--text-quote) / var(--leading-serif) var(--font-display);
 }
 
 .show-drop {
@@ -195,10 +378,6 @@
     gap: var(--space-5);
   }
 
-  .show-hero-cover {
-    width: 160px;
-  }
-
   .stats {
     gap: var(--space-5);
   }
@@ -212,4 +391,121 @@
 button.show-hero-cover {
   width: 100%;
   font-weight: 700;
+}
+
+@media (max-width: 820px) {
+  .show-hero-cover,
+  button.show-hero-cover {
+    width: 140px;
+  }
+}
+
+button.show-hero-cover.is-generated {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: none;
+}
+
+button.show-hero-cover.is-generated:hover,
+button.show-hero-cover.is-generated:active {
+  box-shadow:
+    var(--shade),
+    0 0 0 2px var(--ink-2);
+}
+
+/* Rewatches tab and Then -> Now pairs (DESIGN §5.3). */
+.rewatches-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin: var(--space-8) 0 var(--space-4);
+}
+
+.rewatches-head h2 {
+  margin: 0;
+}
+
+.rewatches-list {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rewatch-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+}
+
+.rewatch-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.rewatch-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rewatch-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.then-now {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+.then-now-col {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+
+.then-now-col.is-now {
+  padding-left: var(--space-5);
+  border-left: 1px solid var(--rule);
+}
+
+.then-now-label {
+  font-size: var(--text-sm);
+}
+
+.then-now-score {
+  font: 800 var(--text-figure) / 1.1 var(--font-display);
+}
+
+.then-now-note {
+  max-width: var(--measure);
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.55;
+}
+
+@media (max-width: 820px) {
+  .rewatch-dates,
+  .then-now {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .then-now-col.is-now {
+    padding-left: 0;
+    padding-top: var(--space-4);
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
 }

@@ -1,0 +1,143 @@
+/* The shelf: what isn't ranked yet, as cards you drag into the ranking (DESIGN §6). */
+
+.shelf-title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-lg);
+}
+
+.shelf-hint {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.shelf-cards {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shelf-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+  /* A finger scrolls the shelf; a long press picks the card up. */
+  touch-action: pan-x pan-y pinch-zoom;
+  transition:
+    border-color var(--fast) var(--ease),
+    opacity var(--fast) var(--ease);
+}
+
+.shelf-card:hover {
+  border-color: var(--field);
+}
+
+.shelf-card:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* Lifted out: the card is under the pointer now, its spot on the shelf waits. */
+.shelf-card.is-lifted {
+  opacity: 0.3;
+}
+
+.shelf-card.is-held {
+  border-color: var(--blue);
+}
+
+.shelf-card .rank-thumb {
+  grid-row: span 2;
+  width: 44px;
+}
+
+.shelf-card .rank-thumb.is-frame {
+  width: 72px;
+}
+
+.shelf-text {
+  min-width: 0;
+}
+
+.shelf-text b {
+  display: block;
+  overflow: hidden;
+  font-size: var(--text-md);
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shelf-text small {
+  display: block;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shelf-add {
+  justify-self: start;
+  min-height: 32px;
+  padding: 2px 0;
+  font-size: var(--text-sm);
+}
+
+/* The card under the pointer. */
+.lifted-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.lifted-card .rank-thumb {
+  width: 44px;
+}
+
+.lifted-card .rank-thumb.is-frame {
+  width: 72px;
+}
+
+/* Phones: the shelf is a strip above the ranking; swipe along it, long-press a card to lift it. */
+@media (max-width: 820px) {
+  .shelf-cards {
+    grid-auto-columns: minmax(220px, 70%);
+    grid-auto-flow: column;
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 0 var(--gutter) var(--space-2);
+    overflow-x: auto;
+    scroll-padding-inline: var(--gutter);
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .shelf-card {
+    scroll-snap-align: start;
+  }
+
+  .shelf-add {
+    min-height: var(--target);
+  }
+}
+
+@media (pointer: coarse) {
+  .shelf-add {
+    min-width: var(--target);
+    min-height: var(--target);
+    padding-inline: var(--space-2);
+    margin-left: calc(-1 * var(--space-2));
+  }
+}

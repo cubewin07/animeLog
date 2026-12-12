@@ -1,9 +1,12 @@
 import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api/endpoints';
 import { describeError } from '../api/http';
 import { backupFileName, importSummary } from '../data/backup';
+import { useShowProgress } from '../data/progressPref';
 import { invalidate } from '../data/store';
 import { ThemeSwitch } from '../shell/ThemeSwitch';
+import { ToggleSwitch } from '../ui/Toggle';
 import './settings.css';
 
 function download(name: string, text: string, type: string) {
@@ -22,6 +25,7 @@ export function SettingsPage() {
   const [busy, setBusy] = useState<'json' | 'markdown' | 'import' | null>(null);
   const [note, setNote] = useState<Note>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const [showProgress, setShowProgress] = useShowProgress();
 
   const exportAs = async (kind: 'json' | 'markdown') => {
     setBusy(kind);
@@ -71,6 +75,28 @@ export function SettingsPage() {
         <h2>Appearance</h2>
         <ThemeSwitch />
         <p className="dim">System follows your device’s light or dark setting.</p>
+      </section>
+
+      <section>
+        <h2>Progress</h2>
+        <ToggleSwitch
+          className="settings-toggle"
+          checked={showProgress}
+          onChange={setShowProgress}
+          label="Show XP and streak"
+        />
+        <p className="dim">
+          Shows your level and streak in the top bar and on Me. Turning this off keeps your watch counts, heatmap,
+          scores, and recap visible.
+        </p>
+      </section>
+
+      <section>
+        <h2>Pictures</h2>
+        <p className="dim">Look up covers and portraits on MyAnimeList for the shows and characters that have none.</p>
+        <Link className="btn" to="/settings/find-art">
+          Find art
+        </Link>
       </section>
 
       <section>

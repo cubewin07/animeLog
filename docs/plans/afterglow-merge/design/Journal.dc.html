@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Journal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&amp;family=Zen+Kaku+Gothic+New:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#ECE9E2}a:hover{color:#fff}
+button,input{font-family:inherit}
+button{cursor:pointer}
+</style>
+</helmet>
+<div style="background: #0E0F12; color: #ECE9E2; font-family: 'Zen Kaku Gothic New', system-ui, sans-serif; min-height: 100%; padding: 34px 4vw 96px; box-sizing: border-box">
+<div style="max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px">
+<h1 style="margin: 0; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 44px; line-height: 1.1">Journal</h1>
+<span style="font-size: 15px; color: #A29E95">Everything you wrote · 31 entries</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; border-bottom: 1px solid #2A2C33">
+<nav aria-label="Kind" style="display: flex; flex-wrap: wrap; gap: 2px; font-size: 15px">
+<a href="#" aria-current="page" style="padding: 12px 10px; text-decoration: none; font-weight: 700; border-bottom: 2px solid #ECE9E2">All</a>
+<a href="#" style="padding: 12px 10px; text-decoration: none; color: #A29E95">Episode thoughts</a>
+<a href="#" style="padding: 12px 10px; text-decoration: none; color: #A29E95">Lessons</a>
+<a href="#" style="padding: 12px 10px; text-decoration: none; color: #A29E95">Why a moment matters</a>
+<a href="#" style="padding: 12px 10px; text-decoration: none; color: #A29E95">Characters</a>
+<a href="#" style="padding: 12px 10px; text-decoration: none; color: #A29E95">Rewatches</a>
+</nav>
+<div style="display: flex; gap: 8px; align-items: center; padding-bottom: 8px">
+<label style="display: flex"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search your journal</span><input placeholder="Search your words" style="width: 200px; height: 40px; border: 1px solid #6A6E77; border-radius: 3px; background: #17181C; color: #ECE9E2; font-size: 16px; padding: 0 12px"></label>
+<button type="button" style="height: 40px; padding: 0 14px; border: 1px solid #ECE9E2; border-radius: 3px; background: transparent; color: #ECE9E2; font-weight: 700; font-size: 14px">Read mode</button>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start">
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<h2 style="margin: 24px 0 4px; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 20px; color: #A29E95">{{g.month}}</h2>
+<sc-for list="{{g.items}}" as="it" hint-placeholder-count="2">
+<article style="display: flex; gap: 18px; padding: 18px 0; border-top: 1px solid #2A2C33">
+<div style="width: 52px; aspect-ratio: 2 / 3; border-radius: 2px; background: {{it.bg}}; flex: none"></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; font-weight: 700; color: {{it.kc}}">{{it.kind}}</span>
+<p style="margin: 0; font-family: 'Shippori Mincho B1', serif; font-weight: 600; font-size: 19px; line-height: 1.6; max-width: 620px">{{it.text}}</p>
+<span style="font-size: 13px; color: #A29E95">{{it.meta}}</span>
+</div>
+</article>
+</sc-for>
+</sc-for>
+</div>
+
+<aside aria-label="Read mode preview" style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 16px; padding: 28px; background: radial-gradient(ellipse 90% 70% at 50% 0%, rgba(192,138,74,.28), rgba(192,138,74,0) 70%), #121316; border: 1px solid #2A2C33; border-radius: 4px">
+<span style="font-size: 13px; color: #A29E95">Read mode · 2 of 31</span>
+<div style="aspect-ratio: 16 / 9; background: #141416; border-radius: 3px; display: flex; align-items: center; justify-content: center; padding: 0 18px; box-sizing: border-box"><span style="color: #fff; font-weight: 700; font-size: 18px; text-align: center; -webkit-text-stroke: 4px #0b0b0d; paint-order: stroke fill">You have no enemies.</span></div>
+<p style="margin: 0; font-family: 'Shippori Mincho B1', serif; font-weight: 600; font-size: 22px; line-height: 1.6">You have no enemies. No one in this world is your enemy.</p>
+<span style="font-size: 14px; color: #A29E95">Lesson · Vinland Saga, Season 1 (Prologue) · 25 August 2026</span>
+<div style="display: flex; gap: 8px; padding-top: 6px">
+<button type="button" aria-label="Previous entry" style="width: 48px; height: 48px; border: 1px solid #43474F; border-radius: 3px; background: transparent; color: #ECE9E2; font-size: 18px">←</button>
+<button type="button" aria-label="Next entry" style="width: 48px; height: 48px; border: 1px solid #43474F; border-radius: 3px; background: transparent; color: #ECE9E2; font-size: 18px">→</button>
+<a href="Show.dc.html" style="margin-left: auto; height: 48px; display: inline-flex; align-items: center; font-size: 14px">Open the show</a>
+</div>
+</aside>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1560}}'>
+class Component extends DCLogic {
+renderVals() {
+const lesson = '#FF6D60', why = '#8CB0EC';
+const groups = [
+{ month: 'December 2026', items: [
+{ bg: '#34506A', kc: why, kind: 'Why this scene matters', text: '[Why the field of flowers scene matters to you]', meta: 'Scene · Frieren, episode 14 · today' }
+] },
+{ month: 'August 2026', items: [
+{ bg: '#6A4A26', kc: lesson, kind: 'Lesson', text: 'You have no enemies. No one in this world is your enemy.', meta: 'Vinland Saga · Season 1 (Prologue) · 10 / 10' }
+] },
+{ month: 'August 2024', items: [
+{ bg: '#1F5446', kc: lesson, kind: 'Lesson', text: 'Spectacular visual storytelling emphasizing perseverance when pushing past physical limits.', meta: 'Demon Slayer · Entertainment District Arc · 9 / 10' }
+] },
+{ month: 'June 2024', items: [
+{ bg: '#1F5446', kc: lesson, kind: 'Lesson', text: "Tanjiro's unwavering compassion even towards demons who caused him immense suffering.", meta: 'Demon Slayer · Unwavering Resolve Arc · 9 / 10' }
+] },
+{ month: 'May 2024', items: [
+{ bg: '#3B4D30', kc: lesson, kind: 'Lesson', text: 'Consequences of obsession and the weight of bearing sole memory of multiple timelines. The importance of sacrifice and unwavering loyalty to friends.', meta: 'Steins;Gate · Season 1 · 10 / 10' }
+] },
+{ month: 'March 2024', items: [
+{ bg: '#5A3424', kc: lesson, kind: 'Lesson', text: 'The devastating cycle of hatred and generational trauma. There are no villains on either side of the sea—only humans trapped by history.', meta: 'Attack on Titan · The Final Season · 10 / 10' }
+] }
+];
+return { groups };
+}
+}
+</script>
+</body>
+</html>

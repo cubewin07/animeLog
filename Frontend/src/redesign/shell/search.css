@@ -56,9 +56,9 @@
   max-height: 72vh;
   overflow: auto;
   padding: 6px 0 10px;
-  border: 1px solid var(--rule-2);
+  border: 1px solid var(--rule);
   border-radius: var(--radius-lg);
-  background: var(--bg);
+  background: var(--paper);
   box-shadow: var(--shade-pop);
 }
 
@@ -87,7 +87,8 @@
 }
 
 .search-option[aria-selected='true'] {
-  background: var(--paper);
+  background: var(--hold);
+  box-shadow: inset 2px 0 0 var(--ink);
 }
 
 .search-thumb {
@@ -106,6 +107,28 @@
 .search-thumb.is-frame {
   width: 68px;
   aspect-ratio: var(--ratio-frame);
+}
+
+.search-badge {
+  flex: none;
+  width: 22px;
+  text-align: center;
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.search-badge.is-watch,
+.search-badge.is-line {
+  color: var(--red);
+}
+
+.search-badge.is-scene {
+  color: var(--blue);
+}
+
+.search-badge.is-character {
+  color: var(--ochre);
 }
 
 .search-text b {

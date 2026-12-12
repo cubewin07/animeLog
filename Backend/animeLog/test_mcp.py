@@ -172,12 +172,170 @@ class MCPToolsTestCase(TestCase):
         self.assertGreaterEqual(overview["stats"]["total_lessons_count"], 1)
         self.assertNotIn("active_reading_count", overview["stats"])
 
+    async def test_get_journal_and_lessons_resource(self):
+        from animeLog.services.journal import JOURNAL_KINDS
+
+        s1 = await tools.log_anime_series(
+            title="Frieren",
+            initial_season_episodes=28,
+            initial_season_notes="Time feels different when you slow down.",
+        )
+        series_id = s1["series_id"]
+        season_id = s1["season_id"]
+        await tools.add_episode_note(
+            season_id=season_id,
+            episode_number=1,
+            note="The journey begins after the quest ends.",
+            rating=9,
+        )
+        await moment_tools.add_moment(
+            series_id=series_id,
+            kind="line",
+            text="It was a mere ten years.",
+            why="Perspective on fleeting human lives.",
+            season_id=season_id,
+            episode_number=1,
+        )
+        await tools.add_favorite_character(
+            series_id=series_id,
+            name="Himmel",
+            why="Kindness remembered outlives a hero.",
+        )
+        await tools.log_rewatch(
+            target_type="season",
+            target_id=season_id,
+            rating=10,
+            notes="Second pass reveals quiet foreshadowing.",
+        )
+
+        # Extra show to test series_id filter and paging.
+        s2 = await tools.log_anime_series(
+            title="Mushishi",
+            initial_season_notes="Quiet coexistence with nature.",
+        )
+
+        # All five kinds come back.
+        all_feed = await tools.get_journal()
+        self.assertTrue(all_feed["success"], all_feed)
+        self.assertEqual(all_feed["count"], 6)
+        self.assertFalse(all_feed["has_more"])
+        self.assertEqual(
+            {entry["kind"] for entry in all_feed["results"]},
+            set(JOURNAL_KINDS),
+        )
+
+        # Kind filter (single and comma-separated) and invalid kind rejection.
+        ep_only = await tools.get_journal(kind="episode")
+        self.assertTrue(ep_only["success"])
+        self.assertEqual([e["kind"] for e in ep_only["results"]], ["episode"])
+
+        combo = await tools.get_journal(kind="moment, character")
+        self.assertTrue(combo["success"])
+        self.assertEqual({e["kind"] for e in combo["results"]}, {"moment", "character"})
+
+        bad_kind = await tools.get_journal(kind="episode,bogus")
+        self.assertFalse(bad_kind["success"])
+        for valid in JOURNAL_KINDS:
+            self.assertIn(valid, bad_kind["error"])
+
+        # Query and series_id filters.
+        q_res = await tools.get_journal(q="fleeting")
+        self.assertEqual(q_res["count"], 1)
+        self.assertEqual(q_res["results"][0]["kind"], "moment")
+
+        series_res = await tools.get_journal(series_id=s2["series_id"])
+        self.assertEqual(series_res["count"], 1)
+        self.assertEqual(series_res["results"][0]["series"]["title"], "Mushishi")
+
+        # Paging.
+        page1 = await tools.get_journal(limit=2, offset=0)
+        self.assertTrue(page1["has_more"])
+        self.assertEqual(len(page1["results"]), 2)
+        page3 = await tools.get_journal(limit=2, offset=4)
+        self.assertFalse(page3["has_more"])
+        self.assertEqual(len(page3["results"]), 2)
+        self.assertFalse((await tools.get_journal(limit=0))["success"])
+        self.assertFalse((await tools.get_journal(offset=-1))["success"])
+
+        # journal://lessons includes episode thought and moment's why.
+        lessons_payload = json.loads(await resources.get_lessons_resource())
+        self.assertEqual(lessons_payload["count"], 6)
+        texts_by_kind = {entry["kind"]: entry["text"] for entry in lessons_payload["results"]}
+        self.assertEqual(texts_by_kind["episode"], "The journey begins after the quest ends.")
+        self.assertEqual(texts_by_kind["moment"], "Perspective on fleeting human lives.")
+
+    async def test_get_stats_matches_api_and_overview_and_resource(self):
+        s_res = await tools.log_anime_series(
+            title="Frieren",
+            genres=["Fantasy", "Drama"],
+            initial_season_episodes=28,
+            initial_season_status="COMPLETED",
+            initial_season_rating=10,
+            initial_season_notes="Appreciating the time we have.",
+            studios=["Madhouse"],
+        )
+        series_id = s_res["series_id"]
+        season_id = s_res["season_id"]
+
+        await tools.add_anime_movie(
+            series_id=series_id,
+            title="Bonus Film",
+            status="WATCHING",
+            total_minutes=120,
+            progress_minutes=45,
+            rating=8,
+            studios=["Bones"],
+        )
+        await tools.add_episode_note(
+            season_id=season_id,
+            episode_number=1,
+            note="Quiet start.",
+        )
+        await tools.add_favorite_character(
+            series_id=series_id,
+            name="Himmel",
+            why="Kindness.",
+        )
+        await tools.log_rewatch(
+            target_type="season",
+            target_id=season_id,
+            rating=10,
+            notes="Still shines.",
+        )
+        await moment_tools.add_moment(
+            series_id=series_id,
+            kind="line",
+            text="Mere ten years.",
+        )
+
+        api_res = await sync_to_async(APIClient().get)("/api/stats/")
+        self.assertEqual(api_res.status_code, 200)
+        api_stats = api_res.json()
+
+        tool_stats = await tools.get_stats()
+        resource_stats = json.loads(await resources.get_stats_resource())
+        self.assertEqual(tool_stats, api_stats)
+        self.assertEqual(resource_stats, api_stats)
+
+        overview = await tools.get_journal_overview()
+        for key, value in api_stats.items():
+            self.assertEqual(overview["stats"][key], value)
+        self.assertEqual(overview["stats"]["active_watching_count"], api_stats["activeWatching"])
+        self.assertEqual(overview["stats"]["total_completed"], api_stats["totalCompleted"])
+        self.assertEqual(overview["stats"]["total_lessons_count"], api_stats["totalLessons"])
+        self.assertEqual(overview["stats"]["rewatches_count"], api_stats["rewatchesCount"])
+        self.assertEqual(overview["stats"]["favorite_characters_count"], api_stats["charactersCount"])
+
     async def test_mcp_resources_and_prompts(self):
-        stats_str = await resources.get_stats_resource()
-        self.assertIn("total_series", stats_str)
+        stats_data = json.loads(await resources.get_stats_resource())
+        self.assertIn("episodesWatched", stats_data)
+        self.assertIn("momentCounts", stats_data)
+        self.assertIn("scoreSpread", stats_data)
 
         lessons_str = await resources.get_lessons_resource()
-        self.assertIn("anime_seasons", lessons_str)
+        lessons_data = json.loads(lessons_str)
+        self.assertIn("count", lessons_data)
+        self.assertIn("results", lessons_data)
 
         reflect_prompt = prompts.get_reflect_prompt(theme="courage")
         self.assertIn("courage", reflect_prompt)
@@ -427,6 +585,164 @@ class MCPToolsTestCase(TestCase):
         self.assertEqual(season.progress, 74)
         self.assertEqual(season.rating, 10)
 
+    @patch("animeLog.services.metadata_lookup.requests.get")
+    async def test_smart_log_anime_keeps_the_synopsis_out_of_the_note(self, mock_get):
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.json.return_value = {
+            "data": [
+                {
+                    "mal_id": 20,
+                    "title": "Mushishi",
+                    "type": "TV",
+                    "episodes": 26,
+                    "synopsis": "Ginko wanders the land...",
+                    "images": {"jpg": {}},
+                }
+            ]
+        }
+
+        res = await tools.smart_log_anime(query="Mushishi", status="PLAN_TO_WATCH")
+        self.assertTrue(res["success"], res)
+        season = await AnimeSeason.objects.aget(pk=res["release_id"])
+        self.assertIsNone(season.notes)
+
+    async def test_log_anime_series_status_rules(self):
+        from datetime import date
+
+        # Plan to watch: good (no score, progress 0) vs rejected (score on Plan to watch)
+        plan_ok = await tools.log_anime_series(
+            title="Orb",
+            initial_season_episodes=25,
+            initial_season_status="PLAN_TO_WATCH",
+        )
+        self.assertTrue(plan_ok["success"], plan_ok)
+        plan_season = await AnimeSeason.objects.aget(pk=plan_ok["season_id"])
+        self.assertEqual(plan_season.status, AnimeStatus.PLAN_TO_WATCH)
+        self.assertEqual(plan_season.progress, 0)
+        self.assertIsNone(plan_season.rating)
+        self.assertIsNone(plan_season.finish_date)
+
+        plan_bad = await tools.log_anime_series(
+            title="Bad Plan",
+            initial_season_episodes=12,
+            initial_season_status="PLAN_TO_WATCH",
+            initial_season_rating=8,
+        )
+        self.assertFalse(plan_bad["success"])
+        self.assertIn("plan to watch", plan_bad["error"].lower())
+        self.assertFalse(await AnimeSeries.objects.filter(title="Bad Plan").aexists())
+
+        # Watching: good (keeps current episode progress) vs rejected (progress past total)
+        watch_ok = await tools.log_anime_series(
+            title="Vinland Saga",
+            initial_season_episodes=24,
+            initial_season_status="WATCHING",
+            initial_season_progress=4,
+        )
+        self.assertTrue(watch_ok["success"], watch_ok)
+        self.assertEqual(watch_ok["progress"], 4)
+        watch_season = await AnimeSeason.objects.aget(pk=watch_ok["season_id"])
+        self.assertEqual((watch_season.status, watch_season.progress), (AnimeStatus.WATCHING, 4))
+
+        watch_bad = await tools.log_anime_series(
+            title="Too Far",
+            initial_season_episodes=12,
+            initial_season_status="WATCHING",
+            initial_season_progress=13,
+        )
+        self.assertFalse(watch_bad["success"])
+        self.assertFalse(await AnimeSeries.objects.filter(title="Too Far").aexists())
+
+        # Finished (COMPLETED): good (progress completes to total and finish_date set) vs rejected (bad rating / past total)
+        done_ok = await tools.log_anime_series(
+            title="Odd Taxi",
+            initial_season_episodes=13,
+            initial_season_status="COMPLETED",
+            initial_season_rating=9,
+        )
+        self.assertTrue(done_ok["success"], done_ok)
+        self.assertEqual(done_ok["progress"], 13)
+        done_season = await AnimeSeason.objects.aget(pk=done_ok["season_id"])
+        self.assertEqual(done_season.status, AnimeStatus.COMPLETED)
+        self.assertEqual(done_season.progress, 13)
+        self.assertEqual(done_season.finish_date, date.today())
+
+        done_bad_rating = await tools.log_anime_series(
+            title="Bad Score",
+            initial_season_episodes=12,
+            initial_season_status="COMPLETED",
+            initial_season_rating=11,
+        )
+        self.assertFalse(done_bad_rating["success"])
+        self.assertFalse(await AnimeSeries.objects.filter(title="Bad Score").aexists())
+
+        bad_status = await tools.log_anime_series(
+            title="Unknown Status",
+            initial_season_status="BOGUS",
+        )
+        self.assertFalse(bad_status["success"])
+        self.assertFalse(await AnimeSeries.objects.filter(title="Unknown Status").aexists())
+
+    @patch("animeLog.services.metadata_lookup.requests.get")
+    async def test_smart_log_anime_status_rules(self, mock_get):
+        from datetime import date
+        from django.core.cache import cache
+
+        cache.clear()
+        mock_get.return_value.status_code = 200
+        mock_get.return_value.content = b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
+        mock_get.return_value.headers = {"Content-Type": "image/gif"}
+
+        def set_jikan_payload(title, media_type="TV", episodes=12, duration=""):
+            mock_get.return_value.json.return_value = {
+                "data": [
+                    {
+                        "mal_id": 100,
+                        "title": title,
+                        "type": media_type,
+                        "episodes": episodes,
+                        "duration": duration,
+                        "score": 8.75,
+                        "synopsis": "Synopsis.",
+                        "studios": [{"name": "Madhouse"}],
+                        "genres": [{"name": "Drama"}],
+                        "images": {"jpg": {"large_image_url": ""}},
+                    }
+                ]
+            }
+
+        # Plan to watch: MAL community score is NOT copied as user rating, progress is 0
+        set_jikan_payload("Plan Show", episodes=12)
+        plan_ok = await tools.smart_log_anime("Plan Show", status="PLAN_TO_WATCH")
+        self.assertTrue(plan_ok["success"], plan_ok)
+        plan_season = await AnimeSeason.objects.aget(pk=plan_ok["release_id"])
+        self.assertEqual((plan_season.status, plan_season.progress), (AnimeStatus.PLAN_TO_WATCH, 0))
+        self.assertIsNone(plan_season.rating)
+
+        # Plan to watch with explicit score is rejected and creates nothing
+        plan_bad = await tools.smart_log_anime("Plan Show", status="PLAN_TO_WATCH", rating=9)
+        self.assertFalse(plan_bad["success"])
+
+        # Watching with explicit episode progress, and rejecting progress > total
+        set_jikan_payload("Watch Show", episodes=24)
+        watch_ok = await tools.smart_log_anime("Watch Show", status="WATCHING", progress=5)
+        self.assertTrue(watch_ok["success"], watch_ok)
+        self.assertEqual(watch_ok["progress"], 5)
+        watch_bad = await tools.smart_log_anime("Watch Show", status="WATCHING", progress=25)
+        self.assertFalse(watch_bad["success"])
+
+        # Finished (COMPLETED) movie completes progress_minutes and sets finish_date, and rejects progress > total
+        set_jikan_payload("Film Show", media_type="Movie", episodes=1, duration="1 hr 55 min")
+        movie_ok = await tools.smart_log_anime("Film Show", status="COMPLETED", rating=9)
+        self.assertTrue(movie_ok["success"], movie_ok)
+        self.assertEqual(movie_ok["release_type"], "movie")
+        self.assertEqual(movie_ok["progress"], 115)
+        movie = await AnimeMovie.objects.aget(pk=movie_ok["release_id"])
+        self.assertEqual((movie.status, movie.progress_minutes, movie.finish_date), (AnimeStatus.COMPLETED, 115, date.today()))
+
+        movie_bad = await tools.smart_log_anime("Film Show", status="WATCHING", progress=200)
+        self.assertFalse(movie_bad["success"])
+
     async def test_taste_synthesis_and_markdown_export(self):
         # Create a series with lesson
         s_res = await tools.log_anime_series(
@@ -507,12 +823,24 @@ class MCPToolsTestCase(TestCase):
         socratic = prompts.get_socratic_reflection_prompt("Frieren")
         self.assertIn("Turning Point", socratic)
         self.assertIn("Real-World Parallel", socratic)
+        self.assertIn("log_episode", socratic)
+        self.assertIn("amend_episode", socratic)
+        self.assertIn("update_anime_season", socratic)
+        self.assertIn("update_anime_movie", socratic)
+        self.assertIn("log_rewatch", socratic)
+        self.assertIn("add_favorite_character", socratic)
+        self.assertNotIn("update_anime_progress", socratic)
+
+        self.assertIn("corrects", (tools.update_anime_progress.__doc__ or "").lower())
+        self.assertIn("log_episode", tools.update_anime_progress.__doc__ or "")
 
         rewatch_diff = prompts.get_rewatch_perspective_diff_prompt("Steins;Gate")
         self.assertIn("Perspective Diff", rewatch_diff)
+        self.assertIn("log_rewatch", rewatch_diff)
 
         char_virtue = prompts.get_character_virtue_prompt("Himmel")
         self.assertIn("core virtue", char_virtue)
+        self.assertIn("add_favorite_character", char_virtue)
 
 
     def test_asgi_streamable_http_handshake(self):

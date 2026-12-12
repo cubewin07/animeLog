@@ -1,93 +1,565 @@
 /* Watching and the watch session (README §3–4, DESIGN §4–5). */
 
+.watching-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+}
+
+.watching-summary {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+}
+
+.watching-filter {
+  margin-top: var(--space-4);
+  border-bottom: 1px solid var(--rule);
+}
+
+.watching-filter .segments {
+  gap: 20px;
+}
+
+.watching-tab-count {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.watching-section {
+  margin-top: var(--space-7);
+}
+
+.watching-section.is-first {
+  margin-top: var(--space-5);
+}
+
+.watching-section-head h2 {
+  margin: 0 0 var(--space-4);
+}
+
+.watching-count {
+  font: 500 var(--text-md) var(--font-ui);
+  color: var(--ink-2);
+  margin-inline-start: 6px;
+}
+
+.watching-section-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+/* ---------- compact status shelves (All episodes watched, On hold, Finished, Dropped) ---------- */
+
+.shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  align-items: stretch;
+  gap: var(--space-3);
+}
+
+.shelf-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+}
+
+.shelf-cover {
+  flex: none;
+  width: 60px;
+  aspect-ratio: var(--ratio-cover);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--rule);
+  overflow: hidden;
+  background: var(--hold);
+}
+
+.shelf-cover > .shelf-image,
+.shelf-cover > .gen-cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.shelf-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.shelf-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+  min-width: 0;
+}
+
+.shelf-card h3 {
+  margin: 0;
+  font: 700 var(--text-base) / 1.25 var(--font-display);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.shelf-meta {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.shelf-actions {
+  flex: none;
+}
+
+.shelf-btn {
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
 .eyebrow {
   margin: 0 0 var(--space-2);
   color: var(--ink-2);
   font-size: var(--text-md);
 }
 
-.eyebrow[lang='ja'] {
+.eyebrow[lang="ja"] {
   font-family: var(--font-display);
 }
 
-/* ---------- continue-watching cards: 16:10 cover, scrim, title, progress, buttons ---------- */
+/* ---------- continue-watching cards: crisp 2:3 poster beside words, full-width action footer ---------- */
 
 .cw-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  gap: 20px;
-  margin-top: var(--space-5);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  align-items: stretch;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
 }
 
-.cw {
-  position: relative;
-  aspect-ratio: var(--ratio-hero);
-  overflow: hidden;
+.cw-item {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: 100%;
+}
+
+.cw-conflict {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font-size: var(--text-md);
+  color: var(--red);
+}
+
+.cw-conflict a {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* ---------- up next and resurfaced journal band ---------- */
+
+.watching-band {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  margin-top: var(--space-7);
+}
+
+.watching-band > section {
+  flex: 1 1 420px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.watching-band h2 {
+  margin: 0;
+}
+
+.upnext-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.upnext-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--paper);
+  border: 1px solid var(--rule);
   border-radius: var(--radius-lg);
+}
+
+.upnext-cover {
+  flex: none;
+  width: 68px;
+  aspect-ratio: var(--ratio-cover);
+  border-radius: var(--radius-sm);
+}
+
+.upnext-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.upnext-title {
+  font-weight: 700;
+  font-size: var(--text-base);
+  text-decoration: none;
+}
+
+.upnext-title:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.upnext-meta {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.upnext-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--rule-2);
+  border-radius: var(--radius-lg);
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  text-decoration: none;
+}
+
+.upnext-add:hover {
+  border-color: var(--ink-2);
+  color: var(--ink);
+}
+
+.resurface-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  text-decoration: none;
+  color: inherit;
+}
+
+.resurface-frame {
+  aspect-ratio: 16 / 6;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius);
   background: var(--frame);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.resurface-frame span {
   color: var(--on-image);
+  font-weight: 700;
+  font-size: var(--text-quote);
+  line-height: 1.4;
+  -webkit-text-stroke: 4px var(--subtitle-stroke);
+  paint-order: stroke fill;
+}
+
+.resurface-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.resurface-kind.is-scene {
+  color: var(--blue);
+}
+
+.resurface-kind.is-line {
+  color: var(--red);
+}
+
+.resurface-kind.is-character {
+  color: var(--ochre);
+}
+
+.resurface-kind.is-neutral {
+  color: var(--ink);
+}
+
+/* Watching now (DESIGN §5.1): a TintedHero card, balanced 2:3 cover beside words + full-width footer. */
+.cw {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  color: var(--ink);
+  overflow: clip;
+}
+
+.cw-main {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  align-items: start;
+  flex: 1;
+}
+
+.cw-cover {
+  display: block;
+  align-self: start;
+  aspect-ratio: var(--ratio-cover);
+  overflow: hidden;
+  border-radius: var(--radius);
+  border: 1px solid var(--rule);
+  background: var(--hold);
   box-shadow: var(--shade);
 }
 
-.cw-image {
-  position: absolute;
-  inset: 0;
+.cw-cover > .cw-image,
+.cw-cover > .gen-cover {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.cw-jp {
-  position: absolute;
-  top: 18px;
-  right: 18px;
-  max-height: calc(100% - 36px);
+@media (prefers-reduced-motion: no-preference) {
+  .cw-cover > .cw-image {
+    transition: transform var(--base) var(--ease);
+  }
+
+  .cw-cover:hover > .cw-image {
+    transform: scale(1.03);
+  }
+}
+
+/* Your last episode thought, beside the card when it has the room (DESIGN §6 Watching). */
+.cw-last {
+  display: none;
+  margin: 0;
+  padding-left: var(--space-5);
+  border-left: 1px solid var(--rule-2);
+}
+
+.cw-last-label {
+  margin-bottom: var(--space-2);
+  color: var(--ink);
+  opacity: 0.78;
+  font-size: var(--text-sm);
+}
+
+.cw-last blockquote {
+  display: -webkit-box;
+  margin: 0;
   overflow: hidden;
-  writing-mode: vertical-rl;
-  font: 600 16px var(--font-display);
-  letter-spacing: 0.14em;
-  opacity: 0.85;
+  font: 600 var(--text-quote) / var(--leading-serif) var(--font-display);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
 }
 
-.cw-over {
-  position: absolute;
-  inset: 0;
+@container (min-width: 780px) {
+  .cw-main {
+    grid-template-columns: 132px minmax(0, 1fr);
+    gap: var(--space-5);
+    padding: var(--space-5);
+  }
+
+  .cw.has-last .cw-main {
+    grid-template-columns: 132px minmax(0, 1fr) minmax(240px, 0.85fr);
+  }
+
+  .cw-last {
+    display: block;
+    align-self: center;
+  }
+
+  .cw h3 {
+    font-size: clamp(22px, 2.2vw, 28px);
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+}
+
+.cw-body {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  padding: var(--space-5);
-  background: linear-gradient(to top, var(--scrim), rgba(8, 8, 10, 0.1) 60%);
+  min-width: 0;
+  gap: 6px;
+}
+
+.cw-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink);
+  min-width: 0;
+}
+
+.cw-sub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.8;
 }
 
 .cw h3 {
-  margin: 0 0 6px;
-  padding-right: 40px;
-  font: 800 clamp(24px, 2.6vw, 32px) / 1.1 var(--font-display);
+  margin: 0;
+  font: 800 clamp(19px, 1.5vw, 23px) / 1.18 var(--font-display);
   text-wrap: balance;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.cw-title-link {
+  text-decoration: none;
+}
+
+.cw-title-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .cw-line {
-  margin: 0;
-  opacity: 0.85;
+  margin: 2px 0 0;
+  font-size: var(--text-sm);
+}
+
+.cw-togo {
+  font-weight: 700;
+}
+
+.cw-ticks {
+  display: flex;
+  gap: 3px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cw-ticks.is-dense {
+  gap: 2px;
+}
+
+.cw-ticks li {
+  flex: 1 1 0;
+  max-width: 14px;
+  height: 7px;
+  border-radius: 1px;
+  background: var(--rule-2);
+}
+
+.cw-ticks li.is-watched {
+  background: var(--tint);
 }
 
 .cw-progress {
-  height: 3px;
-  margin: 10px 0 14px;
-  background: rgba(255, 255, 255, 0.25);
+  height: 7px;
+  margin: 6px 0 0;
+  border-radius: 1px;
+  background: var(--rule-2);
+  overflow: hidden;
 }
 
 .cw-progress i {
   display: block;
   height: 100%;
-  background: var(--on-image);
+  background: var(--tint);
 }
 
-.cw .btn {
-  border-color: var(--on-image);
-  color: var(--on-image);
+.cw-progress i.is-started {
+  min-width: 8px;
 }
 
-.cw .btn-watch {
-  border-color: var(--red);
-  color: var(--on-accent);
+.cw-footer {
+  margin-top: auto;
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--rule);
+  background: light-dark(rgba(255, 255, 255, 0.28), rgba(0, 0, 0, 0.16));
+}
+
+.cw-footer .actions {
+  gap: var(--space-2);
+}
+
+.cw-footer .btn {
+  min-height: 40px;
+  padding: 7px 14px;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.cw-footer .cw-open {
+  margin-inline-start: auto;
+}
+
+/* Below 520px card width, keep Log + Watch evenly paired on row 1 and Open show flush-left below (never orphaned on the right). */
+@container (max-width: 519.98px) {
+  .cw-footer .btn:not(.cw-open) {
+    flex: 1 1 auto;
+  }
+
+  .cw-footer .cw-open {
+    margin-inline-start: 0;
+    flex: 1 1 100%;
+    justify-content: flex-start;
+    padding-inline: 2px;
+    min-height: 36px;
+  }
+}
+
+/* Below 400px card width, stack both action buttons full-width above Open show. */
+@container (max-width: 399.98px) {
+  .cw-footer .btn {
+    min-height: 44px;
+    white-space: normal;
+  }
+
+  .cw-footer .btn:not(.cw-open) {
+    flex: 1 1 100%;
+  }
+
+  .cw-footer .cw-open {
+    min-height: 44px;
+  }
 }
 
 /* ---------- the watch session ---------- */
@@ -137,7 +609,7 @@
 
 .panel-title {
   margin: 0;
-  font: 800 22px / 1.3 var(--font-display);
+  font: 800 var(--text-title) / var(--leading-title) var(--font-display);
 }
 
 .rate {
@@ -159,7 +631,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.rate button[aria-pressed='true'] {
+.rate button[aria-pressed="true"] {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--bg);
@@ -174,25 +646,48 @@
   font-size: var(--text-md);
 }
 
-/* Phones: the card grows to fit its words; the vertical title would cover them. */
+/* Phones: compact 2:3 cover beside title + full-width touch-friendly footer buttons. */
 @media (max-width: 600px) {
-  .cw {
-    aspect-ratio: auto;
-    min-height: 240px;
-  }
-
-  .cw-over {
-    position: relative;
-    min-height: 240px;
+  .cw-main {
+    grid-template-columns: 80px minmax(0, 1fr);
+    gap: var(--space-3);
     padding: var(--space-4);
   }
 
-  .cw-jp {
-    display: none;
+  .cw-footer {
+    padding: var(--space-3) var(--space-4);
   }
 
-  .cw h3 {
-    padding-right: 0;
+  .watching-filter .segments {
+    padding-inline: 2px;
+    padding-block-start: 2px;
+  }
+
+  /* Up next: cover and title on one line, the button full width below. */
+  .upnext-row {
+    flex-wrap: wrap;
+  }
+
+  .upnext-info {
+    flex-basis: calc(100% - 68px - var(--space-4));
+  }
+
+  .upnext-row > .btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .shelf-card {
+    flex-wrap: wrap;
+  }
+
+  .shelf-actions {
+    width: 100%;
+  }
+
+  .shelf-btn {
+    width: 100%;
+    min-height: 44px;
   }
 }
 
@@ -214,4 +709,9 @@
   .session-head .actions {
     justify-content: flex-start;
   }
+}
+
+/* After finishing an episode: the next one, or back to Watching. */
+.watch-next {
+  margin: var(--space-5) 0 0;
 }

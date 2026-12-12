@@ -17,6 +17,10 @@ export const SLOT = {
   card: 360,
   /** Show or character hero, Watching and the watch session */
   hero: 300,
+  /** Recap story visuals */
+  recap: 520,
+  /** Shareable PNG cards (1080px canvas) */
+  share: 540,
   /** Ranking rows and pickers' small covers */
   thumb: 112,
   /** Character chips, Notes covers, search results, the viewer's strip */

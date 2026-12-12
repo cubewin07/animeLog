@@ -51,16 +51,22 @@ Two families, loaded from Google Fonts with `display=swap`:
 
 | Role | Size / weight | Notes |
 |------|---------------|-------|
-| Page title (h1) | `--text-h1`, display 800, leading 1.06 | One per page. `text-wrap: balance` |
-| Section title (h2) | 24px, display 800 | 52px above, 16px below. An optional link on the right ("All 12") is UI 500, 15px, underlined |
-| Card name | 16px UI 700 on the library wall (two lines, clamped); 26px display 800 in a character nameplate | |
+| Page title (h1) | `--text-h1` (34px on a 390px phone → 64px at 1440px), display 800, leading 1.08 | One per page. `text-wrap: balance` |
+| Section title (h2) | `--text-h2` (22 → 30px), display 800, leading 1.25 | 52px above, 16px below. An optional link on the right ("All 12") is UI 500, 15px, underlined |
+| Card name | 16px UI 700 on the library wall (two lines, clamped); `--text-figure` display 800 in a character nameplate | |
+| Card, dialog and row title | `--text-title` (18 → 22px), display 800, leading 1.25 | |
+| Small numeral | `--text-figure` (22 → 28px), display 800 | Episode numbers, library stats, then/now scores |
 | Body | 16px UI 400, leading 1.6 | Inputs are 16px or larger everywhere |
 | Secondary | 13–15px UI, `--ink-2` | |
-| Quote / lesson | 20px display 600, leading 1.6, 3px red rule on the left | Max 60 characters per line |
-| Stat number | 30px display 800 over a 14px label | |
+| Quote / lesson | `--text-quote` (18 → 22px) display 600, leading 1.7 (`--leading-serif`), 3px red rule on the left | Max 60 characters per line |
+| Stat number | `--text-stat` (26 → 36px) display 800 over a 14px label | |
 | Ranking numeral | 44px display 800, tabular numbers, right-aligned | 60px for a character top three; 28–36px on phones. Rank 1 is red |
 | Subtitle on a line card | UI 700, `clamp(15px, 1.7vw, 19px)`, white, 4px `--subtitle-stroke` with `paint-order: stroke fill` | Mimics anime subtitles |
 
+- Display sizes are fluid between a 390px phone and a 1440px screen and stop there; UI sizes (12, 13, 15, 16, 17px) stay fixed. Never set a display size in px by hand: use a token.
+- Running text gets `text-wrap: pretty`, headings `balance`. Japanese text (`lang="ja"`) gets `palt` and `word-break: auto-phrase`.
+- Meta lines ("Season 1 · 10/10 · 24 August 2026") go through `tidyMeta`: short parts never break inside and a line never starts with the dot. Scores read `9/10`.
+- Stroke thinning (`-webkit-font-smoothing: antialiased`) is for dark mode only, so small grey text keeps its weight on light paper.
 - Sentence case everywhere. No all-caps labels and no letter-spaced eyebrows.
 - Numbers that change or line up (progress, timestamps, counts, ranks) use `font-variant-numeric: tabular-nums`.
 

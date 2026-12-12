@@ -5,7 +5,7 @@ export const PLACES = [
   { label: 'Characters', to: '/characters', owns: ['/characters', '/character/'] },
   { label: 'Gallery', to: '/gallery', owns: ['/gallery'] },
   { label: 'Favorites', to: '/favorites', owns: ['/favorites'] },
-  { label: 'Notes', to: '/notes', owns: ['/notes'] },
+  { label: 'Journal', to: '/journal', owns: ['/journal'] },
 ] as const;
 
 export type PlaceLabel = (typeof PLACES)[number]['label'];

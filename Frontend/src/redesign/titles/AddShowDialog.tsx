@@ -6,8 +6,10 @@ import type { AnimeLookup, Series } from '../api/types';
 import { useApi } from '../data/useApi';
 import { Dialog } from '../ui/Dialog';
 import { Dropzone } from '../ui/Dropzone';
+import { GeneratedCover } from '../ui/GeneratedCover';
+import { StatusDot } from '../ui/StatusDot';
 import { useToast } from '../ui/Toast';
-import { GenrePicker, ReleaseFields } from './fields';
+import { GenrePicker } from './fields';
 import { MalSearch } from './MalSearch';
 import { coverId, idsForNames, refreshTitles, type CoverChoice } from './save';
 import {
@@ -15,6 +17,8 @@ import {
   newRelease,
   releaseFromLookup,
   releaseInput,
+  withStatus,
+  type AnimeStatus,
   type ReleaseDraft,
   type ReleaseErrors,
   type ReleaseType,
@@ -32,6 +36,16 @@ interface ShowDraft {
 }
 
 const EMPTY: ShowDraft = { title: '', japaneseTitle: '', romajiTitle: '', genres: [], studios: [] };
+
+const ADD_STATUSES: { value: AnimeStatus; label: string }[] = [
+  { value: 'WATCHING', label: 'Watching' },
+  { value: 'PLAN_TO_WATCH', label: 'Plan to watch' },
+  { value: 'COMPLETED', label: 'Finished' },
+  { value: 'ON_HOLD', label: 'On hold' },
+  { value: 'DROPPED', label: 'Dropped' },
+];
+
+const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
 /**
  * + Add show: find it on MyAnimeList (or fill it in yourself), check the details,
@@ -156,7 +170,7 @@ export function AddShowDialog({ onClose }: { onClose: () => void }) {
               Cancel
             </button>
             <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void save()}>
-              {saving ? 'Saving…' : 'Add show'}
+              {saving ? 'Saving…' : show.title.trim() ? `Add ${show.title.trim()}` : 'Add show'}
             </button>
           </>
         )
@@ -219,7 +233,121 @@ export function AddShowDialog({ onClose }: { onClose: () => void }) {
                 A movie
               </button>
             </div>
-            <ReleaseFields draft={release} errors={errors} onChange={setRelease} />
+            <div className="title-fields">
+              <div className={`title-grid ${release.type === 'season' ? 'is-season' : ''}`}>
+                <div className="title-field">
+                  <label className="label" htmlFor="add-release-title">
+                    {release.type === 'season' ? 'Season name' : 'Movie name'}
+                  </label>
+                  <input
+                    id="add-release-title"
+                    className="field"
+                    value={release.title}
+                    aria-invalid={Boolean(errors.title)}
+                    onChange={(event) => setRelease({ ...release, title: event.target.value })}
+                  />
+                  {errors.title && <p className="field-error">{errors.title}</p>}
+                </div>
+                {release.type === 'season' && (
+                  <div className="title-field">
+                    <label className="label" htmlFor="add-release-number">
+                      Season no.
+                    </label>
+                    <input
+                      id="add-release-number"
+                      className="field num"
+                      inputMode="numeric"
+                      value={release.number}
+                      aria-invalid={Boolean(errors.number)}
+                      onChange={(event) => setRelease({ ...release, number: event.target.value })}
+                    />
+                    {errors.number && <p className="field-error">{errors.number}</p>}
+                  </div>
+                )}
+              </div>
+
+              <fieldset className="status-fieldset">
+                <legend className="label">Status</legend>
+                <div className="status-grid">
+                  {ADD_STATUSES.map((item) => (
+                    <button
+                      key={item.value}
+                      type="button"
+                      className="status-choice"
+                      aria-pressed={release.status === item.value}
+                      onClick={() => setRelease(withStatus(release, item.value))}
+                    >
+                      <StatusDot status={item.value} label={item.label} />
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+
+              {release.status === 'PLAN_TO_WATCH' && (
+                <p className="dim title-hint">Plan to watch puts it in Up next on Watching.</p>
+              )}
+
+              <div className="title-grid is-two">
+                {release.status !== 'PLAN_TO_WATCH' && release.status !== 'COMPLETED' && (
+                  <div className="title-field">
+                    <label className="label" htmlFor="add-release-progress">
+                      {release.status === 'WATCHING'
+                        ? release.type === 'season'
+                          ? 'Current episode'
+                          : 'Minutes watched'
+                        : release.type === 'season'
+                          ? 'Episodes watched'
+                          : 'Minutes watched'}
+                    </label>
+                    <input
+                      id="add-release-progress"
+                      className="field num"
+                      inputMode="numeric"
+                      value={release.progress}
+                      aria-invalid={Boolean(errors.progress)}
+                      onChange={(event) => setRelease({ ...release, progress: event.target.value })}
+                    />
+                    {errors.progress && <p className="field-error">{errors.progress}</p>}
+                  </div>
+                )}
+                <div className="title-field">
+                  <label className="label" htmlFor="add-release-total">
+                    {release.type === 'season' ? 'Episodes in all' : 'Minutes in all'}
+                  </label>
+                  <input
+                    id="add-release-total"
+                    className="field num"
+                    inputMode="numeric"
+                    placeholder="Not known yet"
+                    value={release.total}
+                    aria-invalid={Boolean(errors.total)}
+                    onChange={(event) => setRelease({ ...release, total: event.target.value })}
+                  />
+                  {errors.total && <p className="field-error">{errors.total}</p>}
+                </div>
+              </div>
+
+              {release.status === 'COMPLETED' && (
+                <fieldset className="status-fieldset">
+                  <legend className="label">Your score (optional)</legend>
+                  <div className="score-grid" role="group" aria-label="Score">
+                    {SCORES.map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        className="score-choice num"
+                        aria-pressed={release.rating === String(n)}
+                        onClick={() =>
+                          setRelease({ ...release, rating: release.rating === String(n) ? '' : String(n) })
+                        }
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+            </div>
 
             {errors.save && (
               <p className="field-error" role="alert">
@@ -231,12 +359,17 @@ export function AddShowDialog({ onClose }: { onClose: () => void }) {
           <div>
             <span className="label">Cover</span>
             <div className="show-card">
-              <span
-                className={`show-card-cover ${coverUrl ? 'im' : 'hold'}`}
-                style={coverUrl ? { backgroundImage: `url(${coverUrl})` } : undefined}
-              >
-                {!coverUrl && 'No cover yet'}
-              </span>
+              {coverUrl ? (
+                <span className="show-card-cover im" style={{ backgroundImage: `url(${coverUrl})` }} />
+              ) : (
+                <GeneratedCover
+                  title={show.title.trim() || 'Show name'}
+                  japaneseTitle={show.japaneseTitle}
+                  slot="wall"
+                  className="show-card-cover"
+                  decorative
+                />
+              )}
               <b className="show-card-name">{show.title.trim() || 'Show name'}</b>
               <span className="show-card-line">
                 {release.title.trim() || (release.type === 'movie' ? 'Movie' : 'Season')}

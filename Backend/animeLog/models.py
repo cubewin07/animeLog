@@ -715,6 +715,11 @@ class WatchSession(models.Model):
         help_text="Score for this episode (1-10), asked when you finish",
     )
     thought = models.TextField(blank=True, default="", help_text="One thought after the episode")
+    progress_before = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="Release progress (episodes or minutes) before this session moved it, so unlog can restore it",
+    )
     source = models.CharField(
         max_length=16,
         choices=CaptureSource.choices,

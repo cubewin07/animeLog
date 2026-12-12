@@ -1,10 +1,20 @@
-/* A ranking with its views: sidebar on the left, the ranked rows on the right (DESIGN §6). */
+/* A ranking (DESIGN §6): its views on the left, the ranked rows in the middle, the shelf of
+   what isn't ranked yet on the right, always in reach while you drag. */
 
 .board {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  gap: var(--space-7);
+  grid-template-columns: 220px minmax(0, 1fr) minmax(280px, 340px);
+  align-items: start;
+  gap: var(--space-6);
   margin-top: var(--space-5);
+}
+
+.board-shelf {
+  position: sticky;
+  top: calc(var(--topbar) + var(--space-4));
+  max-height: calc(100vh - var(--topbar) - var(--space-6));
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .board-side {
@@ -74,20 +84,52 @@
   min-width: 220px;
 }
 
-.board-placing {
-  color: var(--red);
+/* Laptops: the views become a row of links above, so the ranking and the shelf keep the room. */
+@media (max-width: 1199px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: var(--space-5);
+  }
+
+  .board-side {
+    grid-column: 1 / -1;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .board-side h3 {
+    margin: 0 4px 0 12px;
+  }
+
+  .board-side a,
+  .board-new {
+    border-left: 0;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+  }
 }
 
-.board-thumb {
-  width: 56px;
-  aspect-ratio: var(--ratio-cover);
-  border-radius: var(--radius-sm);
-}
-
+/* Phones: the shelf is a strip above the ranking. */
 @media (max-width: 820px) {
   .board {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
+  }
+
+  .board-shelf {
+    position: static;
+    order: 1;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .board-main {
+    order: 2;
+  }
+
+  .board-side {
+    flex-wrap: nowrap;
   }
 
   .board-side {
@@ -108,5 +150,12 @@
     border-left: 0;
     border-bottom: 2px solid transparent;
     white-space: nowrap;
+  }
+}
+
+/* On a phone an empty shelf is just in the way. */
+@media (max-width: 820px) {
+  .board-shelf:has(.shelf > .empty) {
+    display: none;
   }
 }

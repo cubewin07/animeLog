@@ -37,6 +37,7 @@ export function computeProgression(
   const achievements = computeAchievements({
     ...input,
     activityEvents: input.activityList,
+    momentCounts: input.momentCounts,
     streak,
   });
 
