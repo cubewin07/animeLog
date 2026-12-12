@@ -117,11 +117,13 @@
 
 .rank-text small {
   display: block;
+  max-width: var(--measure);
   color: var(--ink-2);
   font-size: var(--text-sm);
 }
 
 .rank-why {
+  max-width: var(--measure);
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;

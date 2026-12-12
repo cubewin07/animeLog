@@ -1,5 +1,8 @@
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import type { RankKindSlug } from '../api/types';
+import { paths } from '../api/endpoints';
+import type { RankKindSlug, RankTarget, Series } from '../api/types';
+import { rankingLine } from '../data/library';
+import { useApi } from '../data/useApi';
 import { RankingBoard } from '../rankings/RankingBoard';
 
 const KINDS: { slug: RankKindSlug; label: string }[] = [
@@ -14,7 +17,14 @@ export function FavoritesPage() {
   const { kind = 'anime' } = useParams();
   const navigate = useNavigate();
   const current = KINDS.find((k) => k.slug === kind);
+  const shows = useApi<Series[]>(paths.series());
   if (!current) return <Navigate to="/favorites/anime" replace />;
+
+  // Anime rows carry your score, genres and length, so deciding an order needs no second tab.
+  const showLine = (target: RankTarget) => {
+    const show = target.type === 'series' ? shows.data?.find((s) => s.id === target.id) : undefined;
+    return show ? <small className="rank-facts">{rankingLine(show)}</small> : null;
+  };
 
   return (
     <main className="page">
@@ -33,7 +43,11 @@ export function FavoritesPage() {
           ))}
         </div>
       </div>
-      <RankingBoard key={current.slug} kind={current.slug} />
+      <RankingBoard
+        key={current.slug}
+        kind={current.slug}
+        detail={current.slug === 'anime' ? showLine : undefined}
+      />
     </main>
   );
 }

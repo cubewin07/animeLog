@@ -297,3 +297,14 @@ test.describe('on a phone, for fingers', () => {
     await page.keyboard.press('Escape');
   });
 });
+
+test('a ranked show says your score and its genres, to help you order it', async ({ page, journal }) => {
+  const show = await journal.show({ title: 'Mushishi', genres: ['Mystery'], season: { total: 26, rating: 9 } });
+  await journal.rank('anime', { type: 'series', id: show.id });
+
+  await page.goto('/favorites');
+  const row = page.locator('.ranking .rank-row', { hasText: 'Mushishi' });
+  await expect(row).toContainText('9/10');
+  await expect(row).toContainText('Mystery');
+  await expect(row).toContainText('26 episodes');
+});

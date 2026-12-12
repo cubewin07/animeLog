@@ -264,3 +264,16 @@ export function seasonLine(series: Series): string {
   if (total) parts.push(plural(total, 'episode'));
   return parts.join(' · ') || 'Nothing added yet';
 }
+
+/** A ranked show's line, to help you order it: "9/10 · Fantasy · Drama · 28 episodes". */
+export function rankingLine(series: Series): string {
+  const score = showScore(series);
+  const { total } = episodeCounts(series);
+  return [
+    score !== null ? `${score}/10` : '',
+    ...series.genres.slice(0, 3).map((g) => g.name),
+    total ? plural(total, 'episode') : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}

@@ -3,6 +3,7 @@ import type { Movie, Season, Series } from '../api/types';
 import {
   coverOf,
   episodeLine,
+  rankingLine,
   filterAndSortShows,
   inProgress,
   lastWatchedAt,
@@ -88,6 +89,16 @@ describe('library helpers', () => {
     expect(nextEpisode(season({ progress: 14 }))).toBe(15);
     expect(nextEpisode(season({ progress: 28 }))).toBeNull();
     expect(nextEpisode(season({ progress: 3, total_episodes: null }))).toBe(4);
+  });
+
+  it('sums up a show for its ranking row: your score, genres, episodes', () => {
+    const show = series();
+    expect(rankingLine({ ...show, genres: [{ id: 1, name: 'Fantasy' }, { id: 2, name: 'Drama' }] })).toBe(
+      'Fantasy · Drama · 28 episodes'
+    );
+    expect(rankingLine({ ...show, genres: [], seasons: [{ ...show.seasons[0], rating: 9 }] })).toBe(
+      '9/10 · 28 episodes'
+    );
   });
 
   it('says how far you are, counting what you watched', () => {
