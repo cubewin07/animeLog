@@ -45,7 +45,7 @@ export function Shelf({ items, drag, onAddToEnd, busy = false, title = 'Not rank
                     type="button"
                     className="btn btn-quiet shelf-add"
                     disabled={busy}
-                    aria-label={`Add ${target.title} to the end`}
+                    aria-label={`Add to the end: ${target.title}`}
                     onClick={() => onAddToEnd(target)}
                   >
                     Add to the end
