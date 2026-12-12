@@ -14,6 +14,127 @@
   font-size: var(--text-md);
 }
 
+.watching-filter {
+  margin-top: var(--space-4);
+  border-bottom: 1px solid var(--rule);
+}
+
+.watching-filter .segments {
+  gap: 20px;
+}
+
+.watching-tab-count {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.watching-section {
+  margin-top: var(--space-7);
+}
+
+.watching-section.is-first {
+  margin-top: var(--space-5);
+}
+
+.watching-section-head h2 {
+  margin: 0 0 var(--space-4);
+}
+
+.watching-count {
+  font: 500 var(--text-md) var(--font-ui);
+  color: var(--ink-2);
+  margin-inline-start: 6px;
+}
+
+.watching-section-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+/* ---------- compact status shelves (All episodes watched, On hold, Finished, Dropped) ---------- */
+
+.shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  align-items: stretch;
+  gap: var(--space-3);
+}
+
+.shelf-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+}
+
+.shelf-cover {
+  flex: none;
+  width: 60px;
+  aspect-ratio: var(--ratio-cover);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--rule);
+  overflow: hidden;
+  background: var(--hold);
+}
+
+.shelf-cover > .shelf-image,
+.shelf-cover > .gen-cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.shelf-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.shelf-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+  min-width: 0;
+}
+
+.shelf-card h3 {
+  margin: 0;
+  font: 700 var(--text-base) / 1.25 var(--font-display);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.shelf-meta {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.shelf-actions {
+  flex: none;
+}
+
+.shelf-btn {
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
 .eyebrow {
   margin: 0 0 var(--space-2);
   color: var(--ink-2);
@@ -525,6 +646,19 @@
   }
 
   .upnext-row > .btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .shelf-card {
+    flex-wrap: wrap;
+  }
+
+  .shelf-actions {
+    width: 100%;
+  }
+
+  .shelf-btn {
     width: 100%;
     min-height: 44px;
   }

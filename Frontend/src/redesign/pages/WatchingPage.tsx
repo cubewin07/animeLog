@@ -11,6 +11,7 @@ import type {
   WatchSession,
 } from "../api/types";
 import {
+  COMPLETED,
   WATCHING,
   coverOf,
   episodeLine,
@@ -26,6 +27,8 @@ import { useLogEpisode, useStartWatching } from "../data/sessions";
 import { invalidate } from "../data/store";
 import { useApi } from "../data/useApi";
 import {
+  DROPPED,
+  ON_HOLD,
   countPlanned,
   daysAgoIso,
   episodeTicks,
@@ -34,11 +37,13 @@ import {
   journalKindLabel,
   pickJournalEntry,
   releaseSubtitle,
+  releasesByStatus,
   toGoLine,
   lastThought,
   todayIsoDate,
   upNext,
   upNextMeta,
+  watchingGroups,
   weeklySummary,
 } from "../data/watching";
 import { useMomentOpener } from "../moments/useMomentOpener";
@@ -413,7 +418,175 @@ function MomentsLately() {
   );
 }
 
-/** Watching: shows in progress as large cover cards, Up next & journal resurface, then recent moments. */
+type WatchingSectionFilter =
+  | "all"
+  | "active"
+  | "just_started"
+  | "all_watched"
+  | "on_hold"
+  | "finished"
+  | "dropped";
+
+const DEFAULT_SECTION_LIMIT = 6;
+
+function shelfMetaLine(release: Release, kind: "all_watched" | "on_hold" | "finished" | "dropped"): string {
+  const item = releaseOf(release);
+  const parts: string[] = [];
+  if (kind === "finished") {
+    if (item.rating != null) parts.push(`${item.rating}/10`);
+    if (release.type === "season" && release.season.total_episodes) {
+      parts.push(`${release.season.total_episodes} episodes`);
+    } else if (release.type === "movie") {
+      parts.push("Movie");
+    }
+    return parts.join(" · ") || "Finished";
+  }
+  const ep = episodeLine(release);
+  if (ep) parts.push(ep);
+  if (item.rating != null) parts.push(`${item.rating}/10`);
+  return parts.join(" · ");
+}
+
+function StatusShelfSection({
+  title,
+  count,
+  releases,
+  kind,
+  libraryStatus,
+  showAll,
+  busyKey,
+  onAction,
+}: {
+  title: string;
+  count: number;
+  releases: readonly Release[];
+  kind: "all_watched" | "on_hold" | "finished" | "dropped";
+  libraryStatus?: string;
+  showAll: boolean;
+  busyKey: string | null;
+  onAction?: (release: Release) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  if (releases.length === 0) return null;
+
+  const isExpanded = showAll || expanded;
+  const visible = isExpanded ? releases : releases.slice(0, DEFAULT_SECTION_LIMIT);
+  const hasMore = !showAll && releases.length > DEFAULT_SECTION_LIMIT;
+
+  const statusToken =
+    kind === "all_watched"
+      ? "WATCHING"
+      : kind === "on_hold"
+        ? "ON_HOLD"
+        : kind === "finished"
+          ? "COMPLETED"
+          : "DROPPED";
+  const statusLabel =
+    kind === "all_watched"
+      ? "All watched"
+      : kind === "on_hold"
+        ? "On hold"
+        : kind === "finished"
+          ? "Finished"
+          : "Dropped";
+
+  const actionLabel =
+    kind === "all_watched"
+      ? "Mark finished"
+      : kind === "on_hold"
+        ? "Resume"
+        : kind === "dropped"
+          ? "Pick back up"
+          : null;
+
+  const busyLabel =
+    kind === "all_watched" ? "Finishing…" : "Moving…";
+
+  return (
+    <section className="watching-section">
+      <div className="watching-section-head">
+        <h2>
+          <span>
+            {title} <span className="watching-count num">{count}</span>
+          </span>
+          <span className="watching-section-links">
+            {hasMore && (
+              <button
+                type="button"
+                className="link"
+                onClick={() => setExpanded((prev) => !prev)}
+              >
+                {expanded ? "Show fewer" : `Show all ${count}`}
+              </button>
+            )}
+            {libraryStatus && (
+              <Link to={`/library?status=${libraryStatus}`}>View in Library</Link>
+            )}
+          </span>
+        </h2>
+      </div>
+      <div className="shelf-grid">
+        {visible.map((release) => {
+          const key = releaseKey(release);
+          const cover = coverOf(release.series, release);
+          const subtitle = releaseSubtitle(release);
+          const isBusy = busyKey === key;
+          return (
+            <article key={key} className="shelf-card">
+              <Link
+                className="shelf-cover"
+                to={`/show/${release.series.id}`}
+                tabIndex={-1}
+                aria-hidden="true"
+              >
+                {cover ? (
+                  <span className="shelf-image im" style={bg(sized(cover, SLOT.small))} />
+                ) : (
+                  <GeneratedCover
+                    title={release.series.title}
+                    japaneseTitle={release.series.japanese_title}
+                    slot="compact"
+                    decorative
+                  />
+                )}
+              </Link>
+              <div className="shelf-body">
+                <p className="shelf-status">
+                  <StatusDot status={statusToken} label={statusLabel} />
+                  {subtitle && (
+                    <span className="cw-sub" title={subtitle}>
+                      · {subtitle}
+                    </span>
+                  )}
+                </p>
+                <h3 title={release.series.title}>
+                  <Link className="cw-title-link" to={`/show/${release.series.id}`}>
+                    {release.series.title}
+                  </Link>
+                </h3>
+                <p className="shelf-meta num">{tidyMeta(shelfMetaLine(release, kind))}</p>
+              </div>
+              {actionLabel && onAction && (
+                <div className="shelf-actions">
+                  <button
+                    type="button"
+                    className="btn shelf-btn"
+                    disabled={isBusy}
+                    onClick={() => onAction(release)}
+                  >
+                    {isBusy ? busyLabel : actionLabel}
+                  </button>
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** Watching: grouped by watch stage and status, with Up next, journal resurface, and recent moments. */
 export function WatchingPage() {
   const shows = useApi<Series[]>(paths.series());
   const { data: session } = useApi<WatchSession | null>(paths.currentSession());
@@ -422,12 +595,56 @@ export function WatchingPage() {
   const moments = useApi<Moment[]>(paths.moments());
   const { log, logging } = useLogEpisode();
   const opener = useMomentOpener();
+  const toast = useToast();
   const [logged, setLogged] = useState<LoggedSession | null>(null);
   const [conflict, setConflict] = useState<CardConflict | null>(null);
+  const [sectionFilter, setSectionFilter] = useState<WatchingSectionFilter>("all");
+  const [expandedActive, setExpandedActive] = useState(false);
+  const [expandedJustStarted, setExpandedJustStarted] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+
   const summary = weeklySummary({
     activity: activity.data,
     moments: moments.data,
   });
+
+  const seriesList = shows.data ?? [];
+  const groups = useMemo(
+    () => watchingGroups(seriesList, session),
+    [seriesList, session],
+  );
+  const onHold = useMemo(() => releasesByStatus(seriesList, ON_HOLD), [seriesList]);
+  const finished = useMemo(() => releasesByStatus(seriesList, COMPLETED), [seriesList]);
+  const dropped = useMemo(() => releasesByStatus(seriesList, DROPPED), [seriesList]);
+
+  const filterTabs: { key: WatchingSectionFilter; label: string; count?: number }[] = useMemo(() => {
+    const tabs: { key: WatchingSectionFilter; label: string; count?: number }[] = [
+      { key: "all", label: "All" },
+    ];
+    if (groups.active.length > 0) {
+      tabs.push({ key: "active", label: "Watching now", count: groups.active.length });
+    }
+    if (groups.justStarted.length > 0) {
+      tabs.push({ key: "just_started", label: "Just started", count: groups.justStarted.length });
+    }
+    if (groups.allWatched.length > 0) {
+      tabs.push({ key: "all_watched", label: "All watched", count: groups.allWatched.length });
+    }
+    if (onHold.length > 0) {
+      tabs.push({ key: "on_hold", label: "On hold", count: onHold.length });
+    }
+    if (finished.length > 0) {
+      tabs.push({ key: "finished", label: "Finished", count: finished.length });
+    }
+    if (dropped.length > 0) {
+      tabs.push({ key: "dropped", label: "Dropped", count: dropped.length });
+    }
+    return tabs;
+  }, [groups, onHold.length, finished.length, dropped.length]);
+
+  const effectiveFilter = filterTabs.some((t) => t.key === sectionFilter)
+    ? sectionFilter
+    : "all";
 
   const logRelease = async (release: Release) => {
     const key = releaseKey(release);
@@ -444,62 +661,298 @@ export function WatchingPage() {
     if (result) setLogged(result);
   };
 
+  const updateReleaseStatus = async (
+    release: Release,
+    nextStatus: string,
+    extra: Record<string, string> = {},
+    toastMessage: string,
+  ) => {
+    const key = releaseKey(release);
+    setBusyKey(key);
+    try {
+      await api.releases.update(release.type, releaseOf(release).id, {
+        status: nextStatus,
+        ...extra,
+      });
+      await invalidate("/series/", "/search/");
+      toast(toastMessage);
+    } catch (error) {
+      toast(describeError(error));
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const renderContinueCards = (releases: readonly Release[]) => (
+    <div className="cw-grid">
+      {releases.map((release) => {
+        const key = releaseKey(release);
+        const barSession = matchesLogged(release, logged) ? logged : null;
+        return (
+          <ContinueCard
+            key={key}
+            release={release}
+            session={session}
+            logged={barSession}
+            conflict={conflict?.key === key ? conflict : null}
+            logging={logging}
+            onLog={() => void logRelease(release)}
+            onUndone={() => setLogged(null)}
+            onDismissBar={() => setLogged(null)}
+            onAddMoment={(kind) => {
+              if (!barSession) return;
+              opener.create({
+                kind,
+                series: barSession.series,
+                seriesTitle: barSession.series_title,
+                season: barSession.season,
+                movie: barSession.movie,
+                episode: barSession.episode_number,
+              });
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+
+  const visibleActive =
+    effectiveFilter === "active" || expandedActive
+      ? groups.active
+      : groups.active.slice(0, DEFAULT_SECTION_LIMIT);
+
+  const visibleJustStarted =
+    effectiveFilter === "just_started" || expandedJustStarted
+      ? groups.justStarted
+      : groups.justStarted.slice(0, DEFAULT_SECTION_LIMIT);
+
+  const showSection = (key: WatchingSectionFilter) =>
+    effectiveFilter === "all" || effectiveFilter === key;
+
   return (
     <main className="page">
       <header className="watching-head">
         <h1>Watching</h1>
         {summary && <p className="watching-summary">{summary}</p>}
       </header>
-      <Async
-        resource={shows}
-        empty={
-          <>
-            Nothing in progress yet. Start one from Up next, or{" "}
-            <Link to="/library?add=1">+ Add a show</Link>.
-          </>
-        }
-        isEmpty={(list) => inProgress(list).length === 0}
-      >
-        {(list) => (
-          <div className="cw-grid">
-            {inProgress(list).map((release) => {
-              const key = releaseKey(release);
-              const barSession = matchesLogged(release, logged) ? logged : null;
-              return (
-                <ContinueCard
-                  key={key}
-                  release={release}
-                  session={session}
-                  logged={barSession}
-                  conflict={conflict?.key === key ? conflict : null}
-                  logging={logging}
-                  onLog={() => void logRelease(release)}
-                  onUndone={() => setLogged(null)}
-                  onDismissBar={() => setLogged(null)}
-                  onAddMoment={(kind) => {
-                    if (!barSession) return;
-                    opener.create({
-                      kind,
-                      series: barSession.series,
-                      seriesTitle: barSession.series_title,
-                      season: barSession.season,
-                      movie: barSession.movie,
-                      episode: barSession.episode_number,
-                    });
-                  }}
-                />
-              );
-            })}
+
+      {filterTabs.length > 2 && (
+        <nav className="watching-filter" aria-label="Filter watching sections">
+          <div className="segments">
+            {filterTabs.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                aria-pressed={effectiveFilter === tab.key}
+                onClick={() => setSectionFilter(tab.key)}
+              >
+                {tab.label}
+                {tab.count != null && (
+                  <span className="watching-tab-count num"> {tab.count}</span>
+                )}
+              </button>
+            ))}
           </div>
-        )}
-      </Async>
-      <div className="watching-band">
-        <UpNext seriesList={shows.data ?? []} />
-        <FromYourJournal
-          currentSeriesId={inProgress(shows.data ?? [])[0]?.series.id ?? null}
+        </nav>
+      )}
+
+      {effectiveFilter === "all" && (
+        <Async
+          resource={shows}
+          empty={
+            <>
+              Nothing in progress yet. Start one from Up next, or{" "}
+              <Link to="/library?add=1">+ Add a show</Link>.
+            </>
+          }
+          isEmpty={(list) => inProgress(list).length === 0}
+        >
+          {() => (
+            <>
+              {groups.active.length > 0 && (
+                <section className="watching-section is-first">
+                  {(groups.justStarted.length > 0 || groups.allWatched.length > 0) && (
+                    <div className="watching-section-head">
+                      <h2>
+                        <span>
+                          Watching now{" "}
+                          <span className="watching-count num">
+                            {groups.active.length}
+                          </span>
+                        </span>
+                        {groups.active.length > DEFAULT_SECTION_LIMIT && (
+                          <button
+                            type="button"
+                            className="link"
+                            onClick={() => setExpandedActive((prev) => !prev)}
+                          >
+                            {expandedActive
+                              ? "Show fewer"
+                              : `Show all ${groups.active.length}`}
+                          </button>
+                        )}
+                      </h2>
+                    </div>
+                  )}
+                  {renderContinueCards(visibleActive)}
+                </section>
+              )}
+
+              {groups.justStarted.length > 0 && (
+                <section
+                  className={
+                    groups.active.length === 0
+                      ? "watching-section is-first"
+                      : "watching-section"
+                  }
+                >
+                  {(groups.active.length > 0 || groups.allWatched.length > 0) && (
+                    <div className="watching-section-head">
+                      <h2>
+                        <span>
+                          Just started{" "}
+                          <span className="watching-count num">
+                            {groups.justStarted.length}
+                          </span>
+                        </span>
+                        {groups.justStarted.length > DEFAULT_SECTION_LIMIT && (
+                          <button
+                            type="button"
+                            className="link"
+                            onClick={() =>
+                              setExpandedJustStarted((prev) => !prev)
+                            }
+                          >
+                            {expandedJustStarted
+                              ? "Show fewer"
+                              : `Show all ${groups.justStarted.length}`}
+                          </button>
+                        )}
+                      </h2>
+                    </div>
+                  )}
+                  {renderContinueCards(visibleJustStarted)}
+                </section>
+              )}
+
+              <StatusShelfSection
+                title="All episodes watched"
+                count={groups.allWatched.length}
+                releases={groups.allWatched}
+                kind="all_watched"
+                showAll={false}
+                busyKey={busyKey}
+                onAction={(release) =>
+                  void updateReleaseStatus(
+                    release,
+                    COMPLETED,
+                    { finish_date: todayIsoDate() },
+                    `Marked ${releaseName(release)} as finished`,
+                  )
+                }
+              />
+            </>
+          )}
+        </Async>
+      )}
+
+      {effectiveFilter === "active" && groups.active.length > 0 && (
+        <section className="watching-section is-first">
+          {renderContinueCards(groups.active)}
+        </section>
+      )}
+
+      {effectiveFilter === "just_started" && groups.justStarted.length > 0 && (
+        <section className="watching-section is-first">
+          {renderContinueCards(groups.justStarted)}
+        </section>
+      )}
+
+      {effectiveFilter === "all_watched" && (
+        <StatusShelfSection
+          title="All episodes watched"
+          count={groups.allWatched.length}
+          releases={groups.allWatched}
+          kind="all_watched"
+          showAll
+          busyKey={busyKey}
+          onAction={(release) =>
+            void updateReleaseStatus(
+              release,
+              COMPLETED,
+              { finish_date: todayIsoDate() },
+              `Marked ${releaseName(release)} as finished`,
+            )
+          }
         />
-      </div>
-      <MomentsLately />
+      )}
+
+      {effectiveFilter === "all" && (
+        <div className="watching-band">
+          <UpNext seriesList={seriesList} />
+          <FromYourJournal
+            currentSeriesId={
+              groups.active[0]?.series.id ??
+              groups.justStarted[0]?.series.id ??
+              null
+            }
+          />
+        </div>
+      )}
+
+      {showSection("on_hold") && (
+        <StatusShelfSection
+          title="On hold"
+          count={onHold.length}
+          releases={onHold}
+          kind="on_hold"
+          libraryStatus="on_hold"
+          showAll={effectiveFilter === "on_hold"}
+          busyKey={busyKey}
+          onAction={(release) =>
+            void updateReleaseStatus(
+              release,
+              WATCHING,
+              {},
+              `Moved ${releaseName(release)} to Watching`,
+            )
+          }
+        />
+      )}
+
+      {showSection("finished") && (
+        <StatusShelfSection
+          title="Recently finished"
+          count={finished.length}
+          releases={finished}
+          kind="finished"
+          libraryStatus="finished"
+          showAll={effectiveFilter === "finished"}
+          busyKey={busyKey}
+        />
+      )}
+
+      {showSection("dropped") && (
+        <StatusShelfSection
+          title="Dropped"
+          count={dropped.length}
+          releases={dropped}
+          kind="dropped"
+          libraryStatus="dropped"
+          showAll={effectiveFilter === "dropped"}
+          busyKey={busyKey}
+          onAction={(release) =>
+            void updateReleaseStatus(
+              release,
+              WATCHING,
+              {},
+              `Moved ${releaseName(release)} to Watching`,
+            )
+          }
+        />
+      )}
+
+      {effectiveFilter === "all" && <MomentsLately />}
       {opener.element}
     </main>
   );
