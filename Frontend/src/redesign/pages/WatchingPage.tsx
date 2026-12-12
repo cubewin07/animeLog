@@ -33,6 +33,7 @@ import {
   journalAttribution,
   journalKindLabel,
   pickJournalEntry,
+  releaseSubtitle,
   toGoLine,
   lastThought,
   todayIsoDate,
@@ -108,6 +109,8 @@ function ContinueCard({
   const ticks = episodeTicks(release);
   const toGo = toGoLine(release);
   const last = lastThought(release);
+  const subtitle = releaseSubtitle(release);
+  const progress = progressOf(release);
 
   return (
     <div className="cw-item">
@@ -118,51 +121,79 @@ function ContinueCard({
         className={last ? "cw has-last" : "cw"}
         aria-labelledby={`cw-title-${releaseKey(release)}`}
       >
-        <Link
-          className="cw-cover"
-          to={`/show/${release.series.id}`}
-          tabIndex={-1}
-          aria-hidden="true"
-        >
-          {cover ? (
-            <span className="cw-image im" style={bg(sized(cover, SLOT.wall))} />
-          ) : (
-            <GeneratedCover
-              title={release.series.title}
-              japaneseTitle={release.series.japanese_title}
-              slot="watching"
-              decorative
-            />
-          )}
-        </Link>
-        <div className="cw-body">
-          <p className="cw-status">
-            <StatusDot status="WATCHING" label="Watching" />
-            {release.series.seasons.length + release.series.movies.length >
-              1 && <span> · {releaseOf(release).title}</span>}
-          </p>
-          <h3 id={`cw-title-${releaseKey(release)}`}>{release.series.title}</h3>
-          <p className="cw-line num">
-            {open && session ? (
-              `Episode ${session.episode_number ?? ""} is running`
+        <div className="cw-main">
+          <Link
+            className="cw-cover"
+            to={`/show/${release.series.id}`}
+            tabIndex={-1}
+            aria-hidden="true"
+          >
+            {cover ? (
+              <span className="cw-image im" style={bg(sized(cover, SLOT.wall))} />
             ) : (
-              <>
-                {episodeLine(release)}
-                {toGo && <span className="cw-togo"> · {toGo}</span>}
-              </>
+              <GeneratedCover
+                title={release.series.title}
+                japaneseTitle={release.series.japanese_title}
+                slot="watching"
+                decorative
+              />
             )}
-          </p>
-          {ticks ? (
-            <ol className="cw-ticks" aria-hidden="true">
-              {ticks.map((watched, i) => (
-                <li key={i} className={watched ? "is-watched" : undefined} />
-              ))}
-            </ol>
-          ) : (
-            <div className="cw-progress" aria-hidden="true">
-              <i style={{ width: `${progressOf(release) * 100}%` }} />
-            </div>
+          </Link>
+          <div className="cw-body">
+            <p className="cw-status">
+              <StatusDot status="WATCHING" label="Watching" />
+              {subtitle && (
+                <span className="cw-sub" title={subtitle}>
+                  · {subtitle}
+                </span>
+              )}
+            </p>
+            <h3 id={`cw-title-${releaseKey(release)}`} title={release.series.title}>
+              <Link className="cw-title-link" to={`/show/${release.series.id}`}>
+                {release.series.title}
+              </Link>
+            </h3>
+            <p className="cw-line num">
+              {open && session ? (
+                `Episode ${session.episode_number ?? ""} is running`
+              ) : (
+                <>
+                  {episodeLine(release)}
+                  {toGo && <span className="cw-togo"> · {toGo}</span>}
+                </>
+              )}
+            </p>
+            {ticks ? (
+              <ol
+                className={ticks.length > 28 ? "cw-ticks is-dense" : "cw-ticks"}
+                aria-hidden="true"
+              >
+                {ticks.map((watched, i) => (
+                  <li key={i} className={watched ? "is-watched" : undefined} />
+                ))}
+              </ol>
+            ) : (
+              <div className="cw-progress" aria-hidden="true">
+                <i
+                  className={progress > 0 ? "is-started" : undefined}
+                  style={{ width: `${progress * 100}%` }}
+                />
+              </div>
+            )}
+          </div>
+          {last && (
+            <figure className="cw-last">
+              <figcaption className="cw-last-label">
+                Your last thought · episode {last.episode_number}
+                {last.rating ? (
+                  <span className="num"> · {last.rating}/10</span>
+                ) : null}
+              </figcaption>
+              <blockquote>{last.note}</blockquote>
+            </figure>
           )}
+        </div>
+        <footer className="cw-footer">
           <div className="actions">
             {open && session ? (
               <Link className="btn btn-watch" to={`/watch/${session.id}`}>
@@ -213,18 +244,7 @@ function ContinueCard({
               Open show
             </Link>
           </div>
-        </div>
-        {last && (
-          <figure className="cw-last">
-            <figcaption className="cw-last-label">
-              Your last thought · episode {last.episode_number}
-              {last.rating ? (
-                <span className="num"> · {last.rating}/10</span>
-              ) : null}
-            </figcaption>
-            <blockquote>{last.note}</blockquote>
-          </figure>
-        )}
+        </footer>
       </TintedHero>
       {logged && (
         <EpisodeLoggedBar
