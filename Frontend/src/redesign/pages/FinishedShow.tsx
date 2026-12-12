@@ -20,6 +20,7 @@ import { LiftedCard, Shelf } from "../rankings/Shelf";
 import { RankingList } from "../ui/RankingList";
 import { useRankDrag } from "../ui/useRankDrag";
 import { TintedHero } from "../ui/TintedHero";
+import { Checkbox } from "../ui/Toggle";
 import { Async, ErrorState } from "../ui/states";
 import { shareFinaleCard } from "../ui/shareCard";
 import { useToast } from "../ui/Toast";
@@ -119,15 +120,13 @@ function ListCheck({ list, series }: { list: RankList; series: Series }) {
   };
 
   return (
-    <label className="check">
-      <input
-        type="checkbox"
-        checked={checked}
-        disabled={busy || !slice.data}
-        onChange={() => void toggle()}
-      />
-      {list.name}
-    </label>
+    <Checkbox
+      className="check"
+      checked={checked}
+      disabled={busy || !slice.data}
+      onChange={() => void toggle()}
+      label={list.name}
+    />
   );
 }
 

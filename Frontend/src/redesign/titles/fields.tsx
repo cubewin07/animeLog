@@ -3,6 +3,7 @@ import { paths } from '../api/endpoints';
 import type { Genre } from '../api/types';
 import { useApi } from '../data/useApi';
 import { CloseIcon } from '../ui/icons';
+import { DateField } from '../ui/DateField';
 import { Select } from '../ui/Select';
 import { StatusDot } from '../ui/StatusDot';
 import { STATUSES, withStatus, type AnimeStatus, type ReleaseDraft, type ReleaseErrors } from './titles';
@@ -106,22 +107,18 @@ export function ReleaseFields({
         <>
           <div className="title-grid is-three">
             <Field id={`${id}-start`} label="Started">
-              <input
+              <DateField
                 id={`${id}-start`}
-                type="date"
-                className="field"
                 value={draft.startDate}
-                onChange={(event) => set({ startDate: event.target.value })}
+                onChange={(next) => set({ startDate: next })}
               />
             </Field>
             <Field id={`${id}-finish`} label="Finished" error={errors.finishDate}>
-              <input
+              <DateField
                 id={`${id}-finish`}
-                type="date"
-                className="field"
                 value={draft.finishDate}
                 aria-invalid={Boolean(errors.finishDate)}
-                onChange={(event) => set({ finishDate: event.target.value })}
+                onChange={(next) => set({ finishDate: next })}
               />
             </Field>
             <Field id={`${id}-score`} label="Score">

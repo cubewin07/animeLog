@@ -6,6 +6,7 @@ import { backupFileName, importSummary } from '../data/backup';
 import { useShowProgress } from '../data/progressPref';
 import { invalidate } from '../data/store';
 import { ThemeSwitch } from '../shell/ThemeSwitch';
+import { ToggleSwitch } from '../ui/Toggle';
 import './settings.css';
 
 function download(name: string, text: string, type: string) {
@@ -78,14 +79,12 @@ export function SettingsPage() {
 
       <section>
         <h2>Progress</h2>
-        <label className="settings-toggle">
-          <input
-            type="checkbox"
-            checked={showProgress}
-            onChange={(event) => setShowProgress(event.target.checked)}
-          />
-          <span>Show XP and streak</span>
-        </label>
+        <ToggleSwitch
+          className="settings-toggle"
+          checked={showProgress}
+          onChange={setShowProgress}
+          label="Show XP and streak"
+        />
         <p className="dim">
           Shows your level and streak in the top bar and on Me. Turning this off keeps your watch counts, heatmap,
           scores, and recap visible.

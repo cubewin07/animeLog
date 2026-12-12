@@ -10,6 +10,7 @@ import { invalidate } from '../../data/store';
 import { useApi } from '../../data/useApi';
 import { useDeletedToast } from '../../data/useUndo';
 import { today } from '../../titles/titles';
+import { DateField } from '../../ui/DateField';
 import { Select } from '../../ui/Select';
 import { Async } from '../../ui/states';
 import { useToast } from '../../ui/Toast';
@@ -85,26 +86,22 @@ function RewatchForm({
           <label className="label" htmlFor="rewatch-start">
             Started
           </label>
-          <input
+          <DateField
             id="rewatch-start"
-            type="date"
-            className="field"
             value={draft.startDate}
             disabled={saving}
-            onChange={(event) => setDraft({ ...draft, startDate: event.target.value })}
+            onChange={(next) => setDraft({ ...draft, startDate: next })}
           />
         </div>
         <div className="title-field">
           <label className="label" htmlFor="rewatch-finish">
             Finished
           </label>
-          <input
+          <DateField
             id="rewatch-finish"
-            type="date"
-            className="field"
             value={draft.finishDate}
             disabled={saving}
-            onChange={(event) => setDraft({ ...draft, finishDate: event.target.value })}
+            onChange={(next) => setDraft({ ...draft, finishDate: next })}
           />
         </div>
       </div>
