@@ -1,0 +1,92 @@
+/* Settings → Find art (Stage 5): one row per show or character without a picture. No glow. */
+
+.find-art {
+  max-width: 880px;
+}
+
+.find-art-back {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.find-art-lead {
+  max-width: 640px;
+}
+
+.find-art-controls {
+  align-items: center;
+  margin: var(--space-4) 0 var(--space-5);
+}
+
+.find-art-controls p {
+  margin: 0;
+}
+
+.find-art-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.find-art-row {
+  display: grid;
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.find-art-target {
+  min-height: var(--target);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  padding-top: 10px;
+}
+
+.find-art-kind {
+  width: 100%;
+  font-size: var(--text-sm);
+}
+
+.find-art-result {
+  min-height: var(--target);
+  display: flex;
+  align-items: center;
+}
+
+.find-art-match {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+
+.find-art-match p {
+  margin: 2px 0 var(--space-2);
+}
+
+.find-art-image {
+  flex: none;
+  width: 72px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--hold);
+}
+
+.find-art-image.is-cover {
+  aspect-ratio: var(--ratio-cover);
+}
+
+.find-art-image.is-portrait {
+  aspect-ratio: 3 / 4;
+}
+
+@media (max-width: 600px) {
+  .find-art-row {
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
+  }
+}

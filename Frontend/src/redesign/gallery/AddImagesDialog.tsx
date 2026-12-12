@@ -4,6 +4,7 @@ import type { Series } from '../api/types';
 import { coverOf } from '../data/library';
 import { useApi } from '../data/useApi';
 import { Dialog } from '../ui/Dialog';
+import { GeneratedCover } from '../ui/GeneratedCover';
 import { countImages, imageFiles } from '../ui/files';
 import { CloseIcon } from '../ui/icons';
 import { useUpload } from './useUpload';
@@ -139,7 +140,13 @@ export function AddImagesDialog({ files, series: initial, onClose, onSaved }: Ad
               {cover ? (
                 <span className="picker-cover im" style={bg(sized(cover, SLOT.thumb))} aria-hidden="true" />
               ) : (
-                <span className="picker-cover hold" aria-hidden="true" />
+                <GeneratedCover
+                  title={s.title}
+                  japaneseTitle={s.japanese_title}
+                  slot="compact"
+                  className="picker-cover"
+                  decorative
+                />
               )}
               <span className="picker-name">{s.title}</span>
             </button>

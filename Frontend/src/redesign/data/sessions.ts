@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, paths } from '../api/endpoints';
 import { ApiError, describeError } from '../api/http';
-import type { WatchSession } from '../api/types';
+import type { AmendedSession, LoggedSession, UnloggedRelease, WatchSession } from '../api/types';
 import { useToast } from '../ui/Toast';
+import { conflictMessage } from './episodeLog';
 import { invalidate, setData } from './store';
 
 /** Seconds on the episode clock, ticking once a second while it runs. */
@@ -32,7 +33,7 @@ export function keepSession(session: WatchSession) {
   setData(paths.currentSession(), session.finished_at ? null : session);
 }
 
-function openSessionOf(error: unknown): WatchSession | null {
+export function openSessionOf(error: unknown): WatchSession | null {
   if (!(error instanceof ApiError) || error.status !== 409) return null;
   const body = error.body as { open_session?: WatchSession | null } | null;
   return body?.open_session ?? null;
@@ -77,5 +78,89 @@ export function useStartWatching() {
 
 /** After a session ends, everything that shows progress, notes or the live pill is out of date. */
 export function refreshAfterSession() {
-  return invalidate('/sessions/', '/series/', '/search/', '/moments/');
+  return invalidate('/sessions/', '/series/', '/search/', '/moments/', '/activity/', '/journal/', '/stats/');
+}
+
+/** Quick-log an episode or movie and refresh every cached slice that shows progress or notes. */
+export async function logEpisode(input: {
+  season?: number;
+  movie?: number;
+  episode_number?: number;
+  client_id?: string;
+}): Promise<LoggedSession> {
+  const logged = await api.sessions.log(input);
+  await refreshAfterSession();
+  setData(paths.session(logged.id), logged);
+  return logged;
+}
+
+/** Amend a finished session's score or thought and keep cached session/series/notes in step. */
+export async function amendSession(
+  id: number,
+  input: { episode_score?: number | null; thought?: string }
+): Promise<AmendedSession> {
+  const updated = await api.sessions.amend(id, input);
+  await refreshAfterSession();
+  setData(paths.session(updated.id), updated);
+  return updated;
+}
+
+/** Undo a logged session and refresh progress/notes across the app. */
+export async function unlogSession(id: number): Promise<UnloggedRelease> {
+  const result = await api.sessions.unlog(id);
+  await refreshAfterSession();
+  return result;
+}
+
+export interface LogConflict {
+  message: string;
+  sessionId: number;
+}
+
+/**
+ * Quick-log an episode or movie. Navigates straight to the finale when it
+ * completed the release; reports 409 conflicts either via `onConflict` or a toast.
+ */
+export function useLogEpisode() {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [logging, setLogging] = useState(false);
+
+  const log = useCallback(
+    async (
+      input: { season?: number; movie?: number; episode_number?: number; client_id?: string },
+      options?: { onConflict?: (conflict: LogConflict) => void }
+    ): Promise<LoggedSession | null> => {
+      setLogging(true);
+      try {
+        const logged = await logEpisode(input);
+        if (logged.completed_release) {
+          navigate(`/watch/${logged.id}`);
+          return null;
+        }
+        return logged;
+      } catch (error) {
+        const open = openSessionOf(error);
+        if (open) {
+          const conflict = { message: conflictMessage(open), sessionId: open.id };
+          if (options?.onConflict) {
+            options.onConflict(conflict);
+          } else {
+            toast(conflict.message, {
+              label: 'Open session',
+              run: () => navigate(`/watch/${conflict.sessionId}`),
+            });
+          }
+        } else {
+          toast(describeError(error));
+        }
+        return null;
+      } finally {
+        setLogging(false);
+      }
+    },
+    [navigate, toast]
+  );
+
+  return { log, logging };
 }

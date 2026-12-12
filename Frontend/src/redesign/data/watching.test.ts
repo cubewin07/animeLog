@@ -1,0 +1,305 @@
+import { describe, expect, it } from 'vitest';
+import type { EpisodeNote, JournalEntry, Moment, Movie, Season, Series } from '../api/types';
+import type { ActivityEvent } from './progression/journal';
+import {
+  episodeTicks,
+  toGoLine,
+  lastThought,
+  countPlanned,
+  daysAgoIso,
+  formatRelativeAge,
+  journalAttribution,
+  journalKindLabel,
+  pickJournalEntry,
+  todayIsoDate,
+  upNext,
+  upNextMeta,
+  weeklyCounts,
+  weeklySummary,
+} from './watching';
+
+function makeSeason(overrides: Partial<Season> = {}): Season {
+  return {
+    id: 1,
+    series: 1,
+    title: 'Season 1',
+    season_number: 1,
+    status: 'PLAN_TO_WATCH',
+    progress: 0,
+    total_episodes: 11,
+    rating: null,
+    notes: null,
+    start_date: null,
+    finish_date: null,
+    created_at: '2026-08-25T10:00:00Z',
+    episode_notes: [],
+    cover_image: null,
+    image_url: null,
+    ...overrides,
+  };
+}
+
+function makeMovie(overrides: Partial<Movie> = {}): Movie {
+  return {
+    id: 100,
+    series: 1,
+    title: 'Movie',
+    status: 'PLAN_TO_WATCH',
+    progress_minutes: 0,
+    total_minutes: 120,
+    rating: null,
+    notes: null,
+    start_date: null,
+    finish_date: null,
+    created_at: '2026-09-01T10:00:00Z',
+    cover_image: null,
+    image_url: null,
+    ...overrides,
+  };
+}
+
+function makeSeries(id: number, title: string, seasons: Season[] = [], movies: Movie[] = []): Series {
+  return {
+    id,
+    title,
+    japanese_title: null,
+    romaji_title: null,
+    cover_image: null,
+    image_url: null,
+    genres: [],
+    seasons,
+    movies,
+    favorite_characters: [],
+  };
+}
+
+describe('upNext', () => {
+  it('selects PLAN_TO_WATCH seasons and movies newest first, capped at 4', () => {
+    const list: Series[] = [
+      makeSeries(1, 'Watching Show', [makeSeason({ id: 1, status: 'WATCHING', created_at: '2026-12-01T00:00:00Z' })]),
+      makeSeries(2, 'Oldest Planned', [makeSeason({ id: 2, created_at: '2026-01-01T00:00:00Z' })]),
+      makeSeries(3, 'Second Planned', [makeSeason({ id: 3, created_at: '2026-03-01T00:00:00Z' })]),
+      makeSeries(4, 'Third Planned', [makeSeason({ id: 4, created_at: '2026-05-01T00:00:00Z' })]),
+      makeSeries(5, 'Fourth Planned', [], [makeMovie({ id: 5, created_at: '2026-07-01T00:00:00Z' })]),
+      makeSeries(6, 'Newest Planned', [makeSeason({ id: 6, created_at: '2026-09-01T00:00:00Z' })]),
+    ];
+
+    expect(countPlanned(list)).toBe(5);
+    expect(upNext(list).map((r) => r.series.title)).toEqual([
+      'Newest Planned',
+      'Fourth Planned',
+      'Third Planned',
+      'Second Planned',
+    ]);
+    expect(upNext(list, 2).map((r) => r.series.title)).toEqual(['Newest Planned', 'Fourth Planned']);
+  });
+});
+
+describe('upNextMeta', () => {
+  it('formats episode/movie count and added date', () => {
+    const s1 = makeSeason({ total_episodes: 11, created_at: '2026-08-25T10:00:00Z' });
+    const sOne = makeSeason({ total_episodes: 1, created_at: '2026-01-05T10:00:00Z' });
+    const sUnknown = makeSeason({ total_episodes: null, created_at: '2026-02-14T10:00:00Z' });
+    const m = makeMovie({ total_minutes: 120, created_at: '2026-09-03T10:00:00Z' });
+    const mNoMin = makeMovie({ total_minutes: null, created_at: '2026-09-03T10:00:00Z' });
+
+    const series = makeSeries(1, 'Ping Pong');
+    expect(upNextMeta({ type: 'season', series, season: s1 })).toBe('11 episodes · added 25 Aug');
+    expect(upNextMeta({ type: 'season', series, season: sOne })).toBe('1 episode · added 5 Jan');
+    expect(upNextMeta({ type: 'season', series, season: sUnknown })).toBe('Series · added 14 Feb');
+    expect(upNextMeta({ type: 'movie', series, movie: m })).toBe('Movie · 120 min · added 3 Sep');
+    expect(upNextMeta({ type: 'movie', series, movie: mNoMin })).toBe('Movie · added 3 Sep');
+  });
+});
+
+describe('todayIsoDate', () => {
+  it('formats local YYYY-MM-DD', () => {
+    expect(todayIsoDate(new Date(2026, 0, 5, 22, 15))).toBe('2026-01-05');
+    expect(daysAgoIso(7, new Date(2026, 5, 15, 12, 0))).toBe('2026-06-08');
+  });
+});
+
+function makeEvent(overrides: Partial<ActivityEvent> = {}): ActivityEvent {
+  return {
+    id: 1,
+    kind: 'EPISODE_PROGRESS',
+    target_type: 'season',
+    target_id: 10,
+    title: 'Frieren · Season 1',
+    delta: 1,
+    backfilled: false,
+    created_at: '2026-06-14T10:00:00Z',
+    ...overrides,
+  };
+}
+
+function makeMoment(id: number, createdAt: string): Moment {
+  return {
+    id,
+    uuid: `u-${id}`,
+    kind: 'SCENE',
+    series: 1,
+    series_title: 'Frieren',
+    season: 10,
+    movie: null,
+    episode_number: 1,
+    timestamp_seconds: null,
+    text: 'Scene',
+    why: '',
+    characters: [],
+    images: [],
+    rank: null,
+    source: 'MANUAL',
+    client_id: null,
+    created_at: createdAt,
+    updated_at: createdAt,
+  };
+}
+
+describe('weeklyCounts and weeklySummary', () => {
+  const now = new Date('2026-06-15T12:00:00Z');
+
+  it('formats all non-zero counts over the last 7 days', () => {
+    const activity: ActivityEvent[] = [
+      makeEvent({ id: 1, kind: 'EPISODE_PROGRESS', delta: 4, created_at: '2026-06-14T10:00:00Z' }),
+      makeEvent({ id: 2, kind: 'NOTE_WRITTEN', delta: 1, created_at: '2026-06-13T10:00:00Z' }),
+      makeEvent({ id: 3, kind: 'EPISODE_PROGRESS', delta: 5, backfilled: true, created_at: '2026-06-14T10:00:00Z' }),
+      makeEvent({ id: 4, kind: 'EPISODE_PROGRESS', delta: 9, created_at: '2026-06-01T10:00:00Z' }),
+    ];
+    const moments: Moment[] = [
+      makeMoment(1, '2026-06-14T08:00:00Z'),
+      makeMoment(2, '2026-06-12T08:00:00Z'),
+      makeMoment(3, '2026-06-08T12:00:00Z'),
+      makeMoment(4, '2026-06-08T11:59:59Z'),
+    ];
+
+    expect(weeklyCounts({ activity, moments, now })).toEqual({ episodes: 4, moments: 3, thoughts: 1 });
+    expect(weeklySummary({ activity, moments, now })).toBe(
+      'This week: 4 episodes, 3 moments saved, 1 thought written.'
+    );
+  });
+
+  it('omits zero parts, handles singulars, clamps undo deltas, and returns null when empty', () => {
+    expect(
+      weeklySummary({
+        activity: [makeEvent({ kind: 'EPISODE_PROGRESS', delta: 1, created_at: '2026-06-15T10:00:00Z' })],
+        moments: [],
+        now,
+      })
+    ).toBe('This week: 1 episode.');
+
+    expect(
+      weeklySummary({
+        activity: [
+          makeEvent({ id: 1, kind: 'EPISODE_PROGRESS', delta: 1, created_at: '2026-06-15T10:00:00Z' }),
+          makeEvent({ id: 2, kind: 'EPISODE_PROGRESS', delta: -1, created_at: '2026-06-15T10:01:00Z' }),
+        ],
+        moments: [],
+        now,
+      })
+    ).toBeNull();
+
+    expect(weeklySummary({ activity: [], moments: [], now })).toBeNull();
+  });
+});
+
+function makeJournalEntry(overrides: Partial<JournalEntry> = {}): JournalEntry {
+  return {
+    id: 'lesson-1',
+    kind: 'lesson',
+    text: 'You have no enemies.',
+    date: '2026-03-10',
+    rating: 9,
+    series: { id: 1, title: 'Vinland Saga', japanese_title: null, cover_url: null },
+    release: { type: 'season', id: 10, title: 'Season 1' },
+    episode_number: null,
+    moment: null,
+    character: null,
+    ...overrides,
+  };
+}
+
+describe('journal resurfacing helpers', () => {
+  const today = new Date(2026, 5, 15); // 2026-06-15
+
+  it('skips null-date entries and passes series.id to pickResurfaced', () => {
+    const entries: JournalEntry[] = [
+      makeJournalEntry({ id: 'no-date', date: null, series: { id: 2, title: 'Frieren', japanese_title: null, cover_url: null } }),
+      makeJournalEntry({ id: 'recent', date: '2026-06-01', series: { id: 2, title: 'Frieren', japanese_title: null, cover_url: null } }),
+      makeJournalEntry({ id: 'old-frieren', date: '2026-04-01', series: { id: 2, title: 'Frieren', japanese_title: null, cover_url: null } }),
+      makeJournalEntry({ id: 'old-other', date: '2026-02-01', series: { id: 3, title: 'Mushishi', japanese_title: null, cover_url: null } }),
+    ];
+
+    expect(pickJournalEntry(entries, today, 2)?.id).toBe('old-frieren');
+    expect(pickJournalEntry([entries[0], entries[1]], today, 2)).toBeNull();
+  });
+
+  it('formats kind labels, attributions, and relative ages', () => {
+    const lesson = makeJournalEntry();
+    expect(journalKindLabel(lesson)).toEqual({ label: 'Lesson', tone: 'line' });
+    expect(journalAttribution(lesson)).toBe('Vinland Saga, Season 1');
+
+    const line = makeJournalEntry({
+      kind: 'moment',
+      episode_number: 24,
+      series: { id: 4, title: 'Steins;Gate', japanese_title: null, cover_url: null },
+      release: null,
+      moment: { id: 9, kind: 'LINE', text: 'El Psy Kongroo.', timestamp_seconds: null, image_url: null },
+      character: { id: 5, name: 'Rintaro Okabe', image_url: null },
+    });
+    expect(journalKindLabel(line)).toEqual({ label: 'Line · Rintaro Okabe', tone: 'line' });
+    expect(journalAttribution(line)).toBe('Steins;Gate · Episode 24');
+
+    expect(formatRelativeAge('2025-06-15', today)).toBe('1 year ago');
+    expect(formatRelativeAge('2026-03-10', today)).toBe('3 months ago');
+  });
+});
+
+describe('episodeTicks and toGoLine', () => {
+  const seasonRelease = (progress: number, total: number | null) => {
+    const season = makeSeason({ progress, total_episodes: total });
+    const series = makeSeries(1, 'Frieren', [season]);
+    return { type: 'season' as const, season, series };
+  };
+
+  it('marks watched episodes and stops at the total', () => {
+    expect(episodeTicks(seasonRelease(2, 4))).toEqual([true, true, false, false]);
+    expect(toGoLine(seasonRelease(14, 28))).toBe('14 to go');
+  });
+
+  it('gives no strip for an unknown or very long season', () => {
+    expect(episodeTicks(seasonRelease(3, null))).toBeNull();
+    expect(episodeTicks(seasonRelease(3, 61))).toBeNull();
+    expect(toGoLine(seasonRelease(3, null))).toBeNull();
+  });
+
+  it('says nothing to go when the season is done', () => {
+    expect(toGoLine(seasonRelease(12, 12))).toBeNull();
+  });
+});
+
+describe('lastThought', () => {
+  const note = (episode_number: number, text: string): EpisodeNote => ({
+    id: episode_number,
+    season: 1,
+    episode_number,
+    episode_title: null,
+    note: text,
+    rating: null,
+    created_at: '2026-08-01T00:00:00Z',
+  });
+  const release = (progress: number, notes: EpisodeNote[]) => {
+    const season = { ...makeSeason({ progress, total_episodes: 28 }), episode_notes: notes };
+    return { type: 'season' as const, season, series: makeSeries(1, 'Frieren', [season]) };
+  };
+
+  it('is the thought on the latest watched episode that has one', () => {
+    const notes = [note(3, 'Early.'), note(8, 'Aura.'), note(12, ''), note(20, 'Not watched yet?')];
+    expect(lastThought(release(17, notes))?.episode_number).toBe(8);
+  });
+
+  it('is nothing when no watched episode has a thought, or for a movie', () => {
+    expect(lastThought(release(17, [note(20, 'Later.')]))).toBeNull();
+    expect(lastThought(release(0, []))).toBeNull();
+  });
+});

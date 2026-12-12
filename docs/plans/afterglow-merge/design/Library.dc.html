@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Library</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&amp;family=Zen+Kaku+Gothic+New:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#ECE9E2}a:hover{color:#fff}
+button,input,select{font-family:inherit}
+button{cursor:pointer}
+</style>
+</helmet>
+<div style="background: #0E0F12; color: #ECE9E2; font-family: 'Zen Kaku Gothic New', system-ui, sans-serif; min-height: 100%; padding: 34px 4vw 96px; box-sizing: border-box">
+<div style="max-width: 1320px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start">
+
+<div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px">
+<h1 style="margin: 0; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 44px; line-height: 1.1">Library</h1>
+<button type="button" style="height: 44px; padding: 0 16px; border: 0; border-radius: 3px; background: #ECE9E2; color: #111214; font-weight: 700; font-size: 15px">+ Add a show</button>
+</div>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; border-bottom: 1px solid #2A2C33">
+<nav aria-label="Status" style="display: flex; flex-wrap: wrap; gap: 2px; font-size: 15px">
+<a href="#" aria-current="page" style="padding: 12px 10px; text-decoration: none; font-weight: 700; border-bottom: 2px solid #ECE9E2">All 6</a>
+<a href="#" style="padding: 12px 10px; text-decoration: none; color: #A29E95; display: flex; align-items: center; gap: 7px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #FF6D60"></span>Watching 1</a>
+<a href="#" style="padding: 12px 10px; text-decoration: none; color: #A29E95; display: flex; align-items: center; gap: 7px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #8CB0EC"></span>Plan to watch 1</a>
+<a href="#" style="padding: 12px 10px; text-decoration: none; color: #A29E95; display: flex; align-items: center; gap: 7px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #E5A955"></span>On hold 0</a>
+<a href="#" style="padding: 12px 10px; text-decoration: none; color: #A29E95; display: flex; align-items: center; gap: 7px"><span style="width: 8px; height: 8px; border-radius: 50%; border: 2px solid #8A8E97; box-sizing: border-box"></span>Dropped 0</a>
+<a href="#" style="padding: 12px 10px; text-decoration: none; color: #A29E95; display: flex; align-items: center; gap: 7px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #4FD1B5"></span>Finished 4</a>
+</nav>
+<label style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #A29E95">Sort<select style="height: 40px; border: 1px solid #6A6E77; border-radius: 3px; background: #17181C; color: #ECE9E2; font-size: 15px; padding: 0 8px"><option>My rank</option><option>Score</option><option>Last watched</option><option>A–Z</option></select></label>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 30px 22px">
+<sc-for list="{{shows}}" as="s" hint-placeholder-count="6">
+<a href="Show.dc.html" style="text-decoration: none; display: flex; flex-direction: column; gap: 8px">
+<div style="aspect-ratio: 2 / 3; border-radius: 3px; background: {{s.bg}}; color: {{s.fg}}; position: relative; overflow: hidden">
+<div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(0,0,0,0) 40%, rgba(0,0,0,.35))"></div>
+<div style="position: absolute; top: 14px; right: 12px; writing-mode: vertical-rl; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 22px; letter-spacing: 2px">{{s.jp}}</div>
+<sc-if value="{{s.hover}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(8,8,10,.86); color: #fff; padding: 14px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; font-size: 13px; line-height: 1.5"><b style="font-family: 'Shippori Mincho B1', serif; font-size: 26px">9.5</b><span>#2 all-time · #1 in Action</span><span>Action, Drama, Dark fantasy</span><span>9 moments · 4 seasons</span></div>
+</sc-if>
+</div>
+<b style="font-size: 16px; line-height: 1.35; min-height: 43px; color: #ECE9E2">{{s.name}}</b>
+<span style="font-size: 14px; color: #A29E95; display: flex; align-items: center; gap: 7px"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{s.dot}}; flex: none"></span>{{s.meta}}</span>
+</a>
+</sc-for>
+</div>
+</div>
+
+<aside aria-label="Add a show" style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 18px; padding: 24px; background: #17181C; border: 1px solid #2A2C33; border-radius: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 22px">Add a show</h2><button type="button" aria-label="Close" style="width: 44px; height: 44px; border: 0; background: transparent; color: #A29E95; font-size: 20px">×</button></div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #A29E95">Search MyAnimeList<input value="mushishi" style="height: 44px; border: 1px solid #6A6E77; border-radius: 3px; background: #0E0F12; color: #ECE9E2; font-size: 16px; padding: 0 12px"></label>
+<div style="display: flex; gap: 12px; padding: 12px; border: 1px solid #ECE9E2; border-radius: 3px; align-items: center">
+<div style="width: 48px; aspect-ratio: 2 / 3; border-radius: 2px; background: #3E5A3A; flex: none"></div>
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><b style="font-size: 15px">Mushishi</b><span style="font-size: 13px; color: #A29E95">2005 · 26 episodes · Artland</span></div>
+</div>
+<fieldset style="border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="font-size: 14px; color: #A29E95; padding: 0; margin-bottom: 8px">Status</legend>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px">
+<button type="button" aria-pressed="false" style="height: 44px; border: 1px solid #43474F; border-radius: 3px; background: transparent; color: #ECE9E2; font-size: 14px">Watching</button>
+<button type="button" aria-pressed="true" style="height: 44px; border: 1px solid #ECE9E2; border-radius: 3px; background: #ECE9E2; color: #111214; font-weight: 700; font-size: 14px">Plan to watch</button>
+<button type="button" aria-pressed="false" style="height: 44px; border: 1px solid #43474F; border-radius: 3px; background: transparent; color: #ECE9E2; font-size: 14px">Finished</button>
+<button type="button" aria-pressed="false" style="height: 44px; border: 1px solid #43474F; border-radius: 3px; background: transparent; color: #ECE9E2; font-size: 14px">On hold</button>
+<button type="button" aria-pressed="false" style="height: 44px; border: 1px solid #43474F; border-radius: 3px; background: transparent; color: #ECE9E2; font-size: 14px">Dropped</button>
+</div>
+</fieldset>
+<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #A29E95">Plan to watch puts it in Up next on Watching. Watching asks for the episode you're on; Finished asks for a score.</p>
+<button type="button" style="height: 48px; border: 0; border-radius: 3px; background: #ECE9E2; color: #111214; font-weight: 700; font-size: 15px">Add Mushishi</button>
+</aside>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":980}}'>
+class Component extends DCLogic {
+renderVals() {
+const shows = [
+{ name: 'Steins;Gate', jp: 'シュタインズ・ゲート', bg: '#3B4D30', fg: '#EEF3E6', dot: '#4FD1B5', meta: 'Finished · 24 episodes' },
+{ name: 'Attack on Titan', jp: '進撃の巨人', bg: '#5A3424', fg: '#F7E6DA', dot: '#4FD1B5', meta: '4 seasons · 87 episodes', hover: true },
+{ name: 'Vinland Saga', jp: 'ヴィンランド・サガ', bg: '#6A4A26', fg: '#FBEEDC', dot: '#4FD1B5', meta: 'Finished · 24 episodes' },
+{ name: "Frieren: Beyond Journey's End", jp: '葬送のフリーレン', bg: '#34506A', fg: '#EAF1F7', dot: '#FF6D60', meta: 'Watching · Ep 14 of 28' },
+{ name: 'Demon Slayer: Kimetsu no Yaiba', jp: '鬼滅の刃', bg: '#1F5446', fg: '#E2F4EE', dot: '#4FD1B5', meta: '2 seasons · 37 episodes' },
+{ name: 'Ping Pong the Animation', jp: 'ピンポン', bg: '#7A6516', fg: '#FFF7D6', dot: '#8CB0EC', meta: 'Plan to watch · 11 episodes' }
+];
+return { shows: shows.map((s) => ({ ...s, hover: !!s.hover })) };
+}
+}
+</script>
+</body>
+</html>

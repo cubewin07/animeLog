@@ -1,12 +1,26 @@
 /* Watching and the watch session (README §3–4, DESIGN §4–5). */
 
+.watching-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+}
+
+.watching-summary {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+}
+
 .eyebrow {
   margin: 0 0 var(--space-2);
   color: var(--ink-2);
   font-size: var(--text-md);
 }
 
-.eyebrow[lang='ja'] {
+.eyebrow[lang="ja"] {
   font-family: var(--font-display);
 }
 
@@ -19,75 +33,293 @@
   margin-top: var(--space-5);
 }
 
-.cw {
-  position: relative;
-  aspect-ratio: var(--ratio-hero);
-  overflow: hidden;
-  border-radius: var(--radius-lg);
-  background: var(--frame);
-  color: var(--on-image);
-  box-shadow: var(--shade);
-}
-
-.cw-image {
-  position: absolute;
-  inset: 0;
-}
-
-.cw-jp {
-  position: absolute;
-  top: 18px;
-  right: 18px;
-  max-height: calc(100% - 36px);
-  overflow: hidden;
-  writing-mode: vertical-rl;
-  font: 600 16px var(--font-display);
-  letter-spacing: 0.14em;
-  opacity: 0.85;
-}
-
-.cw-over {
-  position: absolute;
-  inset: 0;
+.cw-item {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.cw-conflict {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font-size: var(--text-md);
+  color: var(--red);
+}
+
+.cw-conflict a {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* ---------- up next and resurfaced journal band ---------- */
+
+.watching-band {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  margin-top: var(--space-7);
+}
+
+.watching-band > section {
+  flex: 1 1 420px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.watching-band h2 {
+  margin: 0;
+}
+
+.upnext-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.upnext-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+}
+
+.upnext-cover {
+  flex: none;
+  width: 68px;
+  aspect-ratio: var(--ratio-cover);
+  border-radius: var(--radius-sm);
+}
+
+.upnext-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.upnext-title {
+  font-weight: 700;
+  font-size: var(--text-base);
+  text-decoration: none;
+}
+
+.upnext-title:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.upnext-meta {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.upnext-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--rule-2);
+  border-radius: var(--radius-lg);
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  text-decoration: none;
+}
+
+.upnext-add:hover {
+  border-color: var(--ink-2);
+  color: var(--ink);
+}
+
+.resurface-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  text-decoration: none;
+  color: inherit;
+}
+
+.resurface-frame {
+  aspect-ratio: 16 / 6;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius);
+  background: var(--frame);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.resurface-frame span {
+  color: var(--on-image);
+  font-weight: 700;
+  font-size: var(--text-quote);
+  line-height: 1.4;
+  -webkit-text-stroke: 4px var(--subtitle-stroke);
+  paint-order: stroke fill;
+}
+
+.resurface-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.resurface-kind.is-scene {
+  color: var(--blue);
+}
+
+.resurface-kind.is-line {
+  color: var(--red);
+}
+
+.resurface-kind.is-character {
+  color: var(--ochre);
+}
+
+.resurface-kind.is-neutral {
+  color: var(--ink);
+}
+
+/* Watching now (DESIGN §5.1): a TintedHero card, 2:3 cover beside the words. */
+.cw {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: var(--space-5);
   padding: var(--space-5);
-  background: linear-gradient(to top, var(--scrim), rgba(8, 8, 10, 0.1) 60%);
+  color: var(--ink);
+}
+
+.cw-cover {
+  display: block;
+  align-self: start;
+  aspect-ratio: var(--ratio-cover);
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--hold);
+}
+
+.cw-cover > .cw-image,
+.cw-cover > .gen-cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Your last episode thought, beside the card when it has the room (DESIGN §6 Watching). */
+.cw-last {
+  display: none;
+  margin: 0;
+  padding-left: var(--space-5);
+  border-left: 1px solid var(--rule-2);
+}
+
+.cw-last-label {
+  margin-bottom: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.cw-last blockquote {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font: 600 var(--text-quote) / var(--leading-serif) var(--font-display);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+}
+
+@container (min-width: 900px) {
+  .cw.has-last {
+    grid-template-columns: 150px minmax(0, 1fr) minmax(260px, 0.8fr);
+  }
+
+  .cw-last {
+    display: block;
+    align-self: center;
+  }
+}
+
+.cw-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cw-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 6px;
+  font-size: var(--text-sm);
+  color: var(--ink);
 }
 
 .cw h3 {
   margin: 0 0 6px;
-  padding-right: 40px;
   font: 800 clamp(24px, 2.6vw, 32px) / 1.1 var(--font-display);
   text-wrap: balance;
 }
 
 .cw-line {
   margin: 0;
-  opacity: 0.85;
+  font-size: var(--text-md);
+}
+
+.cw-togo {
+  font-weight: 700;
+}
+
+.cw-ticks {
+  display: flex;
+  gap: 3px;
+  margin: 12px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.cw-ticks li {
+  flex: 1 1 0;
+  max-width: 14px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--rule-2);
+}
+
+.cw-ticks li.is-watched {
+  background: var(--tint);
 }
 
 .cw-progress {
-  height: 3px;
-  margin: 10px 0 14px;
-  background: rgba(255, 255, 255, 0.25);
+  height: 6px;
+  margin: 12px 0 16px;
+  border-radius: 1px;
+  background: var(--rule-2);
 }
 
 .cw-progress i {
   display: block;
   height: 100%;
-  background: var(--on-image);
+  background: var(--tint);
 }
 
-.cw .btn {
-  border-color: var(--on-image);
-  color: var(--on-image);
-}
-
-.cw .btn-watch {
-  border-color: var(--red);
-  color: var(--on-accent);
+.cw .actions {
+  margin-top: auto;
 }
 
 /* ---------- the watch session ---------- */
@@ -137,7 +369,7 @@
 
 .panel-title {
   margin: 0;
-  font: 800 22px / 1.3 var(--font-display);
+  font: 800 var(--text-title) / var(--leading-title) var(--font-display);
 }
 
 .rate {
@@ -159,7 +391,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.rate button[aria-pressed='true'] {
+.rate button[aria-pressed="true"] {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--bg);
@@ -174,25 +406,30 @@
   font-size: var(--text-md);
 }
 
-/* Phones: the card grows to fit its words; the vertical title would cover them. */
+/* Phones: the cover sits beside the title, buttons wrap at full tap height. */
 @media (max-width: 600px) {
   .cw {
-    aspect-ratio: auto;
-    min-height: 240px;
-  }
-
-  .cw-over {
-    position: relative;
-    min-height: 240px;
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: var(--space-4);
     padding: var(--space-4);
   }
 
-  .cw-jp {
-    display: none;
+  .cw .actions .btn {
+    min-height: 44px;
   }
 
-  .cw h3 {
-    padding-right: 0;
+  /* Up next: cover and title on one line, the button full width below. */
+  .upnext-row {
+    flex-wrap: wrap;
+  }
+
+  .upnext-info {
+    flex-basis: calc(100% - 68px - var(--space-4));
+  }
+
+  .upnext-row > .btn {
+    width: 100%;
+    min-height: 44px;
   }
 }
 
@@ -214,4 +451,9 @@
   .session-head .actions {
     justify-content: flex-start;
   }
+}
+
+/* After finishing an episode: the next one, or back to Watching. */
+.watch-next {
+  margin: var(--space-5) 0 0;
 }

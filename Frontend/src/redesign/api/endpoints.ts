@@ -5,26 +5,43 @@
 import type { ImportCounts } from '../data/backup';
 import { http, withQuery, type Query } from './http';
 import type {
+  AmendedSession,
   AnimeLookup,
+  CharacterLookup,
+  EpisodeNote,
   Character,
   CharacterOverview,
   FinishedSession,
   Gallery,
   GallerySource,
   Genre,
+  JournalEntry,
+  JournalEntryKind,
+  JournalPageResponse,
+  JournalStats,
+  LoggedSession,
   Moment,
   MomentInput,
   MomentKind,
   Movie,
+  NamedCount,
   RankKindSlug,
   RankList,
   RankSlice,
   Ranking,
   RankingSummary,
+  Rewatch,
+  RewatchInput,
+  Recap,
+  RecapCharacter,
+  RecapMoment,
+  RecapSeries,
+  RecapShow,
   SearchResults,
   Season,
   Series,
   TargetKey,
+  UnloggedRelease,
   WatchSession,
 } from './types';
 
@@ -63,12 +80,19 @@ export const paths = {
   series: () => '/series/',
   oneSeries: (id: number | string) => `/series/${id}/`,
   seriesGallery: (id: number | string) => `/series/${id}/gallery/`,
+  rewatches: (series?: number) => withQuery('/rewatches/', { series }),
   characters: (series?: number) => withQuery('/characters/', { series }),
   character: (id: number) => `/characters/${id}/`,
   characterMoments: (id: number) => `/characters/${id}/moments/`,
   characterGallery: (id: number) => `/characters/${id}/gallery/`,
   genres: () => '/genres/',
   studios: () => '/studios/',
+  stats: () => '/stats/',
+  activity: (since?: string) => withQuery('/activity/', { since }),
+  journal: (
+    params: { kind?: JournalEntryKind | string; q?: string; series?: number; limit?: number; offset?: number } = {}
+  ) => withQuery('/journal/', params as Query),
+  recap: (year: number | string) => `/recap/${year}/`,
   search: (q: string) => withQuery('/search/', { q }),
 };
 
@@ -89,10 +113,15 @@ export const api = {
   sessions: {
     start: (input: { season?: number; movie?: number; episode_number?: number; client_id?: string }) =>
       http.post<WatchSession>('/sessions/', input),
+    log: (input: { season?: number; movie?: number; episode_number?: number; client_id?: string }) =>
+      http.post<LoggedSession>('/sessions/log/', input),
     pause: (id: number) => http.post<WatchSession>(`/sessions/${id}/pause/`),
     resume: (id: number) => http.post<WatchSession>(`/sessions/${id}/resume/`),
     finish: (id: number, input: { episode_score?: number | null; thought?: string; advance_progress?: boolean }) =>
       http.post<FinishedSession>(`/sessions/${id}/finish/`, input),
+    amend: (id: number, input: { episode_score?: number | null; thought?: string }) =>
+      http.patch<AmendedSession>(`/sessions/${id}/`, input),
+    unlog: (id: number) => http.post<UnloggedRelease>(`/sessions/${id}/unlog/`),
     discard: (id: number) => http.delete(`/sessions/${id}/`),
   },
 
@@ -138,6 +167,9 @@ export const api = {
     /** MyAnimeList through Jikan, used to fill in a new show. */
     anime: (q: string, signal?: AbortSignal) =>
       http.get<{ results: AnimeLookup[] }>(withQuery('/lookup/', { type: 'anime', q }), undefined, signal),
+    /** MyAnimeList characters through Jikan, used by Find art. */
+    character: (q: string, signal?: AbortSignal) =>
+      http.get<{ results: CharacterLookup[] }>(withQuery('/lookup/', { type: 'character', q }), undefined, signal),
   },
 
   names: {
@@ -145,6 +177,8 @@ export const api = {
   },
 
   images: {
+    /** Deletes an image and its file for good: there is no undo for images. */
+    remove: (id: number) => http.delete<void>(`/images/${id}/`),
     /** Copies an image from a trusted site (MyAnimeList) into the library. */
     importUrl: (url: string, title: string) =>
       http.post<{ id: number; url: string | null }>('/images/import-url/', { url, title }),
@@ -178,21 +212,62 @@ export const api = {
 
   characters: {
     create: (input: { series: number; name: string; why?: string }) => http.post<Character>('/characters/', input),
+    update: (id: number, input: { name?: string; why?: string | null }) =>
+      http.patch<Character>(`/characters/${id}/`, input),
+    remove: (id: number) => http.delete<Undoable>(`/characters/${id}/`),
     setPortrait: (id: number, imageId: number | null) =>
       http.patch<Character>(`/characters/${id}/`, { cover_image: imageId }),
+  },
+
+  journal: {
+    list: (
+      params: { kind?: JournalEntryKind | string; q?: string; series?: number; limit?: number; offset?: number } = {},
+      signal?: AbortSignal
+    ) => http.get<JournalPageResponse>(paths.journal(params), undefined, signal),
+  },
+
+  /** Episode thoughts written after the fact (logging writes them through sessions). */
+  episodeNotes: {
+    create: (input: { season: number; episode_number: number; note: string; rating?: number | null }) =>
+      http.post<EpisodeNote>('/episode-notes/', input),
+    update: (id: number, input: { note: string }) => http.patch<EpisodeNote>(`/episode-notes/${id}/`, input),
+    remove: (id: number) => http.delete<Undoable>(`/episode-notes/${id}/`),
+  },
+  rewatches: {
+    create: (input: RewatchInput) => http.post<Rewatch>('/rewatches/', input),
+    update: (id: number, input: RewatchInput) => http.patch<Rewatch>(`/rewatches/${id}/`, input),
+    remove: (id: number) => http.delete<Undoable>(`/rewatches/${id}/`),
+  },
+
+  recap: {
+    get: (year: number | string, signal?: AbortSignal) => http.get<Recap>(paths.recap(year), undefined, signal),
   },
 };
 
 export type {
+  AmendedSession,
   Character,
   CharacterOverview,
   Gallery,
   Genre,
+  JournalEntry,
+  JournalEntryKind,
+  JournalPageResponse,
+  JournalStats,
+  LoggedSession,
   Moment,
+  NamedCount,
   RankingSummary,
   RankList,
   Ranking,
+  Rewatch,
+  Recap,
+  RecapCharacter,
+  RecapMoment,
+  RecapSeries,
+  RecapShow,
   SearchResults,
   Series,
+  UnloggedRelease,
   WatchSession,
 };

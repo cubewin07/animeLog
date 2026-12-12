@@ -1,0 +1,115 @@
+/*
+ * AnimeLog design tokens (Afterglow merge, Stage 0).
+ * Source of truth for colour, type, spacing, shape and motion.
+ * Stage 1 copies this file into Frontend/src/redesign/styles/tokens.css.
+ * Rules for using these values are in ../DESIGN.md.
+ */
+
+@import url("https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap");
+
+:root {
+  /* Theme: follows the system unless the user picks one (html[data-theme]). */
+  color-scheme: light dark;
+
+  /* ---------- colour ---------- */
+  /* surfaces */
+  --bg: light-dark(#f1eee6, #0e0f12);          /* page */
+  --paper: light-dark(#fbf9f4, #17181c);       /* raised: panels, selected list item, inputs on bg */
+  --hold: light-dark(#e6e1d5, #23252a);        /* empty image holder, unwatched episode tile */
+  --ink-on-hold: light-dark(#5f5c55, #9b978e); /* text in a holder. 5.1:1 light, 5.3:1 dark on --hold */
+  --frame: #141416;                            /* line card without an image; image viewer stage */
+
+  /* text */
+  --ink: light-dark(#19191b, #ece9e2);         /* body, titles. 15.1:1 light, 15.8:1 dark on --bg (16.7:1 / 14.6:1 on --paper) */
+  --ink-2: light-dark(#6c6961, #a29e95);       /* secondary text. 4.7:1 light, 7.2:1 dark on --bg (5.2:1 / 6.6:1 on --paper) */
+
+  /* lines */
+  --rule: light-dark(#dbd6ca, #2a2c33);        /* hairlines between rows (decorative) */
+  --rule-2: light-dark(#bdb6a7, #43474f);      /* dashed holders, tab underline track (decorative) */
+  --field: light-dark(#8a8477, #6a6e77);       /* borders that identify a control: inputs, selects, ↑/↓. 3.2:1 light, 3.8:1 dark on --bg (≥3:1) */
+
+  /* pencil colours: each one means exactly one thing */
+  --red: light-dark(#c4302a, #ff6d60);         /* lines, #1 rank, live session, Log/Watch, Place here. 4.8:1 light, 6.9:1 dark on --bg (5.3:1 / 6.4:1 on --paper) */
+  --blue: light-dark(#2b59a6, #8cb0ec);        /* scenes, focus ring, drop target. 5.9:1 light, 8.7:1 dark on --bg (6.5:1 / 8.1:1 on --paper) */
+  --ochre: light-dark(#955b17, #e5a955);       /* characters, character moments, episode note ring. 4.8:1 light, 9.3:1 dark on --bg (5.3:1 / 8.6:1 on --paper) */
+  --on-accent: light-dark(#ffffff, #111214);   /* text on filled accent. light: 5.5:1 on red, 6.8:1 on blue, 5.6:1 on ochre; dark: 6.8:1 on red, 8.5:1 on blue, 9.1:1 on ochre */
+
+  /* status */
+  --st-watching: light-dark(#1f7a66, #4fd1b5); /* Watching filled dot (non-text ≥3:1: 4.5:1 light [4.49:1], 10.2:1 dark on --bg; 5.0:1 / 9.4:1 on --paper; never body text on --bg in light). Other statuses use --ink-2 with distinct shapes: Finished filled, Plan to watch hollow ring, On hold half-filled, Dropped dashed ring. */
+
+  /* over images (same in both themes) */
+  --scrim: rgba(8, 8, 10, 0.86);
+  --scrim-soft: rgba(10, 10, 12, 0.7);         /* timestamp, "+2", change-cover chips */
+  --on-image: #ffffff;
+  --subtitle-stroke: #0b0b0d;
+
+  /* per-show tint hooks (set on a show container, never globally on :root; defaults render without a show) */
+  --tint: light-dark(#565d6a, #aeb4be);        /* show fill (watched ticks, lit episode tiles; L 38% light, 70% dark; never text) */
+  --tint-glow: linear-gradient(180deg, light-dark(rgba(106, 115, 133, 0.34), rgba(106, 115, 133, 0.3)), light-dark(rgba(106, 115, 133, 0.08), rgba(106, 115, 133, 0.06)) 70%); /* top-to-bottom glow; uses light-dark() inside colour stops because light-dark() accepts colours, not gradients */
+  --cover-bg: #3d424e;                         /* generated cover background (HSL L clamped 24-34%) */
+  --cover-ink: #f4f1ea;                        /* generated cover text. 8.9:1 on default --cover-bg; always ≥4.5:1 on any clamped --cover-bg */
+
+  /* ---------- type ---------- */
+  --font-display: "Shippori Mincho B1", "Hiragino Mincho ProN", serif;  /* titles, numerals, quotes, names */
+  --font-ui: "Zen Kaku Gothic New", system-ui, sans-serif;              /* everything else, subtitles */
+
+  --text-xs: 12px;     /* badges, timestamps, kbd */
+  --text-sm: 13px;     /* kind labels, captions, meta */
+  --text-md: 15px;     /* secondary UI */
+  --text-base: 16px;   /* body, inputs (never smaller on phones: avoids iOS zoom) */
+  --text-lg: 17px;     /* ranking row title */
+  --text-quote: 20px;  /* "why it matters", lessons (display font) */
+  --text-h2: 24px;     /* section titles (display font) */
+  --text-stat: 30px;   /* stat numbers (display font) */
+  --text-rank: 44px;   /* ranking numerals; 60px for a character top three, 28-36px on phones */
+  --text-h1: clamp(34px, 4.8vw, 56px);
+  --leading: 1.6;
+  --leading-tight: 1.1;
+
+  /* ---------- space ---------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 22px;
+  --space-6: 30px;
+  --space-7: 44px;
+  --space-8: 52px;     /* gap above a section title */
+  --gutter: clamp(16px, 4vw, 72px);
+  --measure: 70ch;     /* longest comfortable line of prose; pages themselves have no max width */
+  --topbar: 58px;
+  --target: 44px;      /* minimum touch target */
+
+  /* ---------- shape ---------- */
+  --radius-sm: 2px;    /* thumbnails, badges */
+  --radius: 3px;       /* cards, buttons, inputs */
+  --radius-lg: 4px;    /* dialogs, continue-watching cards */
+  --shade: 0 1px 2px rgba(0, 0, 0, 0.08), 0 8px 24px -12px rgba(0, 0, 0, 0.25);
+  --shade-pop: 0 24px 60px rgba(0, 0, 0, 0.28);   /* search results */
+  --shade-dialog: 0 30px 80px rgba(0, 0, 0, 0.4);
+
+  /* ---------- image ratios ---------- */
+  --ratio-cover: 2 / 3;      /* show covers, library wall, picker strip */
+  --ratio-portrait: 3 / 4;   /* characters, character moments */
+  --ratio-frame: 16 / 9;     /* scenes, lines, episode tiles, image viewer */
+  --ratio-hero: 16 / 10;     /* continue-watching cards */
+
+  /* ---------- motion ---------- */
+  --ease: ease;
+  --fast: 0.15s;   /* hover reveals, fades */
+  --base: 0.2s;    /* card lift */
+
+  /* ---------- layers ---------- */
+  --z-topbar: 5;
+  --z-popover: 10;
+  --z-toast: 20;
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* Breakpoints (media queries cannot read custom properties):
+ *   phone   ≤ 820px   tabs move to a bottom bar, one-column layouts, search fills the top bar
+ *   medium  ≤ 1180px  search box narrows to 200px
+ *   touch   (hover: none)  hover-only details are hidden; a tap opens the item
+ */

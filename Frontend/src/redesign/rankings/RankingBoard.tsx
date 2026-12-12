@@ -8,11 +8,12 @@ import { invalidate } from '../data/store';
 import { useDeletedToast } from '../data/useUndo';
 import { useApi } from '../data/useApi';
 import { Dialog } from '../ui/Dialog';
-import { keyOf, RankingList, UnrankedList } from '../ui/RankingList';
+import { keyOf, RankingList } from '../ui/RankingList';
+import { useRankDrag } from '../ui/useRankDrag';
+import { LiftedCard, Shelf } from './Shelf';
 import { Async, ErrorState } from '../ui/states';
 import { useToast } from '../ui/Toast';
 import './board.css';
-import { SLOT, bg, sized } from '../ui/images';
 
 /** The slice in the URL: ?genre=, ?series= or ?list= (one at a time). */
 export function sliceFrom(params: URLSearchParams): RankSlice {
@@ -181,75 +182,6 @@ function ListActions({ list, onDeleted }: { list: RankList; onDeleted: () => voi
   );
 }
 
-/** Everything of this kind that isn't in the list yet, each with Add. */
-function AddToList({ kind, list, members }: { kind: RankKindSlug; list: RankList; members: Set<string> }) {
-  const toast = useToast();
-  const all = useApi<Ranking>(paths.ranking(kind));
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-
-  const add = async (target: RankTarget) => {
-    setBusy(true);
-    try {
-      await api.rankLists.addItem(list.id, { type: target.type, id: target.id });
-      await invalidate('/rank-lists/', '/rankings/');
-    } catch (error) {
-      toast(describeError(error));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const candidates = all.data
-    ? [...all.data.entries.map((e) => e.target), ...all.data.unranked].filter((t) => !members.has(keyOf(t)))
-    : [];
-
-  return (
-    <section>
-      <h2>
-        <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Done adding' : `Add to ${list.name}`}
-        </button>
-      </h2>
-      {open &&
-        (candidates.length ? (
-          <ul className="unranked">
-            {candidates.map((target) => (
-              <li key={keyOf(target)} className="unranked-row">
-                <span className="unranked-item">
-                  {target.image_url ? (
-                    <span
-                      className="board-thumb im"
-                      style={bg(sized(target.image_url, SLOT.thumb))}
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <span className="board-thumb hold" aria-hidden="true" />
-                  )}
-                  <span className="rank-text">
-                    <b>{target.title}</b>
-                    {target.subtitle && <small>{target.subtitle}</small>}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={busy}
-                  aria-label={`Add ${target.title}`}
-                  onClick={() => void add(target)}
-                >
-                  Add
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="empty">Everything is already in this list.</p>
-        ))}
-    </section>
-  );
-}
-
 interface RankingBoardProps {
   kind: RankKindSlug;
   /** Characters can be ranked inside one show. */
@@ -268,7 +200,6 @@ export function RankingBoard({ kind, bySeries = false, detail }: RankingBoardPro
   const genres = useApi<Genre[]>(paths.genres());
   const shows = useApi<Series[]>(paths.series());
   const lists = useApi<RankList[]>(paths.rankLists(kind));
-  const [placing, setPlacing] = useState<RankTarget | null>(null);
   const [newList, setNewList] = useState(false);
   const toast = useToast();
   const deleted = useDeletedToast();
@@ -297,12 +228,57 @@ export function RankingBoard({ kind, bySeries = false, detail }: RankingBoardPro
         key={key}
         to={{ search: sliceSearch(target, params) }}
         aria-current={current ? 'page' : undefined}
-        onClick={() => setPlacing(null)}
       >
         {label}
       </Link>
     );
   };
+
+  // A list view's shelf also offers everything of this kind that isn't in the list yet.
+  const all = useApi<Ranking>(paths.ranking(kind));
+  const view = ranking.view.data;
+  const members = new Set(view ? [...view.entries.map((e) => keyOf(e.target)), ...view.unranked.map(keyOf)] : []);
+  const shelf: RankTarget[] = view
+    ? slice.list
+      ? [
+          ...view.unranked,
+          ...(all.data ? [...all.data.entries.map((e) => e.target), ...all.data.unranked] : []).filter(
+            (t) => !members.has(keyOf(t))
+          ),
+        ]
+      : view.unranked
+    : [];
+
+  /** Puts `target` at `gap`. In a list view, something new joins the list first. */
+  const drop = (target: RankTarget, gap: number) => {
+    const join = slice.list && !members.has(keyOf(target)) ? slice.list : null;
+    const rankedAllTime = all.data?.entries.some((e) => keyOf(e.target) === keyOf(target)) ?? false;
+    // The first thing in a list has no neighbours to sit between: it joins and keeps its all-time place.
+    if (join && rankedAllTime && (view?.entries.length ?? 0) === 0) {
+      void api.rankLists
+        .addItem(join, { type: target.type, id: target.id })
+        .then(() => invalidate('/rank-lists/', '/rankings/'))
+        .catch((error: unknown) => toast(describeError(error)));
+      return;
+    }
+    void ranking.placeAt(
+      target,
+      gap,
+      join
+        ? async () => {
+            await api.rankLists.addItem(join, { type: target.type, id: target.id });
+            void invalidate('/rank-lists/');
+          }
+        : undefined
+    );
+  };
+
+  const drag = useRankDrag({
+    total: view?.entries.length ?? 0,
+    onDrop: drop,
+    renderLifted: (target) => <LiftedCard target={target} />,
+    disabled: ranking.busy,
+  });
 
   const removeFromList = async (target: RankTarget) => {
     if (!slice.list) return;
@@ -361,53 +337,37 @@ export function RankingBoard({ kind, bySeries = false, detail }: RankingBoardPro
         )}
         {ranking.error !== undefined && <ErrorState error={ranking.error} />}
         <Async resource={ranking.view}>
-          {(view) => {
-            const members = new Set([...view.entries.map((e) => keyOf(e.target)), ...view.unranked.map(keyOf)]);
-            return (
-              <>
-                {placing && (
-                  <p className="board-placing">
-                    Placing {placing.title}. Choose a slot.{' '}
-                    <button type="button" className="btn btn-quiet" onClick={() => setPlacing(null)}>
-                      Cancel
-                    </button>
-                  </p>
-                )}
-                {view.entries.length === 0 && !placing && <p className="empty">Nothing ranked here yet.</p>}
-                <RankingList
-                  entries={view.entries}
-                  variant={kind === 'character' ? 'characters' : 'default'}
-                  placing={placing}
-                  busy={ranking.busy}
-                  isSlice={Boolean(slice.genre || slice.series || slice.list)}
-                  detail={detail}
-                  onPlaceAt={(index) => {
-                    if (placing) void ranking.place(placing, { index });
-                    setPlacing(null);
-                  }}
-                  onMove={(target, step) => void ranking.move(target, step)}
-                  onDrop={(target, place) => void ranking.place(target, place)}
-                  onRemove={slice.list ? (target) => void removeFromList(target) : undefined}
-                />
-                {view.unranked.length > 0 && <h2>Not ranked yet</h2>}
-                <UnrankedList
-                  items={view.unranked}
-                  placing={placing}
-                  busy={ranking.busy}
-                  onPlace={(target) => {
-                    if (target && view.entries.length === 0) {
-                      void ranking.place(target, {});
-                      return;
-                    }
-                    setPlacing(target);
-                  }}
-                />
-                {list && <AddToList kind={kind} list={list} members={members} />}
-              </>
-            );
-          }}
+          {(current) => (
+            <RankingList
+              entries={current.entries}
+              variant={kind === 'character' ? 'characters' : 'default'}
+              drag={drag}
+              busy={ranking.busy}
+              isSlice={Boolean(slice.genre || slice.series || slice.list)}
+              detail={detail}
+              empty={
+                shelf.length
+                  ? 'Drag something here, or use Add to the end.'
+                  : 'Nothing to rank here yet.'
+              }
+              onMove={(target, step) => void ranking.move(target, step)}
+              onRemove={slice.list ? (target) => void removeFromList(target) : undefined}
+            />
+          )}
         </Async>
       </section>
+      {view && (
+        <aside className="board-shelf" aria-label="Not ranked yet">
+          <Shelf
+            items={shelf}
+            drag={drag}
+            busy={ranking.busy}
+            title={list ? `Add to ${list.name}` : undefined}
+            onAddToEnd={(target) => drop(target, view.entries.length)}
+          />
+        </aside>
+      )}
+      {drag.overlay}
       {newList && <NewListDialog kind={kind} onClose={() => setNewList(false)} />}
     </div>
   );

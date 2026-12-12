@@ -78,11 +78,22 @@ export interface WatchSession {
   client_id: string | null;
 }
 
-export interface FinishedSession extends WatchSession {
+export interface LoggedSession extends WatchSession {
   release_progress: number;
   release_status: string;
   completed_release: boolean;
   episode_note: number | null;
+}
+
+export type FinishedSession = LoggedSession;
+
+export interface AmendedSession extends WatchSession {
+  episode_note: number | null;
+}
+
+export interface UnloggedRelease {
+  release_progress: number;
+  release_status: string;
 }
 
 export type RankKind = 'ANIME' | 'SCENE' | 'LINE' | 'CHARACTER_MOMENT' | 'CHARACTER';
@@ -192,6 +203,16 @@ export interface AnimeLookup {
   cover_url: string;
 }
 
+/** A character found on MyAnimeList (Jikan), as /api/lookup/?type=character returns it. */
+export interface CharacterLookup {
+  source: string;
+  source_id: number | null;
+  name: string;
+  name_kanji: string | null;
+  about: string;
+  portrait_url: string;
+}
+
 export interface Genre {
   id: number;
   name: string;
@@ -260,7 +281,9 @@ export interface Series {
   romaji_title: string | null;
   cover_image: number | null;
   image_url: string | null;
+  created_at?: string;
   genres: Genre[];
+  studios?: Genre[];
   seasons: Season[];
   movies: Movie[];
   favorite_characters: Character[];
@@ -271,4 +294,148 @@ export interface CharacterOverview extends Character {
   counts: { moments: number; scenes: number; lines: number; character_moments: number; images: number };
   best_moments: Moment[];
   gallery_preview: GalleryItem[];
+}
+
+export type JournalEntryKind = 'episode' | 'lesson' | 'moment' | 'character' | 'rewatch';
+
+export interface JournalEntry {
+  id: string;
+  kind: JournalEntryKind;
+  text: string;
+  date: string | null;
+  rating: number | null;
+  series: {
+    id: number;
+    title: string;
+    japanese_title: string | null;
+    cover_url: string | null;
+  };
+  release: {
+    type: 'season' | 'movie';
+    id: number;
+    title: string;
+  } | null;
+  episode_number: number | null;
+  moment: {
+    id: number;
+    kind: MomentKind;
+    text: string;
+    timestamp_seconds: number | null;
+    image_url: string | null;
+  } | null;
+  character: {
+    id: number;
+    name: string;
+    image_url: string | null;
+  } | null;
+}
+
+export interface JournalPageResponse {
+  count: number;
+  results: JournalEntry[];
+}
+
+export type RewatchTargetType = 'series' | 'season' | 'movie' | 'episode';
+
+export interface Rewatch {
+  id: number;
+  target_type: RewatchTargetType;
+  target_id: number;
+  release_title?: string;
+  series_title?: string;
+  episode_number?: number | null;
+  episode_title?: string | null;
+  series_id?: number | null;
+  season_id?: number | null;
+  movie_id?: number | null;
+  start_date: string | null;
+  finish_date: string | null;
+  rating: number | null;
+  notes: string | null;
+}
+
+export interface RewatchInput {
+  target_type?: RewatchTargetType;
+  target_id?: number;
+  start_date?: string | null;
+  finish_date?: string | null;
+  rating?: number | null;
+  notes?: string | null;
+}
+
+export interface NamedCount {
+  name: string;
+  count: number;
+}
+
+export interface JournalStats {
+  activeWatching: number;
+  totalCompleted: number;
+  totalLessons: number;
+  rewatchesCount: number;
+  charactersCount: number;
+  episodesWatched: number;
+  minutesWatched: number;
+  momentCounts: {
+    scene: number;
+    line: number;
+    character: number;
+  };
+  scoreSpread: number[];
+  topGenres: NamedCount[];
+  topStudios: NamedCount[];
+}
+
+export interface RecapSeries {
+  id: number;
+  title: string;
+  japanese_title: string | null;
+  cover_url: string | null;
+}
+
+export interface RecapMoment {
+  id: number;
+  kind: MomentKind;
+  text: string;
+  why: string;
+  episode_number: number | null;
+  image_url: string | null;
+  character: CharacterRef | null;
+  series: RecapSeries;
+}
+
+export interface RecapCharacter {
+  id: number;
+  name: string;
+  why: string;
+  image_url: string | null;
+  moment_count: number;
+  series: RecapSeries;
+}
+
+export interface RecapShow {
+  id: number;
+  title: string;
+  japanese_title: string | null;
+  cover_url: string | null;
+  score: number | null;
+  finished_release: {
+    type: 'season' | 'movie';
+    id: number;
+    title: string;
+    finish_date: string;
+  };
+}
+
+export interface Recap {
+  year: number;
+  episodes: number;
+  minutes: number;
+  moment_counts: Record<MomentKind, number>;
+  thin: boolean;
+  line: RecapMoment | null;
+  scene: RecapMoment | null;
+  character_moment: RecapMoment | null;
+  character: RecapCharacter | null;
+  show: RecapShow | null;
 }

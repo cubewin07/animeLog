@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { paths } from '../../api/endpoints';
-import type { Gallery, Moment, Ranking, Series, WatchSession } from '../../api/types';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { api, paths } from '../../api/endpoints';
+import { describeError } from '../../api/http';
+import type { Gallery, LoggedSession, Moment, Ranking, Rewatch, Series, WatchSession } from '../../api/types';
 import {
-  COMPLETED,
   coverOf,
   episodeCounts,
   nextEpisode,
@@ -11,22 +11,36 @@ import {
   releasesOf,
   showScore,
   showStatus,
+  statusOf,
+  type Release,
 } from '../../data/library';
-import { useStartWatching } from '../../data/sessions';
+import { useLogEpisode, useStartWatching } from '../../data/sessions';
+import { releaseKey, releaseTabLabel, selectRelease, withReleaseParam } from '../../data/showReleases';
+import { invalidate } from '../../data/store';
 import { useApi } from '../../data/useApi';
 import { CoverPicker } from '../../gallery/CoverPicker';
+import { useMomentOpener } from '../../moments/useMomentOpener';
+import { ReleaseDialog } from '../../titles/ReleaseDialog';
 import { ShowDetailsDialog } from '../../titles/ShowDetailsDialog';
+import { today } from '../../titles/titles';
 import { Dialog } from '../../ui/Dialog';
+import { EpisodeLoggedBar } from '../../ui/EpisodeLoggedBar';
+import { GeneratedCover } from '../../ui/GeneratedCover';
+import { StatusDot } from '../../ui/StatusDot';
+import { TintedHero } from '../../ui/TintedHero';
+import { rovingTabIndex } from '../../ui/tabs';
+import { useToast } from '../../ui/Toast';
 import { ErrorState, Loading } from '../../ui/states';
 import { NotFound } from '../PlacePage';
 import { ShowEpisodes } from './ShowEpisodes';
 import { ShowGallery } from './ShowGallery';
 import { ShowMoments } from './ShowMoments';
 import { ShowOverview } from './ShowOverview';
+import { ShowRewatches } from './ShowRewatches';
 import './show.css';
 import { SLOT, bg, sized } from '../../ui/images';
 
-const TABS = ['overview', 'episodes', 'moments', 'gallery'] as const;
+const TABS = ['overview', 'episodes', 'moments', 'gallery', 'rewatches'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -47,9 +61,22 @@ export function genreRanks(series: Series, ranking: Ranking | undefined, allShow
     .sort((a, b) => a.rank - b.rank || a.genre.name.localeCompare(b.genre.name));
 }
 
-function WatchButton({ series }: { series: Series }) {
+function ReleaseActions({
+  series,
+  selected,
+  onLogged,
+}: {
+  series: Series;
+  selected: Release | null;
+  onLogged: (session: LoggedSession) => void;
+}) {
+  const navigate = useNavigate();
+  const toast = useToast();
   const { start, starting } = useStartWatching();
+  const { log, logging } = useLogEpisode();
   const { data: session } = useApi<WatchSession | null>(paths.currentSession());
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+
   if (session && session.series === series.id) {
     return (
       <Link className="btn btn-watch" to={`/watch/${session.id}`}>
@@ -57,132 +84,260 @@ function WatchButton({ series }: { series: Series }) {
       </Link>
     );
   }
-  const release = releasesOf(series).find(
-    (r) => releaseOf(r).status !== COMPLETED && (r.type === 'movie' || nextEpisode(r.season) !== null)
-  );
-  if (!release) return null;
-  const next = release.type === 'season' ? nextEpisode(release.season) : null;
+  if (!selected) return null;
+
+  const status = statusOf(selected);
+  const item = releaseOf(selected);
+  const next = selected.type === 'season' ? nextEpisode(selected.season) : null;
+  const payload =
+    selected.type === 'season'
+      ? { season: selected.season.id, episode_number: next ?? undefined }
+      : { movie: selected.movie.id };
+
+  if (status === 'COMPLETED') {
+    return (
+      <button
+        type="button"
+        className="btn btn-primary"
+        onClick={() => navigate(withReleaseParam(`/show/${series.id}/rewatches?start=1`, selected))}
+      >
+        Start a rewatch
+      </button>
+    );
+  }
+
+  const startWatching = async () => {
+    setUpdatingStatus(true);
+    try {
+      await api.releases.update(selected.type, item.id, {
+        status: 'WATCHING',
+        ...(item.start_date ? {} : { start_date: today() }),
+      });
+      await invalidate('/series/', '/search/');
+      toast(`Started watching ${item.title}`);
+    } catch (error) {
+      toast(describeError(error));
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
+  if (status !== 'WATCHING') {
+    return (
+      <>
+        <button type="button" className="btn btn-primary" disabled={updatingStatus} onClick={() => void startWatching()}>
+          {updatingStatus ? 'Starting…' : 'Start watching'}
+        </button>
+        {(selected.type === 'movie' || next !== null) && (
+          <button
+            type="button"
+            className="btn"
+            disabled={starting}
+            onClick={() => void start(payload)}
+          >
+            {selected.type === 'season' ? `Watch episode ${next} with clock` : `Watch ${item.title} with clock`}
+          </button>
+        )}
+      </>
+    );
+  }
+
+  if (selected.type === 'season' && next === null) return null;
+
   return (
-    <button
-      type="button"
-      className="btn btn-watch"
-      disabled={starting}
-      onClick={() =>
-        void start(
-          release.type === 'season'
-            ? { season: release.season.id, episode_number: next ?? undefined }
-            : { movie: release.movie.id }
-        )
-      }
-    >
-      {release.type === 'season' ? `Watch episode ${next}` : `Watch ${release.movie.title}`}
-    </button>
+    <>
+      <button
+        type="button"
+        className="btn btn-watch"
+        disabled={logging}
+        onClick={() => {
+          void log(payload).then((logged) => {
+            if (logged) onLogged(logged);
+          });
+        }}
+      >
+        {selected.type === 'season' ? `Log episode ${next}` : `Log ${item.title}`}
+      </button>
+      <button type="button" className="btn" disabled={starting} onClick={() => void start(payload)}>
+        {selected.type === 'season' ? `Watch episode ${next} with clock` : `Watch ${item.title} with clock`}
+      </button>
+    </>
   );
 }
 
-function Hero({ series }: { series: Series }) {
+function Hero({
+  series,
+  selected,
+  onSelectRelease,
+  onLogged,
+}: {
+  series: Series;
+  selected: Release | null;
+  onSelectRelease: (release: Release) => void;
+  onLogged: (session: LoggedSession) => void;
+}) {
   const ranking = useApi<Ranking>(paths.ranking('anime'));
   const shows = useApi<Series[]>(paths.series());
   const [choosingCover, setChoosingCover] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [addingRelease, setAddingRelease] = useState(false);
   const cover = coverOf(series);
   const score = showScore(series);
   const rank = ranking.data?.entries.find((e) => e.target.type === 'series' && e.target.id === series.id)?.rank;
   const bestGenre = useMemo(() => genreRanks(series, ranking.data, shows.data)[0], [series, ranking.data, shows.data]);
   const { watched, total } = episodeCounts(series);
   const finished = showStatus(series) === 'finished';
+  const releases = releasesOf(series);
+  const activeKey = selected ? releaseKey(selected) : null;
 
   return (
-    <section className="show-hero">
-      {cover ? (
-        <div
-          className="show-hero-cover im"
-          style={bg(sized(cover, SLOT.hero))}
-          role="img"
-          aria-label={`${series.title} cover`}
-        />
-      ) : (
-        <button type="button" className="show-hero-cover hold" onClick={() => setChoosingCover(true)}>
-          + Choose a cover
-        </button>
-      )}
-      <div>
-        {series.japanese_title && (
-          <p className="eyebrow" lang="ja">
-            {series.japanese_title}
-          </p>
-        )}
-        <h1>{series.title}</h1>
-        {series.genres.length > 0 && <p className="dim show-genres">{series.genres.map((g) => g.name).join(' · ')}</p>}
-        <dl className="stats">
-          <div>
-            <dt>Score</dt>
-            <dd>{score ?? '—'}</dd>
-          </div>
-          <div>
-            <dt>All-time</dt>
-            <dd>{rank ? `#${rank}` : '—'}</dd>
-          </div>
-          {bestGenre && (
-            <div>
-              <dt>{bestGenre.genre.name}</dt>
-              <dd>#{bestGenre.rank}</dd>
-            </div>
+    <TintedHero variant="full" bordered series={{ title: series.title, image_url: cover }} className="show-hero-band">
+      <div className="show-hero-inner">
+        <div className="show-hero">
+          {cover ? (
+            <div
+              className="show-hero-cover im"
+              style={bg(sized(cover, SLOT.hero))}
+              role="img"
+              aria-label={`${series.title} cover`}
+            />
+          ) : (
+            <button
+              type="button"
+              className="show-hero-cover is-generated"
+              tabIndex={-1}
+              aria-hidden="true"
+              onClick={() => setChoosingCover(true)}
+            >
+              <GeneratedCover title={series.title} japaneseTitle={series.japanese_title} slot="hero" decorative />
+            </button>
           )}
           <div>
-            <dt>Episodes</dt>
-            <dd className="num">{finished || !total ? (total ?? watched) : `${watched}/${total}`}</dd>
+            {series.japanese_title && (
+              <p className="eyebrow" lang="ja">
+                {series.japanese_title}
+              </p>
+            )}
+            <p className="dim show-status">
+              <StatusDot status={showStatus(series)} />
+              {series.genres.length > 0 && ` · ${series.genres.map((g) => g.name).join(' · ')}`}
+            </p>
+            <h1>{series.title}</h1>
+            <dl className="stats">
+              <div>
+                <dt>Score</dt>
+                <dd>{score ?? '—'}</dd>
+              </div>
+              {rank && (
+                <div>
+                  <dt>All-time</dt>
+                  <dd className={rank === 1 ? 'is-first' : undefined}>#{rank}</dd>
+                </div>
+              )}
+              {bestGenre && (
+                <div>
+                  <dt>{bestGenre.genre.name}</dt>
+                  <dd>#{bestGenre.rank}</dd>
+                </div>
+              )}
+              <div>
+                <dt>Episodes</dt>
+                <dd className="num">{finished || !total ? (total ?? watched) : `${watched}/${total}`}</dd>
+              </div>
+            </dl>
+            <div className="actions">
+              <ReleaseActions series={series} selected={selected} onLogged={onLogged} />
+              <button type="button" className="btn" onClick={() => setChoosingCover(true)}>
+                {cover ? 'Change cover' : 'Choose a cover'}
+              </button>
+              <button type="button" className="btn btn-quiet" onClick={() => setEditing(true)}>
+                Edit show
+              </button>
+            </div>
           </div>
-        </dl>
-        <div className="actions">
-          <WatchButton series={series} />
-          <button type="button" className="btn" onClick={() => setChoosingCover(true)}>
-            Change cover
-          </button>
-          <button type="button" className="btn btn-quiet" onClick={() => setEditing(true)}>
-            Edit show
+        </div>
+        <div className="release-switcher">
+          <div
+            className="release-tabs"
+            role="tablist"
+            aria-label="Seasons and movies"
+            onKeyDown={(event) => {
+              const current = releases.findIndex((release) => releaseKey(release) === activeKey);
+              const target = rovingTabIndex(event.key, Math.max(current, 0), releases.length);
+              if (target === null) return;
+              event.preventDefault();
+              onSelectRelease(releases[target]);
+              const tabs = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+              tabs[target]?.focus();
+            }}
+          >
+            {releases.map((release) => {
+              const key = releaseKey(release);
+              const selectedTab = key === activeKey;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  className="release-tab"
+                  aria-selected={selectedTab}
+                  tabIndex={selectedTab || (!activeKey && release === releases[0]) ? 0 : -1}
+                  onClick={() => onSelectRelease(release)}
+                >
+                  {releaseTabLabel(release)}
+                </button>
+              );
+            })}
+          </div>
+          <button type="button" className="release-tab is-add" onClick={() => setAddingRelease(true)}>
+            + Season or movie
           </button>
         </div>
+        {editing && <ShowDetailsDialog series={series} onClose={() => setEditing(false)} />}
+        {addingRelease && (
+          <ReleaseDialog series={series} allowTypeSwitch onClose={() => setAddingRelease(false)} />
+        )}
+        {choosingCover && (
+          <Dialog title={`Choose a cover for ${series.title}`} size="wide" onClose={() => setChoosingCover(false)}>
+            <p className="dim">Any image saved to {series.title} or to one of its moments.</p>
+            <CoverPicker series={series} />
+          </Dialog>
+        )}
       </div>
-      {editing && <ShowDetailsDialog series={series} onClose={() => setEditing(false)} />}
-      {choosingCover && (
-        <Dialog title={`Choose a cover for ${series.title}`} size="wide" onClose={() => setChoosingCover(false)}>
-          <p className="dim">Any image saved to {series.title} or to one of its moments.</p>
-          <CoverPicker series={series} />
-        </Dialog>
-      )}
-    </section>
+    </TintedHero>
   );
 }
 
-function SectionTabs({ series, tab }: { series: Series; tab: Tab }) {
+function SectionTabs({ series, tab, selected }: { series: Series; tab: Tab; selected: Release | null }) {
   const moments = useApi<Moment[]>(paths.moments({ series: series.id }));
   const gallery = useApi<Gallery>(paths.seriesGallery(series.id));
+  const rewatches = useApi<Rewatch[]>(paths.rewatches(series.id));
   const { total, watched } = episodeCounts(series);
   const counts: Record<Tab, number | undefined> = {
     overview: undefined,
     episodes: total ?? watched,
     moments: moments.data?.length,
     gallery: gallery.data?.counts.all,
+    rewatches: rewatches.data?.length,
   };
   const label: Record<Tab, string> = {
     overview: 'Overview',
     episodes: 'Episodes',
     moments: 'Moments',
     gallery: 'Gallery',
+    rewatches: 'Rewatches',
   };
   return (
     <nav className="section-tabs" aria-label="Show sections">
-      {TABS.map((key) => (
-        <Link
-          key={key}
-          to={key === 'overview' ? `/show/${series.id}` : `/show/${series.id}/${key}`}
-          aria-current={tab === key ? 'page' : undefined}
-        >
-          {label[key]}
-          {counts[key] !== undefined && <span className="dim num">{counts[key]}</span>}
-        </Link>
-      ))}
+      {TABS.map((key) => {
+        const base = key === 'overview' ? `/show/${series.id}` : `/show/${series.id}/${key}`;
+        return (
+          <Link key={key} to={withReleaseParam(base, selected)} aria-current={tab === key ? 'page' : undefined}>
+            {label[key]}
+            {counts[key] !== undefined && <span className="dim num">{counts[key]}</span>}
+          </Link>
+        );
+      })}
     </nav>
   );
 }
@@ -190,11 +345,14 @@ function SectionTabs({ series, tab }: { series: Series; tab: Tab }) {
 /** /show/:id[/episodes|moments|gallery]: overview first, details behind tabs (README §3). */
 export function ShowPage() {
   const params = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const showId = params.showId ?? '';
   const sub = (params['*'] ?? '').split('/')[0];
   const valid = /^\d+$/.test(showId) && (sub === '' || (TABS as readonly string[]).includes(sub));
   const tab: Tab = (TABS as readonly string[]).includes(sub) ? (sub as Tab) : 'overview';
   const show = useApi<Series>(valid ? paths.oneSeries(showId) : null);
+  const [justLogged, setJustLogged] = useState<LoggedSession | null>(null);
+  const opener = useMomentOpener();
 
   if (!valid) return <NotFound />;
   if (show.pending) {
@@ -214,15 +372,45 @@ export function ShowPage() {
   }
 
   const series = show.data;
+  const selected = selectRelease(series, searchParams.get('release'));
+  const activeLogged = justLogged && justLogged.series === series.id ? justLogged : null;
+
+  const select = (release: Release) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('release', releaseKey(release));
+    setSearchParams(next, { replace: true });
+    setJustLogged(null);
+  };
+
   return (
-    <main className="page">
-      {show.error !== undefined && <ErrorState error={show.error} onRetry={() => void show.reload()} />}
-      <Hero series={series} />
-      <SectionTabs series={series} tab={tab} />
-      {tab === 'overview' && <ShowOverview series={series} />}
-      {tab === 'episodes' && <ShowEpisodes series={series} />}
-      {tab === 'moments' && <ShowMoments series={series} />}
-      {tab === 'gallery' && <ShowGallery series={series} />}
+    <main>
+      <Hero series={series} selected={selected} onSelectRelease={select} onLogged={setJustLogged} />
+      <div className="page show-content">
+        {show.error !== undefined && <ErrorState error={show.error} onRetry={() => void show.reload()} />}
+        {activeLogged && (
+          <EpisodeLoggedBar
+            session={activeLogged}
+            onUndone={() => {
+              setJustLogged(null);
+              void show.reload();
+            }}
+            onAddMoment={(kind) => {
+              const target = activeLogged.season
+                ? { season: activeLogged.season, episode: activeLogged.episode_number ?? undefined }
+                : { movie: activeLogged.movie ?? undefined };
+              opener.create({ kind, series: series.id, seriesTitle: series.title, ...target });
+            }}
+            onDismiss={() => setJustLogged(null)}
+          />
+        )}
+        <SectionTabs series={series} tab={tab} selected={selected} />
+        {tab === 'overview' && <ShowOverview series={series} selected={selected} />}
+        {tab === 'episodes' && <ShowEpisodes series={series} />}
+        {tab === 'moments' && <ShowMoments series={series} />}
+        {tab === 'gallery' && <ShowGallery series={series} />}
+        {tab === 'rewatches' && <ShowRewatches series={series} selected={selected} />}
+        {opener.element}
+      </div>
     </main>
   );
 }

@@ -1,3 +1,4 @@
+import { GeneratedPortrait } from '../../ui/GeneratedPortrait';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { paths } from '../../api/endpoints';
@@ -37,24 +38,25 @@ function plural(n: number, word: string) {
 
 export function CharacterCard({ person, counts }: { person: Character; counts: CharacterCounts }) {
   const [ref, style] = useLazyBackground<HTMLSpanElement>(sized(person.image_url, SLOT.wall));
+  const more = (
+    <span className="show-card-more" aria-hidden="true">
+      {person.why && <span className="show-card-quote">{person.why}</span>}
+      <span>
+        {plural(counts.moments, 'moment')} · {plural(counts.lines, 'line')} · {plural(person.images.length, 'image')}
+      </span>
+    </span>
+  );
   return (
     <Link className="show-card is-portrait" to={`/character/${person.id}`}>
-      <span
-        ref={ref}
-        className={`show-card-cover ${person.image_url ? 'im' : 'hold'}`}
-        style={style}
-        role="img"
-        aria-label={person.name}
-      >
-        {!person.image_url && <span aria-hidden="true">No portrait yet</span>}
-        <span className="show-card-more" aria-hidden="true">
-          {person.why && <span className="show-card-quote">{person.why}</span>}
-          <span>
-            {plural(counts.moments, 'moment')} · {plural(counts.lines, 'line')} ·{' '}
-            {plural(person.images.length, 'image')}
-          </span>
+      {person.image_url ? (
+        <span ref={ref} className="show-card-cover im" style={style} role="img" aria-label={person.name}>
+          {more}
         </span>
-      </span>
+      ) : (
+        <GeneratedPortrait name={person.name} showTitle={person.series_title} className="show-card-cover">
+          {more}
+        </GeneratedPortrait>
+      )}
       <b className="show-card-name">{person.name}</b>
       <span className="show-card-line">{person.series_title}</span>
     </Link>

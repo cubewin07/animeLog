@@ -1,0 +1,22 @@
+.status-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-dot-mark {
+  flex: none;
+  color: var(--ink-2);
+}
+
+.status-dot-mark.is-watching {
+  color: var(--st-watching);
+}
+
+.show-card-more .status-dot-mark {
+  color: var(--on-image);
+}
+
+.show-card-more .status-dot-mark.is-watching {
+  color: #4fd1b5;
+}

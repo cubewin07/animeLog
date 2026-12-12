@@ -36,7 +36,9 @@ test('add a show from a MyAnimeList result, then finish its season', async ({ pa
   await dialog.getByRole('button', { name: 'Search' }).click();
   await dialog.getByRole('button', { name: /Mushishi.*Use this/ }).click();
   await expect(dialog.getByText('From MyAnimeList: Mushishi')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Add show' }).click();
+  await dialog.getByRole('button', { name: 'Plan to watch' }).click();
+  await expect(dialog.getByRole('button', { name: 'Plan to watch' })).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByRole('button', { name: 'Add Mushishi' }).click();
   await expect(toast(page)).toHaveText('Mushishi added');
 
   // Adding a show opens its page.
@@ -57,6 +59,6 @@ test('old addresses open the new pages', async ({ page, journal }) => {
   const show = await journal.show({ title: 'Frieren' });
   await page.goto(`/anime/${show.id}`);
   await expect(page).toHaveURL(new RegExp(`/show/${show.id}$`));
-  await page.goto('/journal');
-  await expect(page).toHaveURL(/\/notes$/);
+  await page.goto('/notes');
+  await expect(page).toHaveURL(/\/journal$/);
 });

@@ -13,7 +13,11 @@ def get_socratic_reflection_prompt(title: str = "", media_format: str = "anime")
         "1. The Turning Point: What specific scene, character choice, or moral dilemma challenged your initial assumptions?\n"
         "2. The Real-World Parallel: How does the philosophy or struggle in this story mirror a situation, relationship, or dilemma in your own life?\n"
         "3. The Lasting Rule: What single sentence of life advice or virtue would you preserve in your AnimeLog notes to remember years from now?\n\n"
-        "After the user answers, synthesize their thoughts into a poignant takeaway note and offer to save it using the `update_anime_progress` or `add_episode_note` tool."
+        "After the user answers, synthesize their thoughts into a poignant takeaway note and offer to save it with the matching tool:\n"
+        "- for a watched episode -> `log_episode`, then `amend_episode` (with `episode_score` and `thought`)\n"
+        "- for a season or movie lesson -> `update_anime_season` or `update_anime_movie` (`notes`)\n"
+        "- for a rewatch -> `log_rewatch`\n"
+        "- for a character -> `add_favorite_character`"
     )
 
 

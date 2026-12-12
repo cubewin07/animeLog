@@ -1,0 +1,78 @@
+/* Compact EpisodeMap on Show Overview (DESIGN §4). */
+
+.episode-map-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-8) 0 var(--space-4);
+}
+
+.episode-map-head h2 {
+  margin: 0;
+}
+
+.episode-map-legend {
+  font-size: var(--text-sm);
+}
+
+.episode-map-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--target), 1fr));
+  gap: 6px;
+}
+
+.episode-map-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--hold);
+  color: var(--ink-on-hold);
+  font: 600 var(--text-md) / 1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.episode-map-tile.is-watched {
+  background: var(--tint);
+  color: var(--on-accent);
+  font-weight: 800;
+}
+
+.episode-map-tile.is-watched.is-ink {
+  color: var(--ink);
+}
+
+.episode-map-tile.has-note {
+  box-shadow: inset 0 0 0 2px var(--ochre);
+}
+
+.episode-map-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+.episode-map-hint {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .episode-map-tile {
+    transition: transform var(--fast) var(--ease);
+  }
+
+  .episode-map-tile:hover {
+    transform: translateY(-1px);
+  }
+}

@@ -37,6 +37,6 @@ test('download a backup, empty the journal, and bring it all back', async ({ pag
   await expect
     .poll(() => page.locator('.ranking .rank-row .rank-text b').allTextContents())
     .toEqual(['Mushishi', 'Frieren']);
-  await page.goto('/notes');
+  await page.goto('/journal');
   await expect(page.getByText('Time passes.')).toBeVisible();
 });

@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -20,6 +20,7 @@ from .models import (
     RankKind,
     RankList,
     RankListItem,
+    Rewatch,
     WatchSession,
 )
 from .services import rankings
@@ -111,6 +112,13 @@ class UndoTests(APITestCase):
         moment = Moment.objects.get(pk=self.moment.pk)
         self.assertEqual(moment.text, "Hmm.")
         self.assertEqual(list(moment.characters.all()), [self.himmel])
+
+    def test_episode_thought_delete_and_undo(self):
+        res = self.client.delete(f"/api/episode-notes/{self.note.pk}/")
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(EpisodeNote.objects.filter(pk=self.note.pk).exists())
+        self.assertEqual(self.undo(res.data["undo"]).status_code, 200)
+        self.assertEqual(EpisodeNote.objects.get(pk=self.note.pk).note, "Time passes.")
 
     def test_taking_a_show_out_of_the_ranking_can_be_undone_in_place(self):
         third = AnimeSeries.objects.create(title="Ping Pong")
@@ -210,3 +218,34 @@ class UndoTests(APITestCase):
         self.assertFalse(RankEntry.objects.filter(kind=RankKind.LINE).exists())
         self.assertEqual(self.undo(list_token).status_code, 409)
         self.assertEqual(line_list.items.count(), 0)
+
+    def test_rewatch_delete_and_undo(self):
+        rewatch = Rewatch.objects.create(
+            content_object=self.season,
+            start_date=date(2025, 1, 10),
+            finish_date=date(2025, 1, 20),
+            rating=10,
+            notes="Even richer on the second pass.",
+        )
+        res = self.client.delete(f"/api/rewatches/{rewatch.pk}/")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("undo", res.data)
+        self.assertFalse(Rewatch.objects.filter(pk=rewatch.pk).exists())
+
+        undo_res = self.undo(res.data["undo"])
+        self.assertEqual(undo_res.status_code, 200, undo_res.data)
+        restored = Rewatch.objects.get(pk=rewatch.pk)
+        self.assertEqual(restored.content_object, self.season)
+        self.assertEqual(restored.start_date, date(2025, 1, 10))
+        self.assertEqual(restored.finish_date, date(2025, 1, 20))
+        self.assertEqual(restored.rating, 10)
+        self.assertEqual(restored.notes, "Even richer on the second pass.")
+
+    def test_undo_refuses_rewatch_when_target_season_is_gone(self):
+        rewatch = Rewatch.objects.create(content_object=self.season, notes="Rewatch pass.")
+        token = self.client.delete(f"/api/rewatches/{rewatch.pk}/").data["undo"]
+        self.client.delete(f"/api/seasons/{self.season.pk}/")
+
+        res = self.undo(token)
+        self.assertEqual(res.status_code, 409)
+        self.assertFalse(Rewatch.objects.filter(pk=rewatch.pk).exists())
