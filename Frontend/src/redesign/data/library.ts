@@ -68,13 +68,13 @@ export function inProgress(seriesList: Series[]): Release[] {
   return seriesList.flatMap((series) => releasesOf(series).filter((release) => statusOf(release) === WATCHING));
 }
 
-/** "Episode 15 of 28", "Episode 15", "Movie". */
+/** How far you are: "14 of 28 watched", "3 watched", "Not started", "Movie". */
 export function episodeLine(release: Release): string {
   if (release.type === 'movie') return 'Movie';
-  const next = nextEpisode(release.season);
-  const total = release.season.total_episodes;
-  if (next === null) return `All ${total} episodes`;
-  return total ? `Episode ${next} of ${total}` : `Episode ${next}`;
+  const { progress, total_episodes: total } = release.season;
+  if (nextEpisode(release.season) === null) return `All ${total} episodes`;
+  if (progress === 0) return 'Not started';
+  return total ? `${progress} of ${total} watched` : `${progress} watched`;
 }
 
 export function findRelease(series: Series, type: 'season' | 'movie', id: number): Release | undefined {

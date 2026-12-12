@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { JournalEntry, Moment, Movie, Season, Series } from '../api/types';
+import type { EpisodeNote, JournalEntry, Moment, Movie, Season, Series } from '../api/types';
 import type { ActivityEvent } from './progression/journal';
 import {
   episodeTicks,
   toGoLine,
+  lastThought,
   countPlanned,
   daysAgoIso,
   formatRelativeAge,
@@ -274,5 +275,31 @@ describe('episodeTicks and toGoLine', () => {
 
   it('says nothing to go when the season is done', () => {
     expect(toGoLine(seasonRelease(12, 12))).toBeNull();
+  });
+});
+
+describe('lastThought', () => {
+  const note = (episode_number: number, text: string): EpisodeNote => ({
+    id: episode_number,
+    season: 1,
+    episode_number,
+    episode_title: null,
+    note: text,
+    rating: null,
+    created_at: '2026-08-01T00:00:00Z',
+  });
+  const release = (progress: number, notes: EpisodeNote[]) => {
+    const season = { ...makeSeason({ progress, total_episodes: 28 }), episode_notes: notes };
+    return { type: 'season' as const, season, series: makeSeries(1, 'Frieren', [season]) };
+  };
+
+  it('is the thought on the latest watched episode that has one', () => {
+    const notes = [note(3, 'Early.'), note(8, 'Aura.'), note(12, ''), note(20, 'Not watched yet?')];
+    expect(lastThought(release(17, notes))?.episode_number).toBe(8);
+  });
+
+  it('is nothing when no watched episode has a thought, or for a movie', () => {
+    expect(lastThought(release(17, [note(20, 'Later.')]))).toBeNull();
+    expect(lastThought(release(0, []))).toBeNull();
   });
 });

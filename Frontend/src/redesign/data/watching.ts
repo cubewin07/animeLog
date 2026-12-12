@@ -1,4 +1,4 @@
-import type { JournalEntry, Moment, Series } from '../api/types';
+import type { EpisodeNote, JournalEntry, Moment, Series } from '../api/types';
 import { releaseOf, releasesOf, statusOf, type Release } from './library';
 import type { ActivityEvent } from './progression/journal';
 import { pickResurfaced } from './resurface';
@@ -230,4 +230,15 @@ export function toGoLine(release: Release): string | null {
   const { progress, total_episodes: total } = release.season;
   if (!total || progress >= total) return null;
   return `${total - progress} to go`;
+}
+
+/** Where you left off: the thought on the latest watched episode that has one. */
+export function lastThought(release: Release): EpisodeNote | null {
+  if (release.type !== 'season') return null;
+  const { progress, episode_notes: notes } = release.season;
+  const written = notes.filter((n) => n.note.trim() && n.episode_number <= progress);
+  return written.reduce<EpisodeNote | null>(
+    (best, n) => (!best || n.episode_number > best.episode_number ? n : best),
+    null
+  );
 }

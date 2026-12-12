@@ -81,3 +81,14 @@ test('episode tiles show the thought, and which episode is next', async ({ page,
   await expect(page.getByRole('button', { name: /^Episode 4\b/ })).toContainText('Up next');
   await expect(page.getByRole('button', { name: /^Episode 5\b/ })).not.toContainText('Up next');
 });
+
+test('the Watching card says how far you are and shows your last thought', async ({ page, journal }) => {
+  const show = await journal.show({ title: 'Frieren', season: { total: 28, progress: 17 } });
+  await journal.note(show.season, 8, 'Aura, held for centuries.', 9);
+
+  await page.goto('/');
+  const card = page.getByRole('article', { name: 'Frieren' });
+  await expect(card).toContainText('17 of 28 watched');
+  await expect(card).toContainText('Your last thought · episode 8');
+  await expect(card).toContainText('Aura, held for centuries.');
+});

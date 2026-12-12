@@ -90,9 +90,13 @@ describe('library helpers', () => {
     expect(nextEpisode(season({ progress: 3, total_episodes: null }))).toBe(4);
   });
 
-  it('describes the next episode', () => {
+  it('says how far you are, counting what you watched', () => {
     const [release] = releasesOf(series());
-    expect(episodeLine(release)).toBe('Episode 15 of 28');
+    expect(episodeLine(release)).toBe('14 of 28 watched');
+    expect(episodeLine({ ...release, season: season({ progress: 0 }) } as typeof release)).toBe('Not started');
+    expect(episodeLine({ ...release, season: season({ progress: 3, total_episodes: null }) } as typeof release)).toBe(
+      '3 watched'
+    );
     expect(progressOf(release)).toBe(0.5);
   });
 

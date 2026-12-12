@@ -4,14 +4,14 @@ test('quick log three episodes in a row, amend one, and undo the last', async ({
   const show = await journal.show({ title: 'Frieren', season: { progress: 10, total: 28 } });
 
   await page.goto('/');
-  await expect(page.getByText('Episode 11 of 28')).toBeVisible();
+  await expect(page.getByText('10 of 28 watched')).toBeVisible();
 
   await page.getByRole('button', { name: 'Log episode 11' }).click();
-  await expect(page.getByText('Episode 12 of 28')).toBeVisible();
+  await expect(page.getByText('11 of 28 watched')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Episode 11 logged' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Log episode 12' }).click();
-  await expect(page.getByText('Episode 13 of 28')).toBeVisible();
+  await expect(page.getByText('12 of 28 watched')).toBeVisible();
   const bar12 = page.getByRole('region', { name: 'Episode 12 logged' });
   await expect(bar12).toBeVisible();
 
@@ -25,14 +25,14 @@ test('quick log three episodes in a row, amend one, and undo the last', async ({
   await expect(bar12.getByRole('status')).toHaveText('Saved');
 
   await page.getByRole('button', { name: 'Log episode 13' }).click();
-  await expect(page.getByText('Episode 14 of 28')).toBeVisible();
+  await expect(page.getByText('13 of 28 watched')).toBeVisible();
   const bar13 = page.getByRole('region', { name: 'Episode 13 logged' });
   await expect(bar13).toBeVisible();
 
   await bar13.getByRole('button', { name: 'Undo' }).click();
   await expect(toast(page)).toHaveText('Episode 13 unlogged');
   await expect(bar13).toBeHidden();
-  await expect(page.getByText('Episode 13 of 28')).toBeVisible();
+  await expect(page.getByText('12 of 28 watched')).toBeVisible();
   await expect.poll(async () => (await journal.get<{ progress: number }>(`/seasons/${show.season}/`)).progress).toBe(12);
 
   await page.goto('/journal');

@@ -34,6 +34,7 @@ import {
   journalKindLabel,
   pickJournalEntry,
   toGoLine,
+  lastThought,
   todayIsoDate,
   upNext,
   upNextMeta,
@@ -98,6 +99,7 @@ function ContinueCard({
   const canStart = release.type === 'movie' || next !== null;
   const ticks = episodeTicks(release);
   const toGo = toGoLine(release);
+  const last = lastThought(release);
 
   return (
     <div className="cw-item">
@@ -105,7 +107,7 @@ function ContinueCard({
         as="article"
         variant="card"
         series={{ title: release.series.title, image_url: cover }}
-        className="cw"
+        className={last ? 'cw has-last' : 'cw'}
         aria-labelledby={`cw-title-${releaseKey(release)}`}
       >
         <Link className="cw-cover" to={`/show/${release.series.id}`} tabIndex={-1} aria-hidden="true">
@@ -187,6 +189,15 @@ function ContinueCard({
             </Link>
           </div>
         </div>
+        {last && (
+          <figure className="cw-last">
+            <figcaption className="cw-last-label">
+              Your last thought · episode {last.episode_number}
+              {last.rating ? <span className="num"> · {last.rating}/10</span> : null}
+            </figcaption>
+            <blockquote>{last.note}</blockquote>
+          </figure>
+        )}
       </TintedHero>
       {logged && (
         <EpisodeLoggedBar
