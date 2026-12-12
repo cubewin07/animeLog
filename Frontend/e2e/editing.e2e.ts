@@ -1,0 +1,71 @@
+import { expect, test, toast } from './support';
+
+/** Things the old app let you fix after the fact, kept in the redesign. */
+
+test('edit a character’s name and why they matter', async ({ page, journal }) => {
+  const show = await journal.show({ title: 'Frieren' });
+  const himmel = await journal.post<{ id: number }>('/characters/', { series: show.id, name: 'Himel', why: 'Statues.' });
+
+  await page.goto(`/character/${himmel.id}`);
+  await page.getByRole('button', { name: 'Edit character' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Name').fill('Himmel the Hero');
+  await dialog.getByLabel('Why they matter').fill('He made sure she would never be alone.');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Himmel the Hero');
+  await expect(page.getByText('He made sure she would never be alone.')).toBeVisible();
+});
+
+test('a deleted character comes back with Undo', async ({ page, journal }) => {
+  const show = await journal.show({ title: 'Frieren' });
+  const himmel = await journal.post<{ id: number }>('/characters/', { series: show.id, name: 'Himmel' });
+
+  await page.goto(`/character/${himmel.id}`);
+  await page.getByRole('button', { name: 'Edit character' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Delete character' }).click();
+  await dialog.getByRole('button', { name: 'Yes, delete it' }).click();
+
+  await expect(toast(page)).toContainText('Himmel deleted');
+  await expect(page).toHaveURL(/\/characters$/);
+  await toast(page).getByRole('button', { name: 'Undo' }).click();
+  await expect(toast(page)).toHaveText('Himmel is back');
+  await expect(page).toHaveURL(new RegExp(`/character/${himmel.id}$`));
+});
+
+test('write an episode thought from its episode', async ({ page, journal }) => {
+  const show = await journal.show({ title: 'Frieren', season: { total: 28, progress: 3 } });
+
+  await page.goto(`/show/${show.id}/episodes`);
+  await page.getByRole('button', { name: /^Episode 2\b/ }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Write a thought' }).click();
+  await dialog.getByLabel('Your thought on episode 2').fill('The ring, and the flower field.');
+  await dialog.getByRole('button', { name: 'Save thought' }).click();
+
+  await expect(dialog.getByText('The ring, and the flower field.')).toBeVisible();
+  await expect(toast(page)).toContainText('Thought saved');
+});
+
+test('edit an episode thought, then delete it and Undo', async ({ page, journal }) => {
+  const show = await journal.show({ title: 'Frieren', season: { total: 28, progress: 3 } });
+  await journal.note(show.season, 1, 'Slow start.');
+
+  await page.goto(`/show/${show.id}/episodes`);
+  await page.getByRole('button', { name: /^Episode 1\b/ }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Edit thought' }).click();
+  await dialog.getByLabel('Your thought on episode 1').fill('A quiet start that pays off.');
+  await dialog.getByRole('button', { name: 'Save thought' }).click();
+  await expect(dialog.getByText('A quiet start that pays off.')).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Edit thought' }).click();
+  await dialog.getByRole('button', { name: 'Delete thought' }).click();
+  // The dialog stays open, so Undo is offered right where the thought was.
+  await expect(dialog.getByText('Thought deleted.')).toBeVisible();
+  await expect(dialog.getByText('A quiet start that pays off.')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Undo' }).click();
+  await expect(toast(page)).toHaveText('Thought on episode 1 is back');
+  await expect(dialog.getByText('A quiet start that pays off.')).toBeVisible();
+});

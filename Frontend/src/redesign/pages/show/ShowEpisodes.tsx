@@ -7,6 +7,7 @@ import { Dialog } from '../../ui/Dialog';
 import { MomentCard, MomentGrid } from '../../ui/MomentCard';
 import { Async } from '../../ui/states';
 import { AddButtons } from '../../moments/AddButtons';
+import { EpisodeThought } from './EpisodeThought';
 import { SLOT, bg, sized } from '../../ui/images';
 
 /** A moment saved without a season belongs to the show's only season, if it has just one. */
@@ -47,8 +48,7 @@ export function EpisodeDialog({
       title={`${series.title}${many ? ` · ${season.title}` : ''} · Episode ${episode}`}
       onClose={onClose}
     >
-      {note?.note && <p className="quote episode-note">{note.note}</p>}
-      {note?.rating && <p className="dim">Scored {note.rating}</p>}
+      <EpisodeThought seasonId={season.id} episode={episode} note={note} />
       <AddButtons onAdd={add} />
       {moments.length ? (
         <MomentGrid>

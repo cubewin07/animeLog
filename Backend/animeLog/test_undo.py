@@ -113,6 +113,13 @@ class UndoTests(APITestCase):
         self.assertEqual(moment.text, "Hmm.")
         self.assertEqual(list(moment.characters.all()), [self.himmel])
 
+    def test_episode_thought_delete_and_undo(self):
+        res = self.client.delete(f"/api/episode-notes/{self.note.pk}/")
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(EpisodeNote.objects.filter(pk=self.note.pk).exists())
+        self.assertEqual(self.undo(res.data["undo"]).status_code, 200)
+        self.assertEqual(EpisodeNote.objects.get(pk=self.note.pk).note, "Time passes.")
+
     def test_taking_a_show_out_of_the_ranking_can_be_undone_in_place(self):
         third = AnimeSeries.objects.create(title="Ping Pong")
         rankings.place(RankKind.ANIME, third)

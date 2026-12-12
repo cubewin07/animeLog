@@ -261,7 +261,29 @@
 }
 
 .episode-note {
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+/* An episode's thought in its dialog: read, write, edit (DESIGN §6 Episode dialog). */
+.episode-thought,
+.episode-thought-edit,
+.episode-thought-empty {
+  margin: 0 0 var(--space-4);
+}
+
+.episode-thought-meta {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.episode-thought-edit {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.episode-thought-input {
+  max-width: var(--measure);
+  font: 600 var(--text-quote) / var(--leading) var(--font-display);
 }
 
 .show-drop {

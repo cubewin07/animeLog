@@ -18,6 +18,7 @@ import { TintedHero } from '../../ui/TintedHero';
 import { Async, ErrorState, Loading } from '../../ui/states';
 import { useToast } from '../../ui/Toast';
 import { NotFound } from '../PlacePage';
+import { EditCharacterDialog } from './EditCharacterDialog';
 import '../show/show.css';
 import '../../gallery/gallery.css';
 import '../../moments/addButtons.css';
@@ -105,6 +106,7 @@ function PortraitDialog({ person, onClose }: { person: CharacterOverview; onClos
 
 function Hero({ person }: { person: CharacterOverview }) {
   const [choosing, setChoosing] = useState(false);
+  const [editing, setEditing] = useState(false);
   const show = useApi<Series>(paths.oneSeries(person.series));
   const showTintSeries = {
     title: show.data?.title ?? person.series_title,
@@ -161,12 +163,16 @@ function Hero({ person }: { person: CharacterOverview }) {
             <button type="button" className="btn" onClick={() => setChoosing(true)}>
               {person.image_url ? 'Change portrait' : 'Choose a portrait'}
             </button>
+            <button type="button" className="btn btn-quiet" onClick={() => setEditing(true)}>
+              Edit character
+            </button>
             <Link className="btn btn-quiet" to="/characters">
               All characters
             </Link>
           </div>
         </div>
         {choosing && <PortraitDialog person={person} onClose={() => setChoosing(false)} />}
+        {editing && <EditCharacterDialog person={person} onClose={() => setEditing(false)} />}
       </div>
     </TintedHero>
   );

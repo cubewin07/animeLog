@@ -344,7 +344,7 @@ class MovieViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
         )
 
 
-class EpisodeNoteViewSet(viewsets.ModelViewSet):
+class EpisodeNoteViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
     serializer_class = EpisodeNoteSerializer
 
     def get_queryset(self):

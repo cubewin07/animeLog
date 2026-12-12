@@ -8,6 +8,7 @@ import type {
   AmendedSession,
   AnimeLookup,
   CharacterLookup,
+  EpisodeNote,
   Character,
   CharacterOverview,
   FinishedSession,
@@ -209,6 +210,9 @@ export const api = {
 
   characters: {
     create: (input: { series: number; name: string; why?: string }) => http.post<Character>('/characters/', input),
+    update: (id: number, input: { name?: string; why?: string | null }) =>
+      http.patch<Character>(`/characters/${id}/`, input),
+    remove: (id: number) => http.delete<Undoable>(`/characters/${id}/`),
     setPortrait: (id: number, imageId: number | null) =>
       http.patch<Character>(`/characters/${id}/`, { cover_image: imageId }),
   },
@@ -220,6 +224,13 @@ export const api = {
     ) => http.get<JournalPageResponse>(paths.journal(params), undefined, signal),
   },
 
+  /** Episode thoughts written after the fact (logging writes them through sessions). */
+  episodeNotes: {
+    create: (input: { season: number; episode_number: number; note: string; rating?: number | null }) =>
+      http.post<EpisodeNote>('/episode-notes/', input),
+    update: (id: number, input: { note: string }) => http.patch<EpisodeNote>(`/episode-notes/${id}/`, input),
+    remove: (id: number) => http.delete<Undoable>(`/episode-notes/${id}/`),
+  },
   rewatches: {
     create: (input: RewatchInput) => http.post<Rewatch>('/rewatches/', input),
     update: (id: number, input: RewatchInput) => http.patch<Rewatch>(`/rewatches/${id}/`, input),
