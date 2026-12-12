@@ -7,7 +7,7 @@
   z-index: 60;
   pointer-events: none;
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--paper);
   box-shadow: var(--shade-pop);
   scale: 1.02;
   will-change: transform;

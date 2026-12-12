@@ -10,7 +10,9 @@ import { invalidate } from '../data/store';
 import { useApi } from '../data/useApi';
 import { CoverPicker } from '../gallery/CoverPicker';
 import { GeneratedCover } from '../ui/GeneratedCover';
+import { LiftedCard, Shelf } from '../rankings/Shelf';
 import { RankingList } from '../ui/RankingList';
+import { useRankDrag } from '../ui/useRankDrag';
 import { TintedHero } from '../ui/TintedHero';
 import { Async, ErrorState } from '../ui/states';
 import { shareFinaleCard } from '../ui/shareCard';
@@ -24,52 +26,58 @@ function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
-/** "Place it all-time": a Place-here slot between every show, or ↑/↓ once it's placed. */
+/** "Place it all-time": drag the finished show from a one-card shelf into your ranking. */
 function AllTimePlace({ series }: { series: Series }) {
   const ranking = useRanking('anime');
-  const [placingOpen, setPlacingOpen] = useState(true);
+  const view = ranking.view.data;
+  const drag = useRankDrag({
+    total: view?.entries.length ?? 0,
+    onDrop: (target, gap) => void ranking.placeAt(target, gap),
+    renderLifted: (target) => <LiftedCard target={target} />,
+    disabled: ranking.busy,
+  });
   return (
     <>
       {ranking.error !== undefined && <ErrorState error={ranking.error} />}
       <Async resource={ranking.view}>
-        {(view) => {
-          const placed = view.entries.find((entry) => entry.target.type === 'series' && entry.target.id === series.id);
-          const waiting: RankTarget | undefined = view.unranked.find((t) => t.type === 'series' && t.id === series.id);
-          const placing = !placed && placingOpen ? (waiting ?? null) : null;
+        {(current) => {
+          const placed = current.entries.find((entry) => entry.target.type === 'series' && entry.target.id === series.id);
+          const waiting: RankTarget | undefined = current.unranked.find(
+            (t) => t.type === 'series' && t.id === series.id
+          );
           return (
-            <>
-              <p className="dim finale-rank-hint">
-                {placed
-                  ? `It's ${placed.rank === 1 ? 'your all-time favourite' : `number ${placed.rank} of ${view.entries.length}`}. Move it with ↑ and ↓.`
-                  : view.entries.length
-                    ? 'Choose a slot.'
-                    : 'Nothing is ranked yet.'}
-              </p>
-              {!placed && waiting && view.entries.length === 0 && (
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={ranking.busy}
-                  onClick={() => void ranking.place(waiting, {})}
-                >
-                  Put {series.title} first
-                </button>
+            <div className="finale-rank-board">
+              {!placed && waiting && (
+                <Shelf
+                  items={[waiting]}
+                  drag={drag}
+                  busy={ranking.busy}
+                  title="Where does it go?"
+                  onAddToEnd={(target) => void ranking.placeAt(target, current.entries.length)}
+                />
               )}
-              <RankingList
-                entries={view.entries}
-                placing={placing}
-                busy={ranking.busy}
-                onPlaceAt={(index) => {
-                  if (waiting) void ranking.place(waiting, { index });
-                  setPlacingOpen(false);
-                }}
-                onMove={(target, step) => void ranking.move(target, step)}
-                onDrop={(target, place) => void ranking.place(target, place)}
-              />
-            </>
+              <div>
+                {placed && (
+                  <p className="dim finale-rank-hint">
+                    {placed.rank === 1
+                      ? 'It\'s your all-time favourite.'
+                      : `It's number ${placed.rank} of ${current.entries.length}.`}{' '}
+                    Drag it, or move it with ↑ and ↓.
+                  </p>
+                )}
+                <RankingList
+                  entries={current.entries}
+                  drag={drag}
+                  busy={ranking.busy}
+                  empty="Drag it here to start your ranking."
+                  onMove={(target, step) => void ranking.move(target, step)}
+                />
+              </div>
+            </div>
           );
         }}
       </Async>
+      {drag.overlay}
     </>
   );
 }

@@ -22,6 +22,8 @@ export interface RankDragState {
   gap: number;
   /** A keyboard drag: no floating card, the row moves itself. */
   keyboard: boolean;
+  /** The pointer is back over the shelf: letting go there puts the card back. */
+  overShelf: boolean;
 }
 
 export interface RankDrag {
@@ -125,6 +127,9 @@ export function useRankDrag({
     };
   };
 
+  const isOverShelf = () =>
+    !!document.elementFromPoint(pointer.current.x, pointer.current.y)?.closest('[data-rank-shelf]');
+
   const placeLifted = () => {
     const m = measure.current;
     if (!m || !lifted.current) return;
@@ -135,7 +140,12 @@ export function useRankDrag({
   const gapNow = () => {
     const m = measure.current;
     if (!m || !live.current) return 0;
-    const middle = pointer.current.y + window.scrollY - m.offsetY + m.cardHeight / 2;
+    // A ranked row is judged by its middle (it keeps its shape); a shelf card, whose shape
+    // differs from a row (tall on phones), by the pointer itself.
+    const middle =
+      m.fromIndex !== null
+        ? pointer.current.y + window.scrollY - m.offsetY + m.cardHeight / 2
+        : pointer.current.y + window.scrollY;
     const gap = gapIndexAt(middle, collapse(m.rows, m.fromIndex, m.h));
     return Math.max(0, Math.min(gap, maxGap(live.current.source)));
   };
@@ -144,7 +154,8 @@ export function useRankDrag({
     const current = live.current;
     if (!current) return;
     const gap = gapNow();
-    if (gap !== current.gap) setLive({ ...current, gap });
+    const overShelf = isOverShelf();
+    if (gap !== current.gap || overShelf !== current.overShelf) setLive({ ...current, gap, overShelf });
   };
 
   const finish = (drop: boolean, viaKeyboard = false) => {
@@ -158,7 +169,7 @@ export function useRankDrag({
     setKeyboard(false);
     if (!current) return;
     const from = current.source.from === 'list' ? current.source.index : null;
-    if (drop && !samePlace(from, current.gap)) {
+    if (drop && !current.overShelf && !samePlace(from, current.gap)) {
       latest.current.onDrop(current.target, current.gap);
       if (viaKeyboard) setMessage(announce('drop', current.target.title, current.gap + 1, latest.current.total));
       // The card comes back as a ranked row with the same key: keep the keyboard focus on it.
@@ -189,7 +200,7 @@ export function useRankDrag({
   const begin = (card: HTMLElement, key: string, target: RankTarget, source: DragSource) => {
     measure.current = measureFrom(card, source, pointer.current.x, pointer.current.y);
     const gap = source.from === 'list' ? source.index : latest.current.total;
-    setLive({ key, target, source, gap, keyboard: false });
+    setLive({ key, target, source, gap, keyboard: false, overShelf: false });
     document.documentElement.classList.add('is-rank-dragging');
     requestAnimationFrame(() => {
       placeLifted();
@@ -288,7 +299,7 @@ export function useRankDrag({
       measure.current = measureFrom(card, source, box.left, box.top);
       const gap = source.from === 'list' ? source.index : latest.current.total;
       setKeyboard(true);
-      setLive({ key, target, source, gap, keyboard: true });
+      setLive({ key, target, source, gap, keyboard: true, overShelf: false });
       setMessage(announce('pick', target.title, gap + 1, latest.current.total + (source.from === 'shelf' ? 1 : 0)));
       return;
     }
@@ -320,22 +331,24 @@ export function useRankDrag({
   );
 
   const m = measure.current;
-  const layout =
-    state && m ? dragLayout(m.rows, m.fromIndex, state.gap, m.h) : null;
+  const layout = state && m && !state.overShelf ? dragLayout(m.rows, m.fromIndex, state.gap, m.h) : null;
+  // With no other rows the gap is the top of the list itself.
+  const others = m ? m.rows.length - (m.fromIndex !== null ? 1 : 0) : 0;
+  const gapTop = layout && m ? (others > 0 ? layout.placeholderTop : (m.rows[0]?.top ?? m.listTop)) : 0;
 
   const shiftOf = (key: string) => {
     if (!layout || !m || !state) return 0;
     const index = m.keys.indexOf(key);
     if (index === -1) return 0;
     // With the keyboard there is no floating card: the row itself moves into the gap.
-    if (state.keyboard && key === state.key) return layout.placeholderTop - m.rows[index].top;
+    if (state.keyboard && key === state.key) return gapTop - m.rows[index].top;
     return layout.shifts[index];
   };
 
   const placeholder =
     layout && m && state
       ? {
-          top: layout.placeholderTop - m.listTop,
+          top: gapTop - m.listTop,
           height: m.fromIndex !== null ? m.rows[m.fromIndex].height : (m.rows[0]?.height ?? FALLBACK_ROW),
           place: state.gap + 1,
         }

@@ -183,3 +183,21 @@
     width: 100%;
   }
 }
+
+/* The finished show waits on a one-card shelf beside the ranking it goes into. */
+.finale-rank-board {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+
+.finale-rank-board:not(:has(.shelf)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 820px) {
+  .finale-rank-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
