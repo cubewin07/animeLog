@@ -45,7 +45,12 @@ The user asked for more polish to the UI and workflow, committed in phases on th
 
 5. **Full width and the ranking shelf** (asked: "I hate it when it has a max width", dragging didn't work, choosing a slot was messy). Spec `docs/superpowers/specs/2026-12-12-ranking-shelf-design.md`, plan `docs/superpowers/plans/2026-12-12-ranking-shelf.md`. Pages lost the 1180px cap (prose keeps `--measure`). *Not ranked yet* became a shelf you drag from into the ranking (or *Add to the end*); the whole row drags with mouse, finger (long press), pen and keyboard, rows slide aside, drops are optimistic. The *Place here* slots, the grip and `UnrankedList` are gone; the finale drags the finished show in from a one-card shelf.
 
-Seen but left alone: Me's 26-week grid skips `backfilled` events on purpose, so a journal built mostly from imported history looks empty there until new logging fills it in.
+6. **Lost from `main`, brought back.** Character page: *Edit character* (name, why they matter) and *Delete character* with Undo. Episode dialog: *Write a thought* / *Edit thought* / *Delete thought* for any episode, with Undo in the dialog and the toast; deleting an episode thought is undoable on the backend.
+7. **Page-by-page detail.** Episode tiles carry the thought, the score as n/10 and *Up next* (compact squares on phones). The Watching card says "17 of 28 watched · 11 to go" and shows your last thought when wide. Anime ranking rows read "9/10 · Drama · 24 episodes". Me shows 52 weeks on wide screens, and the heatmap no longer repeats a day where daylight saving ends.
+
+Still not in the redesign (on `main`, not brought back): the MyAnimeList list import by username (the backend endpoint is still there), deleting an image (undo can't bring an image's file back), single-episode rewatches, the global Rewatches page, studio display and studio/genre filters in the Library, and the shareable lesson quote card. Books were removed on purpose (D5).
+
+Seen but left alone: Me's activity grid skips `backfilled` events on purpose, so a journal built mostly from imported history looks empty there until new logging fills it in.
 
 ## Tasks
 
