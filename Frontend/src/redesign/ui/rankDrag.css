@@ -1,0 +1,33 @@
+/* Rankings drag (DESIGN §6): the card under the pointer, lifted above the page. */
+
+.rank-lifted {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  pointer-events: none;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shade-pop);
+  scale: 1.02;
+  will-change: transform;
+}
+
+.is-rank-dragging,
+.is-rank-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+/* A long press on a card must start a drag, not a text selection or the phone's callout menu. */
+[aria-roledescription='draggable card'] {
+  -webkit-touch-callout: none;
+  user-select: none;
+  cursor: grab;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rank-lifted {
+    scale: none;
+  }
+}

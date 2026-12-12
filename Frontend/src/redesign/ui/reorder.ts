@@ -46,3 +46,33 @@ export function announce(kind: 'pick' | 'move' | 'drop' | 'cancel', title: strin
       return `${title} put back.`;
   }
 }
+
+/** The rows as they'd sit with the dragged one taken out: rows below it move up by its height `h`. */
+export function collapse(rows: RowBox[], fromIndex: number | null, h: number): RowBox[] {
+  if (fromIndex === null) return rows;
+  return rows
+    .filter((_, index) => index !== fromIndex)
+    .map((row, index) => (index >= fromIndex ? { ...row, top: row.top - h } : row));
+}
+
+/**
+ * How far each row slides while a card hovers over `gap`, and where the placeholder sits.
+ * `h` is the dragged card's height plus the space between rows. The dragged row itself doesn't
+ * move (it's hidden), so its shift is 0.
+ */
+export function dragLayout(
+  rows: RowBox[],
+  fromIndex: number | null,
+  gap: number,
+  h: number
+): { shifts: number[]; placeholderTop: number } {
+  const collapsed = collapse(rows, fromIndex, h);
+  const shifts = rows.map((row, index) => {
+    if (index === fromIndex) return 0;
+    const at = fromIndex !== null && index > fromIndex ? index - 1 : index;
+    return collapsed[at].top + (at >= gap ? h : 0) - row.top;
+  });
+  const last = collapsed[collapsed.length - 1];
+  const placeholderTop = gap < collapsed.length ? collapsed[gap].top : last ? last.top + h : 0;
+  return { shifts, placeholderTop };
+}

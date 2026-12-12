@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { announce, gapIndexAt, moveInto, samePlace, startsDrag } from './reorder';
+import { announce, collapse, dragLayout, gapIndexAt, moveInto, samePlace, startsDrag } from './reorder';
 
 const rows = (...tops: number[]) => tops.map((top) => ({ top, height: 100 }));
 
@@ -69,5 +69,31 @@ describe('announce', () => {
     expect(announce('move', 'Frieren', 3, 5)).toBe('Place 3 of 5.');
     expect(announce('drop', 'Frieren', 1, 5)).toBe('Frieren dropped at place 1.');
     expect(announce('cancel', 'Frieren', 1, 5)).toBe('Frieren put back.');
+  });
+});
+
+describe('collapse', () => {
+  it('leaves the dragged row out and closes its space', () => {
+    expect(collapse(rows(0, 100, 200), 0, 100)).toEqual(rows(0, 100));
+    expect(collapse(rows(0, 100, 200), 1, 100)).toEqual(rows(0, 100));
+  });
+
+  it('keeps every row for a card from the shelf', () => {
+    expect(collapse(rows(0, 100), null, 100)).toEqual(rows(0, 100));
+  });
+});
+
+describe('dragLayout', () => {
+  it('slides the rows between the old place and the gap, and puts the placeholder in the gap', () => {
+    // Row 0 dragged to the bottom (gap 2 of the two rows left): rows 1 and 2 move up.
+    expect(dragLayout(rows(0, 100, 200), 0, 2, 100)).toEqual({ shifts: [0, -100, -100], placeholderTop: 200 });
+    // Row 2 dragged to the top: rows 0 and 1 move down.
+    expect(dragLayout(rows(0, 100, 200), 2, 0, 100)).toEqual({ shifts: [100, 100, 0], placeholderTop: 0 });
+  });
+
+  it('opens a gap for a shelf card and pushes the rest down', () => {
+    expect(dragLayout(rows(0, 100, 200), null, 1, 100)).toEqual({ shifts: [0, 100, 100], placeholderTop: 100 });
+    expect(dragLayout(rows(0, 100), null, 2, 100)).toEqual({ shifts: [0, 0], placeholderTop: 200 });
+    expect(dragLayout([], null, 0, 100)).toEqual({ shifts: [], placeholderTop: 0 });
   });
 });
