@@ -69,3 +69,15 @@ test('edit an episode thought, then delete it and Undo', async ({ page, journal 
   await expect(toast(page)).toHaveText('Thought on episode 1 is back');
   await expect(dialog.getByText('A quiet start that pays off.')).toBeVisible();
 });
+
+test('episode tiles show the thought, and which episode is next', async ({ page, journal }) => {
+  const show = await journal.show({ title: 'Frieren', season: { total: 28, progress: 3 } });
+  await journal.note(show.season, 2, 'The ring, and the flower field.', 9);
+
+  await page.goto(`/show/${show.id}/episodes`);
+  const two = page.getByRole('button', { name: /^Episode 2\b/ });
+  await expect(two).toContainText('The ring, and the flower field.');
+  await expect(two).toContainText('9');
+  await expect(page.getByRole('button', { name: /^Episode 4\b/ })).toContainText('Up next');
+  await expect(page.getByRole('button', { name: /^Episode 5\b/ })).not.toContainText('Up next');
+});

@@ -82,28 +82,46 @@ function SeasonTiles({
         const saved = moments.filter((m) => inSeason(m, season, series) && m.episode_number === episode);
         const picture = saved.flatMap((m) => m.images)[0]?.thumb_url;
         const watched = episode <= season.progress;
+        const next = episode === season.progress + 1;
+        const note = season.episode_notes.find((n) => n.episode_number === episode);
+        const state = watched ? 'is-watched' : next ? 'is-next' : 'is-unwatched';
         return (
           <button
             key={episode}
             type="button"
-            className={`episode-tile${watched ? '' : ' is-unwatched'}`}
+            className={`episode-tile ${state}${picture ? ' im' : ''}${note?.note || saved.length ? ' has-gist' : ''}`}
+            style={bg(sized(picture, SLOT.frame))}
             onClick={() => onOpen(episode)}
           >
             {/* Named by its own text, with the words a screen reader needs hidden from sight (WCAG 2.5.3). */}
-            <span className={`episode-frame${picture ? ' im' : ''}`} style={bg(sized(picture, SLOT.frame))}>
+            <span className="episode-top">
               <span className="episode-number num">
                 <span className="visually-hidden">Episode </span>
                 {episode}
               </span>
-              {saved.length > 0 && (
-                <span className="episode-count num">
-                  <span className="visually-hidden">, </span>
-                  {saved.length}
-                  <span className="visually-hidden"> {saved.length === 1 ? 'moment' : 'moments'}</span>
+              {next && <span className="episode-next">Up next</span>}
+              {!watched && !next && <span className="visually-hidden">, not watched yet</span>}
+              {note?.rating ? (
+                <span className="episode-score num">
+                  <span className="visually-hidden">, scored </span>
+                  {note.rating}
+                  <span aria-hidden="true" className="episode-score-of">/10</span>
+                  <span className="visually-hidden"> out of 10</span>
                 </span>
-              )}
-              {!watched && <span className="visually-hidden">, not watched yet</span>}
+              ) : null}
             </span>
+            {note?.note && (
+              <span className="episode-gist">
+                <span className="visually-hidden">: </span>
+                {note.note}
+              </span>
+            )}
+            {saved.length > 0 && (
+              <span className="episode-count num">
+                <span className="visually-hidden">, </span>
+                {saved.length} {saved.length === 1 ? 'moment' : 'moments'}
+              </span>
+            )}
           </button>
         );
       })}
