@@ -105,7 +105,7 @@ h2 .link {
 }
 
 .quote {
-  max-width: 60ch;
+  max-width: var(--measure);
   margin: 0;
   padding-left: 18px;
   border-left: 3px solid var(--red);
@@ -130,7 +130,6 @@ mark {
 /* ---------- layout ---------- */
 
 .page {
-  max-width: var(--content);
   margin: 0 auto;
   padding: 34px var(--gutter) 120px;
 }

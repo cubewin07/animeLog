@@ -5,7 +5,6 @@
 }
 
 .finale-inner {
-  max-width: var(--content);
   margin: 0 auto;
   padding: 32px var(--gutter) 96px;
   display: grid;
@@ -102,7 +101,7 @@
 }
 
 .finished-lesson {
-  max-width: 60ch;
+  max-width: var(--measure);
   font: 600 var(--text-quote) / var(--leading) var(--font-display);
 }
 

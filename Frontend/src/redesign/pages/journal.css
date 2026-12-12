@@ -173,7 +173,7 @@
 }
 
 .journal-text {
-  max-width: 620px;
+  max-width: var(--measure);
   margin: 0;
   font: 600 19px / 1.6 var(--font-display);
 }

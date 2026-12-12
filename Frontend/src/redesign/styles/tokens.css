@@ -73,8 +73,8 @@
   --space-6: 30px;
   --space-7: 44px;
   --space-8: 52px; /* gap above a section title */
-  --gutter: max(4vw, 16px);
-  --content: 1180px; /* max content width */
+  --gutter: clamp(16px, 4vw, 72px);
+  --measure: 70ch; /* longest comfortable line of prose; pages themselves have no max width */
   --topbar: 58px;
   --target: 44px; /* minimum touch target */
 

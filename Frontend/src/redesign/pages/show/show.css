@@ -1,7 +1,6 @@
 /* Show page: hero, section tabs, overview, episodes, gallery (README §3, DESIGN §4–6). */
 
 .show-hero-inner {
-  max-width: var(--content);
   margin: 0 auto;
   padding: 34px var(--gutter) var(--space-6);
 }
@@ -169,7 +168,7 @@
 .release-note-edit {
   display: grid;
   gap: var(--space-3);
-  max-width: 60ch;
+  max-width: var(--measure);
 }
 
 .release-note-input {
@@ -394,6 +393,7 @@ button.show-hero-cover.is-generated:active {
 }
 
 .then-now-note {
+  max-width: var(--measure);
   margin: 0;
   font-size: var(--text-md);
   line-height: 1.55;
