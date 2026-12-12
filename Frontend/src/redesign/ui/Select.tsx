@@ -42,6 +42,8 @@ export interface SelectProps {
   clearLabel?: string;
   /** Minimum menu width in px (defaults to trigger width). */
   menuMinWidth?: number;
+  /** Horizontal alignment of the dropdown popover relative to the trigger. */
+  align?: "start" | "end";
 }
 
 /** Pure filter helper for Select options (matches label, description, or keywords). */
@@ -134,6 +136,7 @@ export function Select({
   clearValue = "",
   clearLabel = "Clear selection",
   menuMinWidth,
+  align = "start",
 }: SelectProps) {
   const autoId = useId();
   const controlId = id ?? `cselect-${autoId}`;
@@ -332,7 +335,7 @@ export function Select({
 
       {open && (
         <div
-          className={dropUp ? "cselect-popover is-up" : "cselect-popover"}
+          className={`cselect-popover${dropUp ? " is-up" : ""}${align === "end" ? " is-end" : ""}`}
           style={menuMinWidth ? { minWidth: `${menuMinWidth}px` } : undefined}
         >
           {showSearch && (

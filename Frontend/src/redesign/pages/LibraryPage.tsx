@@ -241,6 +241,7 @@ export function LibraryPage() {
                     onChange={(next) => setSort(parseLibrarySort(next))}
                     searchable={false}
                     menuMinWidth={210}
+                    align="end"
                     options={LIBRARY_SORTS.map((option) => ({
                       value: option.key,
                       label: option.label,

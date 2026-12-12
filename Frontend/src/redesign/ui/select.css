@@ -130,6 +130,11 @@
   bottom: calc(100% + 4px);
 }
 
+.cselect-popover.is-end {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+
 .cselect-search-wrap {
   padding: var(--space-2);
   border-bottom: 1px solid var(--rule);

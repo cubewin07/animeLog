@@ -131,19 +131,6 @@
   gap: var(--space-1);
 }
 
-.check {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--target);
-}
-
-.check input {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--ink);
-}
-
 .finale-new-list {
   display: inline-flex;
   align-items: center;
