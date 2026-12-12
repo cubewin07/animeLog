@@ -154,7 +154,12 @@ export function DateField({
   const parsed = useMemo(() => parseIsoDate(value), [value]);
 
   const [open, setOpen] = useState(false);
-  const [dropUp, setDropUp] = useState(false);
+  const [popoverStyle, setPopoverStyle] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    dropUp: boolean;
+  } | null>(null);
   const [view, setView] = useState<{ year: number; month: number }>(() => {
     const initial = parseIsoDate(value) ?? parseIsoDate(today)!;
     return { year: initial.year, month: initial.month };
@@ -164,10 +169,33 @@ export function DateField({
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => {
-    if (!open || !triggerRef.current) return;
-    const rect = triggerRef.current.getBoundingClientRect();
-    const spaceBelow = window.innerHeight - rect.bottom;
-    setDropUp(spaceBelow < 320 && rect.top > spaceBelow);
+    if (!open) {
+      setPopoverStyle(null);
+      return;
+    }
+    const updatePosition = () => {
+      const trigger = triggerRef.current;
+      if (!trigger) return;
+      const rect = trigger.getBoundingClientRect();
+      const popoverHeight = 330;
+      const popoverWidth = 280;
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceAbove = rect.top;
+      const dropUp = spaceBelow < popoverHeight && spaceAbove > spaceBelow;
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - popoverWidth - 8));
+      setPopoverStyle(
+        dropUp
+          ? { bottom: window.innerHeight - rect.top + 4, left, dropUp: true }
+          : { top: rect.bottom + 4, left, dropUp: false },
+      );
+    };
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
   }, [open]);
 
   useEffect(() => {
@@ -251,32 +279,61 @@ export function DateField({
         )}
       </div>
 
-      {open && (
+      {open && popoverStyle && (
         <div
-          className={dropUp ? "cdate-popover is-up" : "cdate-popover"}
+          className={popoverStyle.dropUp ? "cdate-popover is-up" : "cdate-popover"}
+          style={{
+            top: popoverStyle.top,
+            bottom: popoverStyle.bottom,
+            left: popoverStyle.left,
+          }}
           role="dialog"
           aria-label="Choose a date"
         >
           <div className="cdate-head">
-            <button
-              type="button"
-              className="cdate-nav"
-              aria-label="Previous month"
-              onClick={() => shiftMonth(-1)}
-            >
-              ‹
-            </button>
+            <div className="cdate-nav-group">
+              <button
+                type="button"
+                className="cdate-nav"
+                aria-label="Previous year"
+                title="Previous year"
+                onClick={() => shiftMonth(-12)}
+              >
+                «
+              </button>
+              <button
+                type="button"
+                className="cdate-nav"
+                aria-label="Previous month"
+                title="Previous month"
+                onClick={() => shiftMonth(-1)}
+              >
+                ‹
+              </button>
+            </div>
             <span className="cdate-month num">
               {MONTHS[view.month]} {view.year}
             </span>
-            <button
-              type="button"
-              className="cdate-nav"
-              aria-label="Next month"
-              onClick={() => shiftMonth(1)}
-            >
-              ›
-            </button>
+            <div className="cdate-nav-group">
+              <button
+                type="button"
+                className="cdate-nav"
+                aria-label="Next month"
+                title="Next month"
+                onClick={() => shiftMonth(1)}
+              >
+                ›
+              </button>
+              <button
+                type="button"
+                className="cdate-nav"
+                aria-label="Next year"
+                title="Next year"
+                onClick={() => shiftMonth(12)}
+              >
+                »
+              </button>
+            </div>
           </div>
 
           <div className="cdate-weekdays" aria-hidden="true">

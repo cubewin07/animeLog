@@ -145,7 +145,14 @@ export function Select({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
-  const [dropUp, setDropUp] = useState(false);
+  const [popoverStyle, setPopoverStyle] = useState<{
+    top?: number;
+    bottom?: number;
+    left?: number;
+    right?: number;
+    minWidth: number;
+    dropUp: boolean;
+  } | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -162,14 +169,48 @@ export function Select({
     [options, query, showSearch],
   );
 
-  // Decide whether to open upward based on remaining viewport space.
+  // Position the popover in viewport coordinates (`position: fixed`) so it escapes dialog overflow clipping.
   useLayoutEffect(() => {
-    if (!open || !triggerRef.current) return;
-    const rect = triggerRef.current.getBoundingClientRect();
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const spaceAbove = rect.top;
-    setDropUp(spaceBelow < 260 && spaceAbove > spaceBelow);
-  }, [open]);
+    if (!open) {
+      setPopoverStyle(null);
+      return;
+    }
+    const updatePosition = () => {
+      const trigger = triggerRef.current;
+      if (!trigger) return;
+      const rect = trigger.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceAbove = rect.top;
+      const dropUp = spaceBelow < 280 && spaceAbove > spaceBelow;
+      const width = Math.max(rect.width, menuMinWidth ?? 0);
+      const pos: {
+        top?: number;
+        bottom?: number;
+        left?: number;
+        right?: number;
+        minWidth: number;
+        dropUp: boolean;
+      } = { minWidth: width, dropUp };
+      if (dropUp) {
+        pos.bottom = window.innerHeight - rect.top + 4;
+      } else {
+        pos.top = rect.bottom + 4;
+      }
+      if (align === "end") {
+        pos.right = Math.max(8, window.innerWidth - rect.right);
+      } else {
+        pos.left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+      }
+      setPopoverStyle(pos);
+    };
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [open, align, menuMinWidth]);
 
   // Focus search input (or listbox) when opened, and highlight current selection.
   useEffect(() => {
@@ -333,10 +374,16 @@ export function Select({
         )}
       </div>
 
-      {open && (
+      {open && popoverStyle && (
         <div
-          className={`cselect-popover${dropUp ? " is-up" : ""}${align === "end" ? " is-end" : ""}`}
-          style={menuMinWidth ? { minWidth: `${menuMinWidth}px` } : undefined}
+          className={`cselect-popover${popoverStyle.dropUp ? " is-up" : ""}`}
+          style={{
+            top: popoverStyle.top,
+            bottom: popoverStyle.bottom,
+            left: popoverStyle.left,
+            right: popoverStyle.right,
+            minWidth: `${popoverStyle.minWidth}px`,
+          }}
         >
           {showSearch && (
             <div className="cselect-search-wrap">

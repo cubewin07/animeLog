@@ -5,6 +5,12 @@
   margin-top: var(--space-4);
 }
 
+.title-field .cselect,
+.title-field .cdate {
+  width: 100%;
+  margin-top: 4px;
+}
+
 .title-grid {
   display: grid;
   gap: var(--space-4);

@@ -112,12 +112,9 @@
 }
 
 .cselect-popover {
-  position: absolute;
-  top: calc(100% + 4px);
-  inset-inline-start: 0;
-  min-width: 100%;
-  max-width: min(380px, 90vw);
-  z-index: var(--z-popover);
+  position: fixed;
+  max-width: min(380px, calc(100vw - 16px));
+  z-index: calc(var(--z-toast) + 5);
   background: var(--paper);
   border: 1px solid var(--rule-2);
   border-radius: var(--radius-lg);
@@ -125,14 +122,28 @@
   overflow: hidden;
 }
 
-.cselect-popover.is-up {
-  top: auto;
-  bottom: calc(100% + 4px);
-}
+@media (prefers-reduced-motion: no-preference) {
+  .cselect-popover {
+    animation: cpopover-in 0.12s var(--ease);
+  }
 
-.cselect-popover.is-end {
-  inset-inline-start: auto;
-  inset-inline-end: 0;
+  @keyframes cpopover-in {
+    from {
+      opacity: 0;
+      transform: translateY(-3px);
+    }
+  }
+
+  .cselect-popover.is-up {
+    animation-name: cpopover-in-up;
+  }
+
+  @keyframes cpopover-in-up {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
+    }
+  }
 }
 
 .cselect-search-wrap {
@@ -181,6 +192,12 @@
 
 .cselect-option.is-selected {
   font-weight: 700;
+  box-shadow: inset 2.5px 0 0 var(--ink);
+  background: light-dark(rgba(25, 25, 27, 0.05), rgba(236, 233, 226, 0.07));
+}
+
+.cselect-option.is-selected.is-active {
+  background: var(--hold);
 }
 
 .cselect-option.is-disabled {

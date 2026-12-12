@@ -78,11 +78,9 @@
 }
 
 .cdate-popover {
-  position: absolute;
-  top: calc(100% + 4px);
-  inset-inline-start: 0;
+  position: fixed;
   width: 280px;
-  z-index: var(--z-popover);
+  z-index: calc(var(--z-toast) + 5);
   padding: var(--space-3);
   background: var(--paper);
   border: 1px solid var(--rule-2);
@@ -90,32 +88,45 @@
   box-shadow: var(--shade-pop);
 }
 
-.cdate-popover.is-up {
-  top: auto;
-  bottom: calc(100% + 4px);
+@media (prefers-reduced-motion: no-preference) {
+  .cdate-popover {
+    animation: cpopover-in 0.12s var(--ease);
+  }
+
+  .cdate-popover.is-up {
+    animation-name: cpopover-in-up;
+  }
 }
 
 .cdate-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 4px;
   margin-bottom: var(--space-2);
+}
+
+.cdate-nav-group {
+  display: inline-flex;
+  gap: 2px;
 }
 
 .cdate-month {
   font: 700 var(--text-md) var(--font-display);
+  text-align: center;
+  flex: 1;
 }
 
 .cdate-nav {
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   background: transparent;
   color: var(--ink);
-  font-size: 18px;
+  font-size: 16px;
   line-height: 1;
 }
 
@@ -142,7 +153,7 @@
 .cdate-day {
   display: inline-grid;
   place-items: center;
-  height: 34px;
+  height: 30px;
   border: 1px solid transparent;
   border-radius: var(--radius);
   background: transparent;
@@ -156,7 +167,7 @@
 
 .cdate-day.is-outside {
   color: var(--ink-2);
-  opacity: 0.55;
+  opacity: 0.68;
 }
 
 .cdate-day.is-today {
