@@ -102,3 +102,24 @@ test('Me shows a year of activity on a wide screen, half a year on a phone', asy
   await expect(page.getByRole('heading', { name: 'Last 26 weeks' })).toBeVisible();
   await expect(page.locator('.me-heatmap .me-cell')).toHaveCount(26 * 7);
 });
+
+test('deleting an image warns first, says what uses it, and removes it for good', async ({ page, journal }) => {
+  await journal.show({ title: 'Mushishi', cover: 'cover-sea.png' });
+
+  await page.goto('/gallery');
+  await page.getByRole('button', { name: /^cover-sea/ }).click();
+  const viewer = page.getByRole('dialog');
+  await viewer.getByRole('button', { name: 'Delete image' }).click();
+
+  const warning = viewer.getByRole('alert');
+  await expect(warning).toContainText('the cover of Mushishi');
+  await expect(warning).toContainText('can’t be undone');
+  await viewer.getByRole('button', { name: 'Keep it' }).click();
+  await expect(warning).toBeHidden();
+
+  await viewer.getByRole('button', { name: 'Delete image' }).click();
+  await viewer.getByRole('button', { name: 'Yes, delete it for good' }).click();
+  await expect(page.locator('.toast')).toContainText('Image deleted');
+  await expect(viewer).toBeHidden();
+  await expect(page.getByRole('button', { name: /^cover-sea/ })).toHaveCount(0);
+});

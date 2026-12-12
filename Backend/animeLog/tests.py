@@ -22,6 +22,8 @@ from .models import (
     Folder,
     Genre,
     Image,
+    Moment,
+    MomentKind,
     Rewatch,
     Studio,
 )
@@ -368,6 +370,20 @@ class AnimeLogAPITests(JournalAPIFixtureMixin, APITestCase):
             self.assertEqual(res.status_code, status.HTTP_204_NO_CONTENT)
             self.assertFalse(Image.objects.filter(id=img.id).exists())
             mock_delete.assert_called_once_with("anime_log/images/api_del.jpg")
+
+    def test_deleting_an_image_keeps_the_moment_and_clears_the_cover(self):
+        img = Image.objects.create(file="anime_log/images/still.jpg", title="Still")
+        show = AnimeSeries.objects.create(title="Mushishi", cover_image=img)
+        moment = Moment.objects.create(kind=MomentKind.SCENE, series=show, text="The river of light.")
+        moment.image_links.create(image=img, position=0)
+        with patch.object(img.file.storage, "delete", return_value=True):
+            res = self.client.delete(f"/api/images/{img.id}/")
+        self.assertEqual(res.status_code, status.HTTP_204_NO_CONTENT)
+        moment.refresh_from_db()
+        self.assertEqual(moment.text, "The river of light.")
+        self.assertFalse(moment.image_links.exists())
+        show.refresh_from_db()
+        self.assertIsNone(show.cover_image)
 
     def test_list_genres(self):
         response = self.client.get("/api/genres/")

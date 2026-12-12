@@ -177,6 +177,8 @@ export const api = {
   },
 
   images: {
+    /** Deletes an image and its file for good: there is no undo for images. */
+    remove: (id: number) => http.delete<void>(`/images/${id}/`),
     /** Copies an image from a trusted site (MyAnimeList) into the library. */
     importUrl: (url: string, title: string) =>
       http.post<{ id: number; url: string | null }>('/images/import-url/', { url, title }),
