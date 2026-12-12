@@ -68,7 +68,12 @@
   justify-content: flex-end;
   gap: 6px;
   padding: 14px;
-  background: linear-gradient(to top, rgba(8, 8, 10, 0.92), rgba(8, 8, 10, 0.6) 55%, rgba(8, 8, 10, 0.2));
+  background: linear-gradient(
+    to top,
+    rgba(8, 8, 10, 0.92),
+    rgba(8, 8, 10, 0.6) 55%,
+    rgba(8, 8, 10, 0.2)
+  );
   color: var(--on-image);
   font: 400 var(--text-sm) / 1.45 var(--font-ui);
   text-align: left;
@@ -88,13 +93,13 @@
 
 .show-card-stats b {
   display: block;
-  font: 800 28px / 1.05 var(--font-display);
+  font: 800 var(--text-figure) / 1.05 var(--font-display);
 }
 
 .show-card-quote {
   display: -webkit-box;
   overflow: hidden;
-  font: 600 15px / 1.55 var(--font-display);
+  font: 600 var(--text-md) / var(--leading-serif) var(--font-display);
   -webkit-line-clamp: 5;
   -webkit-box-orient: vertical;
 }

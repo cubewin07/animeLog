@@ -129,7 +129,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   margin-top: 4px;
-  font: 600 14px / 1.6 var(--font-display);
+  font: 600 var(--text-md) / var(--leading-serif) var(--font-display);
 }
 
 .rank-moves {

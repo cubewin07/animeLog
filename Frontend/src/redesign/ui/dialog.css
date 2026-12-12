@@ -32,7 +32,7 @@
 
 .dialog-title {
   margin: 0;
-  font: 800 20px / 1.3 var(--font-display);
+  font: 800 var(--text-title) / var(--leading-title) var(--font-display);
 }
 
 .dialog-body {

@@ -1,64 +1,69 @@
-import { GeneratedPortrait } from '../../ui/GeneratedPortrait';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { api, paths } from '../../api/endpoints';
-import { describeError } from '../../api/http';
-import type { Gallery, Moment, Rewatch, Series } from '../../api/types';
-import { releaseOf, type Release } from '../../data/library';
-import { formatWatchDate, originalForRewatch } from '../../data/rewatches';
-import { withReleaseParam } from '../../data/showReleases';
-import { invalidate } from '../../data/store';
-import { useApi } from '../../data/useApi';
-import { AddImagesTile } from '../../gallery/AddImagesTile';
-import { useGalleryViewer } from '../../gallery/useGalleryViewer';
-import { useUpload } from '../../gallery/useUpload';
-import { useMomentOpener } from '../../moments/useMomentOpener';
-import { EpisodeMap } from '../../ui/EpisodeMap';
-import { ImageTile } from '../../ui/ImageTile';
-import { MomentCard, MomentGrid } from '../../ui/MomentCard';
-import { useToast } from '../../ui/Toast';
-import { Async } from '../../ui/states';
-import { EpisodeDialog, inSeason } from './ShowEpisodes';
-import { ShowReleases } from './ShowReleases';
-import { SLOT, bg, sized } from '../../ui/images';
+import { GeneratedPortrait } from "../../ui/GeneratedPortrait";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { api, paths } from "../../api/endpoints";
+import { describeError } from "../../api/http";
+import type { Gallery, Moment, Rewatch, Series } from "../../api/types";
+import { releaseOf, type Release } from "../../data/library";
+import { formatWatchDate, originalForRewatch } from "../../data/rewatches";
+import { withReleaseParam } from "../../data/showReleases";
+import { invalidate } from "../../data/store";
+import { useApi } from "../../data/useApi";
+import { AddImagesTile } from "../../gallery/AddImagesTile";
+import { useGalleryViewer } from "../../gallery/useGalleryViewer";
+import { useUpload } from "../../gallery/useUpload";
+import { useMomentOpener } from "../../moments/useMomentOpener";
+import { EpisodeMap } from "../../ui/EpisodeMap";
+import { ImageTile } from "../../ui/ImageTile";
+import { MomentCard, MomentGrid } from "../../ui/MomentCard";
+import { useToast } from "../../ui/Toast";
+import { Async } from "../../ui/states";
+import { EpisodeDialog, inSeason } from "./ShowEpisodes";
+import { ShowReleases } from "./ShowReleases";
+import { SLOT, bg, sized } from "../../ui/images";
+import { tidyMeta } from "../../ui/metaText";
 
 /** Ranked moments first (best rank on top), then the newest. */
 export function bestMoments(moments: Moment[], count: number) {
   return [...moments]
-    .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || b.created_at.localeCompare(a.created_at))
+    .sort(
+      (a, b) =>
+        (a.rank ?? Infinity) - (b.rank ?? Infinity) ||
+        b.created_at.localeCompare(a.created_at),
+    )
     .slice(0, count);
 }
 
 function ReleaseNote({ selected }: { selected: Release | null }) {
   const toast = useToast();
   const item = selected ? releaseOf(selected) : null;
-  const itemKey = selected && item ? `${selected.type}-${item.id}` : 'none';
+  const itemKey = selected && item ? `${selected.type}-${item.id}` : "none";
   const [syncedKey, setSyncedKey] = useState(itemKey);
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(item?.notes ?? '');
+  const [draft, setDraft] = useState(item?.notes ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (syncedKey !== itemKey) {
     setSyncedKey(itemKey);
     setEditing(false);
-    setDraft(item?.notes ?? '');
+    setDraft(item?.notes ?? "");
     setError(null);
   }
 
   if (!selected || !item) return null;
 
-  const existing = item.notes?.trim() ?? '';
+  const existing = item.notes?.trim() ?? "";
   const meta = [
     item.title,
     item.finish_date ? `finished ${formatWatchDate(item.finish_date)}` : null,
-    item.rating != null ? `${item.rating} / 10` : null,
+    item.rating != null ? `${item.rating}/10` : null,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(" · ");
 
   const openEdit = () => {
-    setDraft(item.notes ?? '');
+    setDraft(item.notes ?? "");
     setError(null);
     setEditing(true);
   };
@@ -67,9 +72,11 @@ function ReleaseNote({ selected }: { selected: Release | null }) {
     setSaving(true);
     setError(null);
     try {
-      await api.releases.update(selected.type, item.id, { notes: draft.trim() || null });
-      await invalidate('/series/', '/search/', '/journal/');
-      toast('Note saved');
+      await api.releases.update(selected.type, item.id, {
+        notes: draft.trim() || null,
+      });
+      await invalidate("/series/", "/search/", "/journal/");
+      toast("Note saved");
       setEditing(false);
     } catch (err) {
       setError(describeError(err));
@@ -81,7 +88,7 @@ function ReleaseNote({ selected }: { selected: Release | null }) {
   return (
     <section className="release-note">
       <h2>What it left me with</h2>
-      <p className="dim release-note-meta num">{meta}</p>
+      <p className="dim release-note-meta num">{tidyMeta(meta)}</p>
       {editing ? (
         <div className="release-note-edit">
           <label className="visually-hidden" htmlFor="overview-release-note">
@@ -102,10 +109,20 @@ function ReleaseNote({ selected }: { selected: Release | null }) {
             </p>
           )}
           <div className="actions">
-            <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void save()}>
-              {saving ? 'Saving…' : 'Save note'}
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={saving}
+              onClick={() => void save()}
+            >
+              {saving ? "Saving…" : "Save note"}
             </button>
-            <button type="button" className="btn btn-quiet" disabled={saving} onClick={() => setEditing(false)}>
+            <button
+              type="button"
+              className="btn btn-quiet"
+              disabled={saving}
+              onClick={() => setEditing(false)}
+            >
               Cancel
             </button>
           </div>
@@ -117,8 +134,14 @@ function ReleaseNote({ selected }: { selected: Release | null }) {
           ) : (
             <p className="dim">Nothing written for this release yet.</p>
           )}
-          <button type="button" className="btn btn-quiet release-note-toggle" onClick={openEdit}>
-            {existing ? `Edit ${selected.type === 'season' ? 'season' : 'movie'} note` : 'Write a note'}
+          <button
+            type="button"
+            className="btn btn-quiet release-note-toggle"
+            onClick={openEdit}
+          >
+            {existing
+              ? `Edit ${selected.type === "season" ? "season" : "movie"} note`
+              : "Write a note"}
           </button>
         </>
       )}
@@ -132,15 +155,28 @@ function Characters({ series }: { series: Series }) {
   return (
     <section>
       <h2>
-        Characters <Link to={`/characters?series=${series.id}`}>All characters</Link>
+        Characters{" "}
+        <Link to={`/characters?series=${series.id}`}>All characters</Link>
       </h2>
       <div className="char-row">
         {people.map((person) => (
-          <Link key={person.id} className="char-chip" to={`/character/${person.id}`}>
+          <Link
+            key={person.id}
+            className="char-chip"
+            to={`/character/${person.id}`}
+          >
             {person.image_url ? (
-              <span className="im" style={bg(sized(person.image_url, SLOT.small))} aria-hidden="true" />
+              <span
+                className="im"
+                style={bg(sized(person.image_url, SLOT.small))}
+                aria-hidden="true"
+              />
             ) : (
-              <GeneratedPortrait name={person.name} showTitle={series.title} decorative />
+              <GeneratedPortrait
+                name={person.name}
+                showTitle={series.title}
+                decorative
+              />
             )}
             <span>{person.name}</span>
           </Link>
@@ -157,9 +193,11 @@ function GalleryPreview({ series }: { series: Series }) {
   return (
     <section>
       <h2>
-        Gallery{' '}
+        Gallery{" "}
         {gallery.data && gallery.data.counts.all > 5 && (
-          <Link to={`/gallery/${series.id}`}>All {gallery.data.counts.all} images</Link>
+          <Link to={`/gallery/${series.id}`}>
+            All {gallery.data.counts.all} images
+          </Link>
         )}
       </h2>
       <Async resource={gallery}>
@@ -170,11 +208,15 @@ function GalleryPreview({ series }: { series: Series }) {
                 key={`${item.id}-${i}`}
                 url={item.thumb_url}
                 label={`Open image ${i + 1}`}
-                badge={series.cover_image === item.id ? 'Cover' : null}
+                badge={series.cover_image === item.id ? "Cover" : null}
                 onOpen={() => viewer.show(data.results, i)}
               />
             ))}
-            <AddImagesTile onFiles={(files) => void upload(files, { series: series.id }, series.title)} />
+            <AddImagesTile
+              onFiles={(files) =>
+                void upload(files, { series: series.id }, series.title)
+              }
+            />
           </div>
         )}
       </Async>
@@ -183,7 +225,13 @@ function GalleryPreview({ series }: { series: Series }) {
   );
 }
 
-function RewatchPreview({ series, selected }: { series: Series; selected: Release | null }) {
+function RewatchPreview({
+  series,
+  selected,
+}: {
+  series: Series;
+  selected: Release | null;
+}) {
   const rewatches = useApi<Rewatch[]>(paths.rewatches(series.id));
   const latest = rewatches.data?.[0];
   if (!latest) return null;
@@ -193,23 +241,42 @@ function RewatchPreview({ series, selected }: { series: Series; selected: Releas
   return (
     <section>
       <h2>
-        Rewatches <Link to={withReleaseParam(`/show/${series.id}/rewatches`, selected)}>All rewatches</Link>
+        Rewatches{" "}
+        <Link to={withReleaseParam(`/show/${series.id}/rewatches`, selected)}>
+          All rewatches
+        </Link>
       </h2>
       <div className="rewatch-card">
-        <span className="dim then-now-label">{thenWatch.title} · watched again</span>
+        <span className="dim then-now-label">
+          {thenWatch.title} · watched again
+        </span>
         <div className="then-now">
           <div className="then-now-col">
-            <span className="dim then-now-label">Then{thenDate ? ` · ${thenDate}` : ''}</span>
-            <span className="then-now-score num">{thenWatch.rating ?? '—'}</span>
-            <p className={thenWatch.notes?.trim() ? 'then-now-note' : 'then-now-note dim'}>
-              {thenWatch.notes?.trim() || 'No original note saved.'}
+            <span className="dim then-now-label">
+              Then{thenDate ? ` · ${thenDate}` : ""}
+            </span>
+            <span className="then-now-score num">
+              {thenWatch.rating ?? "—"}
+            </span>
+            <p
+              className={
+                thenWatch.notes?.trim() ? "then-now-note" : "then-now-note dim"
+              }
+            >
+              {thenWatch.notes?.trim() || "No original note saved."}
             </p>
           </div>
           <div className="then-now-col is-now">
-            <span className="dim then-now-label">Now{nowDate ? ` · ${nowDate}` : ''}</span>
-            <span className="then-now-score num">{latest.rating ?? '—'}</span>
-            <p className={latest.notes?.trim() ? 'then-now-note' : 'then-now-note dim'}>
-              {latest.notes?.trim() || 'Nothing written yet.'}
+            <span className="dim then-now-label">
+              Now{nowDate ? ` · ${nowDate}` : ""}
+            </span>
+            <span className="then-now-score num">{latest.rating ?? "—"}</span>
+            <p
+              className={
+                latest.notes?.trim() ? "then-now-note" : "then-now-note dim"
+              }
+            >
+              {latest.notes?.trim() || "Nothing written yet."}
             </p>
           </div>
         </div>
@@ -218,14 +285,23 @@ function RewatchPreview({ series, selected }: { series: Series; selected: Releas
   );
 }
 
-export function ShowOverview({ series, selected = null }: { series: Series; selected?: Release | null }) {
+export function ShowOverview({
+  series,
+  selected = null,
+}: {
+  series: Series;
+  selected?: Release | null;
+}) {
   const moments = useApi<Moment[]>(paths.moments({ series: series.id }));
   const opener = useMomentOpener();
   const [openEpisode, setOpenEpisode] = useState<number | null>(null);
-  const season = selected?.type === 'season' ? selected.season : null;
+  const season = selected?.type === "season" ? selected.season : null;
   const dialogMoments =
     season && openEpisode !== null
-      ? (moments.data ?? []).filter((m) => inSeason(m, season, series) && m.episode_number === openEpisode)
+      ? (moments.data ?? []).filter(
+          (m) =>
+            inSeason(m, season, series) && m.episode_number === openEpisode,
+        )
       : [];
 
   return (
@@ -241,17 +317,20 @@ export function ShowOverview({ series, selected = null }: { series: Series; sele
       )}
       <section>
         <h2>
-          Moments{' '}
+          Moments{" "}
           {moments.data && moments.data.length > 3 && (
-            <Link to={`/show/${series.id}/moments`}>All {moments.data.length}</Link>
+            <Link to={`/show/${series.id}/moments`}>
+              All {moments.data.length}
+            </Link>
           )}
         </h2>
         <Async
           resource={moments}
           empty={
             <>
-              Nothing saved yet. Open an <Link to={`/show/${series.id}/episodes`}>episode</Link> to add a scene, a line
-              or a character moment.
+              Nothing saved yet. Open an{" "}
+              <Link to={`/show/${series.id}/episodes`}>episode</Link> to add a
+              scene, a line or a character moment.
             </>
           }
           isEmpty={(list) => list.length === 0}
@@ -259,7 +338,11 @@ export function ShowOverview({ series, selected = null }: { series: Series; sele
           {(list) => (
             <MomentGrid>
               {bestMoments(list, 3).map((moment) => (
-                <MomentCard key={moment.id} moment={moment} onOpen={opener.open} />
+                <MomentCard
+                  key={moment.id}
+                  moment={moment}
+                  onOpen={opener.open}
+                />
               ))}
             </MomentGrid>
           )}

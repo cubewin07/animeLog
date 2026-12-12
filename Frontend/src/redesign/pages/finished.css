@@ -52,7 +52,7 @@
   aspect-ratio: var(--ratio-cover);
 }
 
-.finale-cover-col .pick-tile[aria-pressed='true'] {
+.finale-cover-col .pick-tile[aria-pressed="true"] {
   outline: 2px solid var(--ink);
   outline-offset: 0;
 }
@@ -102,7 +102,7 @@
 
 .finished-lesson {
   max-width: var(--measure);
-  font: 600 var(--text-quote) / var(--leading) var(--font-display);
+  font: 600 var(--text-quote) / var(--leading-serif) var(--font-display);
 }
 
 .finale-place {

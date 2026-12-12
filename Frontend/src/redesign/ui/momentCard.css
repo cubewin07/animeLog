@@ -128,11 +128,11 @@
 
 .mc-nameplate b {
   display: block;
-  font: 800 26px / 1.1 var(--font-display);
+  font: 800 var(--text-figure) / 1.1 var(--font-display);
 }
 
 .mc-nameplate b::before {
-  content: '';
+  content: "";
   display: block;
   width: 28px;
   height: 3px;

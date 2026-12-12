@@ -44,7 +44,7 @@
   white-space: nowrap;
 }
 
-.release-tab[aria-selected='true'] {
+.release-tab[aria-selected="true"] {
   border-color: var(--ink);
   background: var(--ink);
   color: var(--bg);
@@ -129,7 +129,7 @@
   white-space: nowrap;
 }
 
-.section-tabs a[aria-current='page'] {
+.section-tabs a[aria-current="page"] {
   color: var(--ink);
   border-color: var(--ink);
 }
@@ -172,7 +172,7 @@
 }
 
 .release-note-input {
-  font: 600 var(--text-quote) / var(--leading) var(--font-display);
+  font: 600 var(--text-quote) / var(--leading-serif) var(--font-display);
 }
 
 /* Characters row: portraits 3:4, name under. */
@@ -253,7 +253,12 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.15) 45%, rgba(0, 0, 0, 0.7));
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.55),
+    rgba(0, 0, 0, 0.15) 45%,
+    rgba(0, 0, 0, 0.7)
+  );
 }
 
 .episode-tile > * {
@@ -267,15 +272,13 @@
 }
 
 .episode-number {
-  font: 800 24px / 1 var(--font-display);
+  font: 800 var(--text-figure) / 1 var(--font-display);
 }
 
 .episode-next {
   color: var(--blue);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .episode-score {
@@ -296,7 +299,7 @@
 .episode-gist {
   display: -webkit-box;
   overflow: hidden;
-  font: 500 14px / 1.4 var(--font-display);
+  font: 500 14px / 1.5 var(--font-display);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
@@ -352,7 +355,7 @@
 
 .episode-thought-input {
   max-width: var(--measure);
-  font: 600 var(--text-quote) / var(--leading) var(--font-display);
+  font: 600 var(--text-quote) / var(--leading-serif) var(--font-display);
 }
 
 .show-drop {
@@ -408,7 +411,9 @@ button.show-hero-cover.is-generated {
 
 button.show-hero-cover.is-generated:hover,
 button.show-hero-cover.is-generated:active {
-  box-shadow: var(--shade), 0 0 0 2px var(--ink-2);
+  box-shadow:
+    var(--shade),
+    0 0 0 2px var(--ink-2);
 }
 
 /* Rewatches tab and Then -> Now pairs (DESIGN §5.3). */
@@ -480,7 +485,7 @@ button.show-hero-cover.is-generated:active {
 }
 
 .then-now-score {
-  font: 800 28px / 1.1 var(--font-display);
+  font: 800 var(--text-figure) / 1.1 var(--font-display);
 }
 
 .then-now-note {

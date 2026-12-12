@@ -1,9 +1,9 @@
-import { GeneratedPortrait } from '../ui/GeneratedPortrait';
-import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { api, paths } from '../api/endpoints';
-import { describeError } from '../api/http';
-import type { JournalEntry, JournalPageResponse } from '../api/types';
+import { GeneratedPortrait } from "../ui/GeneratedPortrait";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { api, paths } from "../api/endpoints";
+import { describeError } from "../api/http";
+import type { JournalEntry, JournalPageResponse } from "../api/types";
 import {
   JOURNAL_FILTERS,
   buildJournalParams,
@@ -11,19 +11,20 @@ import {
   journalRowMeta,
   parseJournalParams,
   type JournalFilterKind,
-} from '../data/journal';
-import { useApi } from '../data/useApi';
-import { journalKindLabel } from '../data/watching';
-import { GeneratedCover } from '../ui/GeneratedCover';
-import { SLOT, bg, sized } from '../ui/images';
-import { ErrorState, Loading } from '../ui/states';
-import { JournalReadDialog } from './JournalReadDialog';
-import './journal.css';
+} from "../data/journal";
+import { useApi } from "../data/useApi";
+import { journalKindLabel } from "../data/watching";
+import { GeneratedCover } from "../ui/GeneratedCover";
+import { SLOT, bg, sized } from "../ui/images";
+import { ErrorState, Loading } from "../ui/states";
+import { JournalReadDialog } from "./JournalReadDialog";
+import "./journal.css";
+import { tidyMeta } from "../ui/metaText";
 
 const PAGE_SIZE = 50;
 
 function EntryThumb({ entry }: { entry: JournalEntry }) {
-  if (entry.kind === 'character') {
+  if (entry.kind === "character") {
     const portrait = entry.character?.image_url ?? null;
     return portrait ? (
       <span
@@ -76,7 +77,11 @@ export function JournalPage() {
     setDraftQ(q);
   }
 
-  const updateQuery = (next: { kind?: JournalFilterKind; q?: string; read?: string | null }) => {
+  const updateQuery = (next: {
+    kind?: JournalFilterKind;
+    q?: string;
+    read?: string | null;
+  }) => {
     setParams(buildJournalParams(next, params), { replace: true });
   };
 
@@ -91,11 +96,11 @@ export function JournalPage() {
   const queryKey = `${kind}|${q.trim()}`;
   const firstPage = useApi<JournalPageResponse>(
     paths.journal({
-      kind: kind === 'all' ? undefined : kind,
+      kind: kind === "all" ? undefined : kind,
       q: q.trim() || undefined,
       limit: PAGE_SIZE,
       offset: 0,
-    })
+    }),
   );
 
   const [extra, setExtra] = useState<{
@@ -105,7 +110,10 @@ export function JournalPage() {
     error: string | null;
   }>({ key: queryKey, items: [], loading: false, error: null });
 
-  const extraItems = useMemo(() => (extra.key === queryKey ? extra.items : []), [extra.key, extra.items, queryKey]);
+  const extraItems = useMemo(
+    () => (extra.key === queryKey ? extra.items : []),
+    [extra.key, extra.items, queryKey],
+  );
 
   const entries = useMemo(() => {
     const base = firstPage.data?.results ?? [];
@@ -117,23 +125,33 @@ export function JournalPage() {
   const totalCount = firstPage.data?.count ?? 0;
   const hasMore = entries.length < totalCount;
   const groups = useMemo(() => groupEntriesByMonth(entries), [entries]);
-  const isFiltered = kind !== 'all' || q.trim().length > 0;
+  const isFiltered = kind !== "all" || q.trim().length > 0;
   const readIndex = read ? entries.findIndex((entry) => entry.id === read) : -1;
 
   const loadEarlier = async () => {
     const currentExtra = extra.key === queryKey ? extra.items : [];
     const offset = (firstPage.data?.results.length ?? 0) + currentExtra.length;
-    setExtra({ key: queryKey, items: currentExtra, loading: true, error: null });
+    setExtra({
+      key: queryKey,
+      items: currentExtra,
+      loading: true,
+      error: null,
+    });
     try {
       const page = await api.journal.list({
-        kind: kind === 'all' ? undefined : kind,
+        kind: kind === "all" ? undefined : kind,
         q: q.trim() || undefined,
         limit: PAGE_SIZE,
         offset,
       });
       setExtra((prev) => {
         const base = prev.key === queryKey ? prev.items : [];
-        return { key: queryKey, items: [...base, ...page.results], loading: false, error: null };
+        return {
+          key: queryKey,
+          items: [...base, ...page.results],
+          loading: false,
+          error: null,
+        };
       });
     } catch (error) {
       setExtra((prev) => ({
@@ -151,7 +169,8 @@ export function JournalPage() {
         <h1>Journal</h1>
         {firstPage.data && (
           <p className="journal-count num">
-            Everything you wrote · {totalCount} {totalCount === 1 ? 'entry' : 'entries'}
+            Everything you wrote · {totalCount}{" "}
+            {totalCount === 1 ? "entry" : "entries"}
           </p>
         )}
       </div>
@@ -196,11 +215,17 @@ export function JournalPage() {
       {firstPage.pending ? (
         <Loading label="Loading journal" />
       ) : firstPage.data === undefined ? (
-        <ErrorState error={firstPage.error} onRetry={() => void firstPage.reload()} />
+        <ErrorState
+          error={firstPage.error}
+          onRetry={() => void firstPage.reload()}
+        />
       ) : (
         <>
           {firstPage.error !== undefined && (
-            <ErrorState error={firstPage.error} onRetry={() => void firstPage.reload()} />
+            <ErrorState
+              error={firstPage.error}
+              onRetry={() => void firstPage.reload()}
+            />
           )}
           {entries.length === 0 ? (
             isFiltered ? (
@@ -210,7 +235,7 @@ export function JournalPage() {
                   type="button"
                   className="btn"
                   onClick={() => {
-                    setDraftQ('');
+                    setDraftQ("");
                     setParams(new URLSearchParams(), { replace: true });
                   }}
                 >
@@ -218,7 +243,10 @@ export function JournalPage() {
                 </button>
               </div>
             ) : (
-              <p className="empty">Nothing written yet. Log an episode or save a moment to start your journal.</p>
+              <p className="empty">
+                Nothing written yet. Log an episode or save a moment to start
+                your journal.
+              </p>
             )
           ) : (
             <div className="journal-timeline">
@@ -238,9 +266,13 @@ export function JournalPage() {
                           >
                             <EntryThumb entry={entry} />
                             <div className="journal-body">
-                              <span className={`journal-kind is-${tone}`}>{label}</span>
+                              <span className={`journal-kind is-${tone}`}>
+                                {label}
+                              </span>
                               <p className="journal-text">{entry.text}</p>
-                              <span className="journal-meta num">{journalRowMeta(entry)}</span>
+                              <span className="journal-meta num">
+                                {tidyMeta(journalRowMeta(entry))}
+                              </span>
                             </div>
                           </button>
                         </li>
@@ -250,7 +282,10 @@ export function JournalPage() {
                 </section>
               ))}
               {extra.key === queryKey && extra.error && (
-                <ErrorState error={extra.error} onRetry={() => void loadEarlier()} />
+                <ErrorState
+                  error={extra.error}
+                  onRetry={() => void loadEarlier()}
+                />
               )}
               {hasMore && (
                 <div className="journal-more">
@@ -260,7 +295,9 @@ export function JournalPage() {
                     disabled={extra.key === queryKey && extra.loading}
                     onClick={() => void loadEarlier()}
                   >
-                    {extra.key === queryKey && extra.loading ? 'Loading…' : 'Load earlier entries'}
+                    {extra.key === queryKey && extra.loading
+                      ? "Loading…"
+                      : "Load earlier entries"}
                   </button>
                 </div>
               )}

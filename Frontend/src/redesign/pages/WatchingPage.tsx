@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { api, paths } from '../api/endpoints';
-import { describeError } from '../api/http';
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { api, paths } from "../api/endpoints";
+import { describeError } from "../api/http";
 import type {
   JournalPageResponse,
   LoggedSession,
@@ -9,7 +9,7 @@ import type {
   MomentKind,
   Series,
   WatchSession,
-} from '../api/types';
+} from "../api/types";
 import {
   WATCHING,
   coverOf,
@@ -20,11 +20,11 @@ import {
   releaseName,
   releaseOf,
   type Release,
-} from '../data/library';
-import type { ActivityEvent } from '../data/progression/journal';
-import { useLogEpisode, useStartWatching } from '../data/sessions';
-import { invalidate } from '../data/store';
-import { useApi } from '../data/useApi';
+} from "../data/library";
+import type { ActivityEvent } from "../data/progression/journal";
+import { useLogEpisode, useStartWatching } from "../data/sessions";
+import { invalidate } from "../data/store";
+import { useApi } from "../data/useApi";
 import {
   countPlanned,
   daysAgoIso,
@@ -39,17 +39,18 @@ import {
   upNext,
   upNextMeta,
   weeklySummary,
-} from '../data/watching';
-import { useMomentOpener } from '../moments/useMomentOpener';
-import { EpisodeLoggedBar } from '../ui/EpisodeLoggedBar';
-import { GeneratedCover } from '../ui/GeneratedCover';
-import { StatusDot } from '../ui/StatusDot';
-import { TintedHero } from '../ui/TintedHero';
-import { MomentCard, MomentGrid } from '../ui/MomentCard';
-import { Async } from '../ui/states';
-import { useToast } from '../ui/Toast';
-import './watching.css';
-import { SLOT, bg, sized } from '../ui/images';
+} from "../data/watching";
+import { useMomentOpener } from "../moments/useMomentOpener";
+import { EpisodeLoggedBar } from "../ui/EpisodeLoggedBar";
+import { GeneratedCover } from "../ui/GeneratedCover";
+import { StatusDot } from "../ui/StatusDot";
+import { TintedHero } from "../ui/TintedHero";
+import { MomentCard, MomentGrid } from "../ui/MomentCard";
+import { Async } from "../ui/states";
+import { useToast } from "../ui/Toast";
+import "./watching.css";
+import { SLOT, bg, sized } from "../ui/images";
+import { tidyMeta } from "../ui/metaText";
 
 interface CardConflict {
   key: string;
@@ -61,14 +62,21 @@ function releaseKey(release: Release): string {
   return `${release.type}-${releaseOf(release).id}`;
 }
 
-function matchesLogged(release: Release, logged: LoggedSession | null): logged is LoggedSession {
+function matchesLogged(
+  release: Release,
+  logged: LoggedSession | null,
+): logged is LoggedSession {
   if (!logged) return false;
-  return release.type === 'season' ? logged.season === release.season.id : logged.movie === release.movie.id;
+  return release.type === "season"
+    ? logged.season === release.season.id
+    : logged.movie === release.movie.id;
 }
 
 function isOpenFor(session: WatchSession | null | undefined, release: Release) {
   if (!session) return false;
-  return release.type === 'season' ? session.season === release.season.id : session.movie === release.movie.id;
+  return release.type === "season"
+    ? session.season === release.season.id
+    : session.movie === release.movie.id;
 }
 
 function ContinueCard({
@@ -95,8 +103,8 @@ function ContinueCard({
   const { start, starting } = useStartWatching();
   const cover = coverOf(release.series, release);
   const open = isOpenFor(session, release);
-  const next = release.type === 'season' ? nextEpisode(release.season) : null;
-  const canStart = release.type === 'movie' || next !== null;
+  const next = release.type === "season" ? nextEpisode(release.season) : null;
+  const canStart = release.type === "movie" || next !== null;
   const ticks = episodeTicks(release);
   const toGo = toGoLine(release);
   const last = lastThought(release);
@@ -107,10 +115,15 @@ function ContinueCard({
         as="article"
         variant="card"
         series={{ title: release.series.title, image_url: cover }}
-        className={last ? 'cw has-last' : 'cw'}
+        className={last ? "cw has-last" : "cw"}
         aria-labelledby={`cw-title-${releaseKey(release)}`}
       >
-        <Link className="cw-cover" to={`/show/${release.series.id}`} tabIndex={-1} aria-hidden="true">
+        <Link
+          className="cw-cover"
+          to={`/show/${release.series.id}`}
+          tabIndex={-1}
+          aria-hidden="true"
+        >
           {cover ? (
             <span className="cw-image im" style={bg(sized(cover, SLOT.wall))} />
           ) : (
@@ -125,14 +138,13 @@ function ContinueCard({
         <div className="cw-body">
           <p className="cw-status">
             <StatusDot status="WATCHING" label="Watching" />
-            {release.series.seasons.length + release.series.movies.length > 1 && (
-              <span> · {releaseOf(release).title}</span>
-            )}
+            {release.series.seasons.length + release.series.movies.length >
+              1 && <span> · {releaseOf(release).title}</span>}
           </p>
           <h3 id={`cw-title-${releaseKey(release)}`}>{release.series.title}</h3>
           <p className="cw-line num">
             {open && session ? (
-              `Episode ${session.episode_number ?? ''} is running`
+              `Episode ${session.episode_number ?? ""} is running`
             ) : (
               <>
                 {episodeLine(release)}
@@ -143,7 +155,7 @@ function ContinueCard({
           {ticks ? (
             <ol className="cw-ticks" aria-hidden="true">
               {ticks.map((watched, i) => (
-                <li key={i} className={watched ? 'is-watched' : undefined} />
+                <li key={i} className={watched ? "is-watched" : undefined} />
               ))}
             </ol>
           ) : (
@@ -154,7 +166,10 @@ function ContinueCard({
           <div className="actions">
             {open && session ? (
               <Link className="btn btn-watch" to={`/watch/${session.id}`}>
-                Back to {session.episode_number ? `episode ${session.episode_number}` : 'the movie'}
+                Back to{" "}
+                {session.episode_number
+                  ? `episode ${session.episode_number}`
+                  : "the movie"}
               </Link>
             ) : (
               canStart && (
@@ -165,7 +180,9 @@ function ContinueCard({
                     disabled={logging || starting}
                     onClick={onLog}
                   >
-                    {release.type === 'season' ? `Log episode ${next}` : 'Log movie'}
+                    {release.type === "season"
+                      ? `Log episode ${next}`
+                      : "Log movie"}
                   </button>
                   <button
                     type="button"
@@ -173,18 +190,26 @@ function ContinueCard({
                     disabled={starting || logging}
                     onClick={() =>
                       void start(
-                        release.type === 'season'
-                          ? { season: release.season.id, episode_number: next ?? undefined }
-                          : { movie: release.movie.id }
+                        release.type === "season"
+                          ? {
+                              season: release.season.id,
+                              episode_number: next ?? undefined,
+                            }
+                          : { movie: release.movie.id },
                       )
                     }
                   >
-                    {release.type === 'season' ? `Watch episode ${next} with clock` : 'Watch movie with clock'}
+                    {release.type === "season"
+                      ? `Watch episode ${next} with clock`
+                      : "Watch movie with clock"}
                   </button>
                 </>
               )
             )}
-            <Link className="btn btn-quiet cw-open" to={`/show/${release.series.id}`}>
+            <Link
+              className="btn btn-quiet cw-open"
+              to={`/show/${release.series.id}`}
+            >
               Open show
             </Link>
           </div>
@@ -193,7 +218,9 @@ function ContinueCard({
           <figure className="cw-last">
             <figcaption className="cw-last-label">
               Your last thought · episode {last.episode_number}
-              {last.rating ? <span className="num"> · {last.rating}/10</span> : null}
+              {last.rating ? (
+                <span className="num"> · {last.rating}/10</span>
+              ) : null}
             </figcaption>
             <blockquote>{last.note}</blockquote>
           </figure>
@@ -210,7 +237,8 @@ function ContinueCard({
       )}
       {conflict && (
         <p role="alert" className="cw-conflict">
-          {conflict.message} <Link to={`/watch/${conflict.sessionId}`}>Open session</Link>
+          {conflict.message}{" "}
+          <Link to={`/watch/${conflict.sessionId}`}>Open session</Link>
         </p>
       )}
     </div>
@@ -231,7 +259,7 @@ function UpNext({ seriesList }: { seriesList: readonly Series[] }) {
         status: WATCHING,
         start_date: todayIsoDate(),
       });
-      await invalidate('/series/', '/search/');
+      await invalidate("/series/", "/search/");
     } catch (error) {
       toast(describeError(error));
     } finally {
@@ -242,7 +270,10 @@ function UpNext({ seriesList }: { seriesList: readonly Series[] }) {
   return (
     <section className="watching-upnext">
       <h2>
-        Up next {totalPlanned > 0 && <Link to="/library">Plan to watch · {totalPlanned}</Link>}
+        Up next{" "}
+        {totalPlanned > 0 && (
+          <Link to="/library">Plan to watch · {totalPlanned}</Link>
+        )}
       </h2>
       {rows.length > 0 && (
         <div className="upnext-list">
@@ -252,7 +283,11 @@ function UpNext({ seriesList }: { seriesList: readonly Series[] }) {
             return (
               <div key={key} className="upnext-row">
                 {cover ? (
-                  <span className="upnext-cover im" style={bg(sized(cover, SLOT.small))} aria-hidden="true" />
+                  <span
+                    className="upnext-cover im"
+                    style={bg(sized(cover, SLOT.small))}
+                    aria-hidden="true"
+                  />
                 ) : (
                   <GeneratedCover
                     title={release.series.title}
@@ -263,10 +298,15 @@ function UpNext({ seriesList }: { seriesList: readonly Series[] }) {
                   />
                 )}
                 <div className="upnext-info">
-                  <Link className="upnext-title" to={`/show/${release.series.id}`}>
+                  <Link
+                    className="upnext-title"
+                    to={`/show/${release.series.id}`}
+                  >
                     {releaseName(release)}
                   </Link>
-                  <span className="upnext-meta">{upNextMeta(release)}</span>
+                  <span className="upnext-meta">
+                    {tidyMeta(upNextMeta(release))}
+                  </span>
                 </div>
                 <button
                   type="button"
@@ -274,7 +314,7 @@ function UpNext({ seriesList }: { seriesList: readonly Series[] }) {
                   disabled={startingKey === key}
                   onClick={() => void startWatching(release)}
                 >
-                  {startingKey === key ? 'Starting…' : 'Start watching'}
+                  {startingKey === key ? "Starting…" : "Start watching"}
                 </button>
               </div>
             );
@@ -288,7 +328,11 @@ function UpNext({ seriesList }: { seriesList: readonly Series[] }) {
   );
 }
 
-function FromYourJournal({ currentSeriesId }: { currentSeriesId: number | null }) {
+function FromYourJournal({
+  currentSeriesId,
+}: {
+  currentSeriesId: number | null;
+}) {
   const journal = useApi<JournalPageResponse>(paths.journal({ limit: 200 }));
   const today = useMemo(() => new Date(), []);
 
@@ -300,7 +344,8 @@ function FromYourJournal({ currentSeriesId }: { currentSeriesId: number | null }
   return (
     <section className="watching-resurface">
       <h2>
-        From your journal <Link to={`/show/${picked.series.id}`}>Read more</Link>
+        From your journal{" "}
+        <Link to={`/show/${picked.series.id}`}>Read more</Link>
       </h2>
       <Link className="resurface-card" to={`/show/${picked.series.id}`}>
         <div className="resurface-frame">
@@ -308,7 +353,8 @@ function FromYourJournal({ currentSeriesId }: { currentSeriesId: number | null }
         </div>
         <div className="resurface-meta">
           <span>
-            <b className={`resurface-kind is-${tone}`}>{label}</b> · {journalAttribution(picked)}
+            <b className={`resurface-kind is-${tone}`}>{label}</b> ·{" "}
+            {journalAttribution(picked)}
           </span>
           <span>{formatRelativeAge(picked.date, today)}</span>
         </div>
@@ -333,7 +379,11 @@ function MomentsLately() {
         {(list) => (
           <MomentGrid>
             {list.slice(0, 6).map((moment) => (
-              <MomentCard key={moment.id} moment={moment} onOpen={(m) => opener.open(m)} />
+              <MomentCard
+                key={moment.id}
+                moment={moment}
+                onOpen={(m) => opener.open(m)}
+              />
             ))}
           </MomentGrid>
         )}
@@ -354,19 +404,22 @@ export function WatchingPage() {
   const opener = useMomentOpener();
   const [logged, setLogged] = useState<LoggedSession | null>(null);
   const [conflict, setConflict] = useState<CardConflict | null>(null);
-  const summary = weeklySummary({ activity: activity.data, moments: moments.data });
+  const summary = weeklySummary({
+    activity: activity.data,
+    moments: moments.data,
+  });
 
   const logRelease = async (release: Release) => {
     const key = releaseKey(release);
     setConflict(null);
-    const next = release.type === 'season' ? nextEpisode(release.season) : null;
+    const next = release.type === "season" ? nextEpisode(release.season) : null;
     const result = await log(
-      release.type === 'season'
+      release.type === "season"
         ? { season: release.season.id, episode_number: next ?? undefined }
         : { movie: release.movie.id },
       {
         onConflict: (c) => setConflict({ key, ...c }),
-      }
+      },
     );
     if (result) setLogged(result);
   };
@@ -381,7 +434,8 @@ export function WatchingPage() {
         resource={shows}
         empty={
           <>
-            Nothing in progress yet. Start one from Up next, or <Link to="/library?add=1">+ Add a show</Link>.
+            Nothing in progress yet. Start one from Up next, or{" "}
+            <Link to="/library?add=1">+ Add a show</Link>.
           </>
         }
         isEmpty={(list) => inProgress(list).length === 0}
@@ -421,7 +475,9 @@ export function WatchingPage() {
       </Async>
       <div className="watching-band">
         <UpNext seriesList={shows.data ?? []} />
-        <FromYourJournal currentSeriesId={inProgress(shows.data ?? [])[0]?.series.id ?? null} />
+        <FromYourJournal
+          currentSeriesId={inProgress(shows.data ?? [])[0]?.series.id ?? null}
+        />
       </div>
       <MomentsLately />
       {opener.element}

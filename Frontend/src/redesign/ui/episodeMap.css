@@ -34,14 +34,14 @@
   border-radius: var(--radius-sm);
   background: var(--hold);
   color: var(--ink-on-hold);
-  font-size: var(--text-sm);
-  font-weight: 500;
+  font: 600 var(--text-md) / 1 var(--font-display);
+  font-variant-numeric: tabular-nums;
 }
 
 .episode-map-tile.is-watched {
   background: var(--tint);
   color: var(--on-accent);
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .episode-map-tile.is-watched.is-ink {

@@ -1,20 +1,21 @@
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { paths } from '../api/endpoints';
-import type { RankKindSlug, RankTarget, Series } from '../api/types';
-import { rankingLine } from '../data/library';
-import { useApi } from '../data/useApi';
-import { RankingBoard } from '../rankings/RankingBoard';
+import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { paths } from "../api/endpoints";
+import type { RankKindSlug, RankTarget, Series } from "../api/types";
+import { rankingLine } from "../data/library";
+import { useApi } from "../data/useApi";
+import { RankingBoard } from "../rankings/RankingBoard";
+import { tidyMeta } from "../ui/metaText";
 
 const KINDS: { slug: RankKindSlug; label: string }[] = [
-  { slug: 'anime', label: 'Anime' },
-  { slug: 'scene', label: 'Scenes' },
-  { slug: 'line', label: 'Lines' },
-  { slug: 'character-moment', label: 'Character moments' },
+  { slug: "anime", label: "Anime" },
+  { slug: "scene", label: "Scenes" },
+  { slug: "line", label: "Lines" },
+  { slug: "character-moment", label: "Character moments" },
 ];
 
 /** Favorites: one all-time order per kind, seen whole, by genre or through your own lists (README §3, §5). */
 export function FavoritesPage() {
-  const { kind = 'anime' } = useParams();
+  const { kind = "anime" } = useParams();
   const navigate = useNavigate();
   const current = KINDS.find((k) => k.slug === kind);
   const shows = useApi<Series[]>(paths.series());
@@ -22,8 +23,13 @@ export function FavoritesPage() {
 
   // Anime rows carry your score, genres and length, so deciding an order needs no second tab.
   const showLine = (target: RankTarget) => {
-    const show = target.type === 'series' ? shows.data?.find((s) => s.id === target.id) : undefined;
-    return show ? <small className="rank-facts">{rankingLine(show)}</small> : null;
+    const show =
+      target.type === "series"
+        ? shows.data?.find((s) => s.id === target.id)
+        : undefined;
+    return show ? (
+      <small className="rank-facts">{tidyMeta(rankingLine(show))}</small>
+    ) : null;
   };
 
   return (
@@ -46,7 +52,7 @@ export function FavoritesPage() {
       <RankingBoard
         key={current.slug}
         kind={current.slug}
-        detail={current.slug === 'anime' ? showLine : undefined}
+        detail={current.slug === "anime" ? showLine : undefined}
       />
     </main>
   );

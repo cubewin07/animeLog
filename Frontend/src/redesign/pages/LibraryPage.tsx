@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { paths } from '../api/endpoints';
-import type { Moment, Ranking, Series, WatchSession } from '../api/types';
+import { useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { paths } from "../api/endpoints";
+import type { Moment, Ranking, Series, WatchSession } from "../api/types";
 import {
   coverOf,
   episodeCounts,
@@ -20,28 +20,42 @@ import {
   WATCHING,
   type LibraryFilter,
   type LibrarySort,
-} from '../data/library';
-import { useApi } from '../data/useApi';
-import { AddShowDialog } from '../titles/AddShowDialog';
-import { GeneratedCover } from '../ui/GeneratedCover';
-import { Async } from '../ui/states';
-import { StatusDot } from '../ui/StatusDot';
-import './library.css';
-import { SLOT, sized, useLazyBackground } from '../ui/images';
+} from "../data/library";
+import { useApi } from "../data/useApi";
+import { AddShowDialog } from "../titles/AddShowDialog";
+import { GeneratedCover } from "../ui/GeneratedCover";
+import { Async } from "../ui/states";
+import { StatusDot } from "../ui/StatusDot";
+import "./library.css";
+import { SLOT, sized, useLazyBackground } from "../ui/images";
+import { tidyMeta } from "../ui/metaText";
 
 function countBySeries(moments: Moment[] | undefined) {
   const counts = new Map<number, number>();
-  for (const moment of moments ?? []) counts.set(moment.series, (counts.get(moment.series) ?? 0) + 1);
+  for (const moment of moments ?? [])
+    counts.set(moment.series, (counts.get(moment.series) ?? 0) + 1);
   return counts;
 }
 
-function ShowCard({ series, rank, moments }: { series: Series; rank: number | null; moments: number }) {
+function ShowCard({
+  series,
+  rank,
+  moments,
+}: {
+  series: Series;
+  rank: number | null;
+  moments: number;
+}) {
   const cover = coverOf(series);
   const score = showScore(series);
   const status = showStatus(series);
-  const watching = releasesOf(series).find((release) => statusOf(release) === WATCHING);
+  const watching = releasesOf(series).find(
+    (release) => statusOf(release) === WATCHING,
+  );
   const { watched, total } = episodeCounts(series);
-  const [ref, style] = useLazyBackground<HTMLSpanElement>(sized(cover, SLOT.wall));
+  const [ref, style] = useLazyBackground<HTMLSpanElement>(
+    sized(cover, SLOT.wall),
+  );
 
   const details = (
     /* Hover and keyboard focus reveal the details; on touch the card stays clean. */
@@ -58,10 +72,14 @@ function ShowCard({ series, rank, moments }: { series: Series; rank: number | nu
           </span>
         )}
       </span>
-      {series.genres.length > 0 && <span>{series.genres.map((g) => g.name).join(' · ')}</span>}
+      {series.genres.length > 0 && (
+        <span>{series.genres.map((g) => g.name).join(" · ")}</span>
+      )}
       <span>
-        {moments ? `${moments} moment${moments === 1 ? '' : 's'} saved` : 'No moments yet'} ·{' '}
-        <StatusDot status={status} />
+        {moments
+          ? `${moments} moment${moments === 1 ? "" : "s"} saved`
+          : "No moments yet"}{" "}
+        · <StatusDot status={status} />
       </span>
       {watching && (
         <span className="show-card-progress">
@@ -74,7 +92,13 @@ function ShowCard({ series, rank, moments }: { series: Series; rank: number | nu
   return (
     <Link className="show-card" to={`/show/${series.id}`}>
       {cover ? (
-        <span ref={ref} className="show-card-cover im" style={style} role="img" aria-label={`${series.title} cover`}>
+        <span
+          ref={ref}
+          className="show-card-cover im"
+          style={style}
+          role="img"
+          aria-label={`${series.title} cover`}
+        >
           {details}
         </span>
       ) : (
@@ -89,7 +113,9 @@ function ShowCard({ series, rank, moments }: { series: Series; rank: number | nu
       )}
       <b className="show-card-name">{series.title}</b>
       <span className="show-card-line num">
-        <StatusDot status={status} /> · {seasonLine(series)}
+        <StatusDot status={status} />
+        {"\u00a0· "}
+        {tidyMeta(seasonLine(series))}
       </span>
       <span className="visually-hidden">
         {[
@@ -98,7 +124,7 @@ function ShowCard({ series, rank, moments }: { series: Series; rank: number | nu
           total ? `${watched} of ${total} episodes` : null,
         ]
           .filter(Boolean)
-          .join(', ')}
+          .join(", ")}
       </span>
     </Link>
   );
@@ -108,17 +134,17 @@ function ShowCard({ series, rank, moments }: { series: Series; rank: number | nu
 export function LibraryPage() {
   const [params, setParams] = useSearchParams();
   const [adding, setAdding] = useState(false);
-  const filter = parseLibraryFilter(params.get('status') ?? params.get('show'));
-  const sort = parseLibrarySort(params.get('sort'));
+  const filter = parseLibraryFilter(params.get("status") ?? params.get("show"));
+  const sort = parseLibrarySort(params.get("sort"));
   const shows = useApi<Series[]>(paths.series());
-  const ranking = useApi<Ranking>(paths.ranking('anime'));
+  const ranking = useApi<Ranking>(paths.ranking("anime"));
   const moments = useApi<Moment[]>(paths.moments());
   const sessions = useApi<WatchSession[]>(paths.finishedSessions());
 
   const ranks = useMemo(() => {
     const map = new Map<number, number>();
     for (const entry of ranking.data?.entries ?? []) {
-      if (entry.target.type === 'series') map.set(entry.target.id, entry.rank);
+      if (entry.target.type === "series") map.set(entry.target.id, entry.rank);
     }
     return map;
   }, [ranking.data]);
@@ -126,26 +152,26 @@ export function LibraryPage() {
 
   const setFilter = (nextFilter: LibraryFilter) => {
     const next = new URLSearchParams(params);
-    next.delete('show');
-    if (nextFilter === 'all') next.delete('status');
-    else next.set('status', nextFilter);
+    next.delete("show");
+    if (nextFilter === "all") next.delete("status");
+    else next.set("status", nextFilter);
     setParams(next, { replace: true });
   };
 
   const setSort = (nextSort: LibrarySort) => {
     const next = new URLSearchParams(params);
-    if (nextSort === 'rank') next.delete('sort');
-    else next.set('sort', nextSort);
+    if (nextSort === "rank") next.delete("sort");
+    else next.set("sort", nextSort);
     setParams(next, { replace: true });
   };
 
-  const dialogOpen = adding || params.get('add') === '1';
+  const dialogOpen = adding || params.get("add") === "1";
 
   const closeDialog = () => {
     setAdding(false);
-    if (params.has('add')) {
+    if (params.has("add")) {
       const next = new URLSearchParams(params);
-      next.delete('add');
+      next.delete("add");
       setParams(next, { replace: true });
     }
   };
@@ -163,8 +189,12 @@ export function LibraryPage() {
         resource={shows}
         empty={
           <>
-            No shows in your library yet.{' '}
-            <button type="button" className="link-btn" onClick={() => setAdding(true)}>
+            No shows in your library yet.{" "}
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => setAdding(true)}
+            >
               Add your first show
             </button>
             .
@@ -174,7 +204,12 @@ export function LibraryPage() {
       >
         {(list) => {
           const byStatus = statusCounts(list);
-          const visible = filterAndSortShows(list, { filter, sort, ranks, sessions: sessions.data });
+          const visible = filterAndSortShows(list, {
+            filter,
+            sort,
+            ranks,
+            sessions: sessions.data,
+          });
           return (
             <>
               <div className="toolbar library-bar">
@@ -186,7 +221,11 @@ export function LibraryPage() {
                       aria-pressed={filter === key}
                       onClick={() => setFilter(key)}
                     >
-                      {key === 'all' ? label : <StatusDot status={key} label={label} />}{' '}
+                      {key === "all" ? (
+                        label
+                      ) : (
+                        <StatusDot status={key} label={label} />
+                      )}{" "}
                       <span className="dim num">{byStatus[key]}</span>
                     </button>
                   ))}
@@ -197,7 +236,9 @@ export function LibraryPage() {
                     id="library-sort"
                     className="select"
                     value={sort}
-                    onChange={(event) => setSort(parseLibrarySort(event.target.value))}
+                    onChange={(event) =>
+                      setSort(parseLibrarySort(event.target.value))
+                    }
                   >
                     {LIBRARY_SORTS.map((option) => (
                       <option key={option.key} value={option.key}>
@@ -209,8 +250,12 @@ export function LibraryPage() {
               </div>
               {visible.length === 0 ? (
                 <p className="empty">
-                  No shows with this status.{' '}
-                  <button type="button" className="link-btn" onClick={() => setFilter('all')}>
+                  No shows with this status.{" "}
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={() => setFilter("all")}
+                  >
                     Show all
                   </button>
                 </p>
