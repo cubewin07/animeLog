@@ -43,6 +43,8 @@ The user asked for more polish to the UI and workflow, committed in phases on th
 3. **Watch flow.** After *Finish episode* the page offers *Watch episode N+1 with clock* and *Back to Watching* instead of ending there.
 4. A `<p>` inside a `<p>` in the Rewatches empty state, and new phone visual baselines.
 
+5. **Full width and the ranking shelf** (asked: "I hate it when it has a max width", dragging didn't work, choosing a slot was messy). Spec `docs/superpowers/specs/2026-12-12-ranking-shelf-design.md`, plan `docs/superpowers/plans/2026-12-12-ranking-shelf.md`. Pages lost the 1180px cap (prose keeps `--measure`). *Not ranked yet* became a shelf you drag from into the ranking (or *Add to the end*); the whole row drags with mouse, finger (long press), pen and keyboard, rows slide aside, drops are optimistic. The *Place here* slots, the grip and `UnrankedList` are gone; the finale drags the finished show in from a one-card shelf.
+
 Seen but left alone: Me's 26-week grid skips `backfilled` events on purpose, so a journal built mostly from imported history looks empty there until new logging fills it in.
 
 ## Tasks
