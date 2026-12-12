@@ -15,7 +15,6 @@ export interface HeatmapResult {
   summary: string;
 }
 
-const MS_PER_DAY = 86_400_000;
 
 function bucketLevel(count: number): 0 | 1 | 2 | 3 {
   if (count <= 0) return 0;
@@ -43,13 +42,13 @@ export function buildHeatmap(
     countsByDate.set(key, (countsByDate.get(key) ?? 0) + event.delta);
   }
 
-  const endLocal = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   const cells: HeatmapCell[] = [];
   let activeDays = 0;
   let totalEvents = 0;
 
   for (let offset = totalDays - 1; offset >= 0; offset -= 1) {
-    const dayDate = new Date(endLocal.getTime() - offset * MS_PER_DAY);
+    // Count back in calendar days, not 24-hour steps: a clock change would repeat or skip a day.
+    const dayDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset);
     const key = toLocalDateKey(dayDate) ?? '';
     const count = Math.max(0, countsByDate.get(key) ?? 0);
     if (count > 0) {

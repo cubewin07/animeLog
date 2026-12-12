@@ -10,17 +10,20 @@ import { useApi } from '../data/useApi';
 import { daysAgoIso } from '../data/watching';
 import { ErrorState, Loading } from '../ui/states';
 import './me.css';
+import { useMediaQuery } from '../ui/useMediaQuery';
 
-/** Me: level and XP, 6-cell watch/moment stats, 26-week activity heatmap, score spread, and achievements. */
+/** Me: level and XP, 6-cell watch/moment stats, a year's activity heatmap (half on phones), score spread, and achievements. */
 export function MePage() {
   const [showProgress] = useShowProgress();
-  const since = useMemo(() => daysAgoIso(26 * 7), []);
+  // A wide screen has room for the whole year; a phone shows the last half of it.
+  const weeks = useMediaQuery('(min-width: 821px)') ? 52 : 26;
+  const since = useMemo(() => daysAgoIso(52 * 7), []);
   const stats = useApi<JournalStats>(paths.stats());
   const recentActivity = useApi<ActivityEvent[]>(paths.activity(since));
   const { progress, pending: progPending, error: progError, reload: reloadProg } = useProgression();
 
   const currentYear = new Date().getFullYear();
-  const heatmap = useMemo(() => buildHeatmap(recentActivity.data ?? []), [recentActivity.data]);
+  const heatmap = useMemo(() => buildHeatmap(recentActivity.data ?? [], new Date(), weeks), [recentActivity.data, weeks]);
   const bars = useMemo(() => scoreBars(stats.data?.scoreSpread ?? []), [stats.data?.scoreSpread]);
   const hasScores = bars.some((b) => b.count > 0);
 
@@ -128,10 +131,10 @@ export function MePage() {
 
       <section className="me-heatmap-section">
         <div className="me-section-head">
-          <h2>Last 26 weeks</h2>
+          <h2>Last {weeks} weeks</h2>
           <span className="dim">Any episode, moment or note counts</span>
         </div>
-        <div className="me-heatmap" role="img" aria-label={heatmap.summary}>
+        <div className={`me-heatmap is-${weeks}`} role="img" aria-label={heatmap.summary}>
           {heatmap.cells.map((cell) => (
             <span
               key={cell.date}

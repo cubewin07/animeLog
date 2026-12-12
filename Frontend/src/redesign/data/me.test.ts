@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildHeatmap, formatHoursWatched, nextLevelName, scoreBars } from './me';
 import type { ActivityEvent } from './progression/journal';
 
@@ -72,5 +72,21 @@ describe('scoreBars and nextLevelName', () => {
   it('returns the next level title or null at top level', () => {
     expect(nextLevelName(1)).toBe('Regular');
     expect(nextLevelName(6)).toBeNull();
+  });
+});
+
+describe('buildHeatmap across a clock change', () => {
+  it('has every calendar day once, even where daylight saving ends', () => {
+    vi.stubEnv('TZ', 'Australia/Sydney'); // clocks went back on 5 April 2026
+    try {
+      const { cells } = buildHeatmap([], new Date(2026, 11, 12), 52);
+      const dates = cells.map((c) => c.date);
+      expect(new Set(dates).size).toBe(52 * 7);
+      expect(dates.filter((d) => d === '2026-04-05')).toHaveLength(1);
+      expect(dates).toContain('2026-04-06');
+      expect(dates.at(-1)).toBe('2026-12-12');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

@@ -92,3 +92,13 @@ test('the Watching card says how far you are and shows your last thought', async
   await expect(card).toContainText('Your last thought · episode 8');
   await expect(card).toContainText('Aura, held for centuries.');
 });
+
+test('Me shows a year of activity on a wide screen, half a year on a phone', async ({ page }) => {
+  await page.goto('/me');
+  await expect(page.getByRole('heading', { name: 'Last 52 weeks' })).toBeVisible();
+  await expect(page.locator('.me-heatmap .me-cell')).toHaveCount(52 * 7);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('heading', { name: 'Last 26 weeks' })).toBeVisible();
+  await expect(page.locator('.me-heatmap .me-cell')).toHaveCount(26 * 7);
+});

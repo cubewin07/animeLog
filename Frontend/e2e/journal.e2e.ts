@@ -53,7 +53,7 @@ test('level chip and Me XP bar hide when Show XP and streak is turned off in Set
 
   await page.locator('footer').getByRole('link', { name: 'Me' }).click();
   await expect(page).toHaveURL(/\/me$/);
-  await expect(page.getByRole('heading', { name: 'Last 26 weeks' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Last \d+ weeks$/ })).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'XP to the next level' })).toBeHidden();
 
   await page.goto('/settings');
