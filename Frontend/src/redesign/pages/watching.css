@@ -531,6 +531,37 @@
   margin-inline-start: auto;
 }
 
+/* Below 520px card width, keep Log + Watch evenly paired on row 1 and Open show flush-left below (never orphaned on the right). */
+@container (max-width: 519.98px) {
+  .cw-footer .btn:not(.cw-open) {
+    flex: 1 1 auto;
+  }
+
+  .cw-footer .cw-open {
+    margin-inline-start: 0;
+    flex: 1 1 100%;
+    justify-content: flex-start;
+    padding-inline: 2px;
+    min-height: 36px;
+  }
+}
+
+/* Below 400px card width, stack both action buttons full-width above Open show. */
+@container (max-width: 399.98px) {
+  .cw-footer .btn {
+    min-height: 44px;
+    white-space: normal;
+  }
+
+  .cw-footer .btn:not(.cw-open) {
+    flex: 1 1 100%;
+  }
+
+  .cw-footer .cw-open {
+    min-height: 44px;
+  }
+}
+
 /* ---------- the watch session ---------- */
 
 .session-head {
@@ -625,23 +656,6 @@
 
   .cw-footer {
     padding: var(--space-3) var(--space-4);
-  }
-
-  .cw-footer .actions {
-    gap: var(--space-2);
-  }
-
-  .cw-footer .btn {
-    min-height: 44px;
-    white-space: normal;
-  }
-
-  .cw-footer .btn-watch {
-    flex: 1 1 100%;
-  }
-
-  .cw-footer .cw-open {
-    margin-inline-start: auto;
   }
 
   .watching-filter .segments {
