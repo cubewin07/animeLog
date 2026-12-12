@@ -3,13 +3,15 @@ import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { paths } from '../../api/endpoints';
 import type { Character, Moment, Ranking, Series } from '../../api/types';
+import { coverOf } from '../../data/library';
 import { useApi } from '../../data/useApi';
 import { RankingBoard } from '../../rankings/RankingBoard';
+import { Select } from '../../ui/Select';
 import { Async } from '../../ui/states';
 import { NewCharacterDialog } from './NewCharacterDialog';
 import '../library.css';
 import './characters.css';
-import { SLOT, sized, useLazyBackground } from '../../ui/images';
+import { SLOT, bg, sized, useLazyBackground } from '../../ui/images';
 
 type Sort = 'rank' | 'most' | 'az';
 
@@ -102,32 +104,49 @@ function AllCharacters({ onAdd }: { onAdd: () => void }) {
                 <label className="visually-hidden" htmlFor="characters-show">
                   Show
                 </label>
-                <select
+                <Select
                   id="characters-show"
-                  className="select"
-                  value={show ?? ''}
-                  onChange={(event) => set('show', event.target.value)}
-                >
-                  <option value="">All shows</option>
-                  {(shows.data ?? []).map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.title}
-                    </option>
-                  ))}
-                </select>
+                  value={show ? String(show) : ''}
+                  onChange={(next) => set('show', next)}
+                  searchable
+                  searchPlaceholder="Search shows…"
+                  clearable
+                  clearValue=""
+                  clearLabel="Show all shows"
+                  menuMinWidth={260}
+                  options={[
+                    { value: '', label: 'All shows' },
+                    ...(shows.data ?? []).map((s) => {
+                      const cover = coverOf(s);
+                      return {
+                        value: String(s.id),
+                        label: s.title,
+                        keywords: [s.japanese_title, s.romaji_title].filter(Boolean).join(' '),
+                        leading: (
+                          <span
+                            className="cselect-swatch"
+                            style={cover ? bg(sized(cover, SLOT.small)) : undefined}
+                          />
+                        ),
+                      };
+                    }),
+                  ]}
+                />
                 <label className="visually-hidden" htmlFor="characters-sort">
                   Sort
                 </label>
-                <select
+                <Select
                   id="characters-sort"
-                  className="select"
                   value={sort}
-                  onChange={(event) => set('sort', event.target.value === 'rank' ? '' : event.target.value)}
-                >
-                  <option value="rank">Sort by my ranking</option>
-                  <option value="most">Sort by most moments</option>
-                  <option value="az">Sort A–Z</option>
-                </select>
+                  onChange={(next) => set('sort', next === 'rank' ? '' : next)}
+                  searchable={false}
+                  menuMinWidth={220}
+                  options={[
+                    { value: 'rank', label: 'Sort by my ranking', description: 'Your character order' },
+                    { value: 'most', label: 'Sort by most moments', description: 'Moments & lines saved' },
+                    { value: 'az', label: 'Sort A–Z', description: 'Alphabetical' },
+                  ]}
+                />
               </div>
             </div>
             <div className="wall">

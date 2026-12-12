@@ -24,6 +24,7 @@ import {
 import { useApi } from "../data/useApi";
 import { AddShowDialog } from "../titles/AddShowDialog";
 import { GeneratedCover } from "../ui/GeneratedCover";
+import { Select } from "../ui/Select";
 import { Async } from "../ui/states";
 import { StatusDot } from "../ui/StatusDot";
 import "./library.css";
@@ -230,23 +231,30 @@ export function LibraryPage() {
                     </button>
                   ))}
                 </div>
-                <label className="library-sort" htmlFor="library-sort">
-                  <span className="dim">Sort</span>
-                  <select
+                <div className="library-sort">
+                  <label className="dim" htmlFor="library-sort">
+                    Sort
+                  </label>
+                  <Select
                     id="library-sort"
-                    className="select"
                     value={sort}
-                    onChange={(event) =>
-                      setSort(parseLibrarySort(event.target.value))
-                    }
-                  >
-                    {LIBRARY_SORTS.map((option) => (
-                      <option key={option.key} value={option.key}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    onChange={(next) => setSort(parseLibrarySort(next))}
+                    searchable={false}
+                    menuMinWidth={210}
+                    options={LIBRARY_SORTS.map((option) => ({
+                      value: option.key,
+                      label: option.label,
+                      description:
+                        option.key === "rank"
+                          ? "Your all-time order"
+                          : option.key === "score"
+                            ? "Highest rated first"
+                            : option.key === "recent"
+                              ? "Most recent activity"
+                              : "Alphabetical",
+                    }))}
+                  />
+                </div>
               </div>
               {visible.length === 0 ? (
                 <p className="empty">

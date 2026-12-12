@@ -10,6 +10,7 @@ import { invalidate } from '../../data/store';
 import { useApi } from '../../data/useApi';
 import { useDeletedToast } from '../../data/useUndo';
 import { today } from '../../titles/titles';
+import { Select } from '../../ui/Select';
 import { Async } from '../../ui/states';
 import { useToast } from '../../ui/Toast';
 
@@ -64,19 +65,18 @@ function RewatchForm({
           <label className="label" htmlFor="rewatch-release">
             Which season or movie
           </label>
-          <select
+          <Select
             id="rewatch-release"
-            className="select"
             value={draft.targetKey}
             disabled={saving}
-            onChange={(event) => setDraft({ ...draft, targetKey: event.target.value })}
-          >
-            {releases.map((r) => (
-              <option key={releaseKey(r)} value={releaseKey(r)}>
-                {releaseOf(r).title}
-              </option>
-            ))}
-          </select>
+            searchable={releases.length >= 8}
+            onChange={(next) => setDraft({ ...draft, targetKey: next })}
+            options={releases.map((r) => ({
+              value: releaseKey(r),
+              label: releaseOf(r).title,
+              description: r.type === 'movie' ? 'Movie' : `${r.season.total_episodes ?? '?'} episodes`,
+            }))}
+          />
         </div>
       )}
 

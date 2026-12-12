@@ -46,7 +46,8 @@ test('add a show from a MyAnimeList result, then finish its season', async ({ pa
   await expect(page.getByText('Mystery · Slice of Life')).toBeVisible();
   await page.getByRole('button', { name: 'Edit Season 1' }).click();
   const season = page.getByRole('dialog');
-  await season.getByLabel('Status').selectOption({ label: 'Finished' });
+  await season.getByRole('combobox', { name: 'Status' }).click();
+  await season.getByRole('option', { name: 'Finished' }).click();
   await season.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(toast(page)).toContainText('saved');
 

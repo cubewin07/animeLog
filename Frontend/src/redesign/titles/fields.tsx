@@ -3,6 +3,8 @@ import { paths } from '../api/endpoints';
 import type { Genre } from '../api/types';
 import { useApi } from '../data/useApi';
 import { CloseIcon } from '../ui/icons';
+import { Select } from '../ui/Select';
+import { StatusDot } from '../ui/StatusDot';
 import { STATUSES, withStatus, type AnimeStatus, type ReleaseDraft, type ReleaseErrors } from './titles';
 
 function Field({ label, error, children, id }: { label: string; error?: string; children: ReactNode; id: string }) {
@@ -65,18 +67,17 @@ export function ReleaseFields({
 
       <div className="title-grid is-three">
         <Field id={`${id}-status`} label="Status">
-          <select
+          <Select
             id={`${id}-status`}
-            className="select"
             value={draft.status}
-            onChange={(event) => onChange(withStatus(draft, event.target.value as AnimeStatus))}
-          >
-            {STATUSES.map((status) => (
-              <option key={status.value} value={status.value}>
-                {status.label}
-              </option>
-            ))}
-          </select>
+            searchable={false}
+            onChange={(next) => onChange(withStatus(draft, next as AnimeStatus))}
+            options={STATUSES.map((status) => ({
+              value: status.value,
+              label: status.label,
+              leading: <StatusDot status={status.value} label="" />,
+            }))}
+          />
         </Field>
         <Field id={`${id}-progress`} label={season ? 'Episodes watched' : 'Minutes watched'} error={errors.progress}>
           <input
@@ -124,19 +125,22 @@ export function ReleaseFields({
               />
             </Field>
             <Field id={`${id}-score`} label="Score">
-              <select
+              <Select
                 id={`${id}-score`}
-                className="select"
                 value={draft.rating}
-                onChange={(event) => set({ rating: event.target.value })}
-              >
-                <option value="">No score</option>
-                {Array.from({ length: 10 }, (_, i) => 10 - i).map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
+                searchable={false}
+                clearable
+                clearValue=""
+                clearLabel="Clear score"
+                onChange={(next) => set({ rating: next })}
+                options={[
+                  { value: '', label: 'No score' },
+                  ...Array.from({ length: 10 }, (_, i) => 10 - i).map((n) => ({
+                    value: String(n),
+                    label: `${n} / 10`,
+                  })),
+                ]}
+              />
             </Field>
           </div>
           <Field id={`${id}-notes`} label="What it left me with">
