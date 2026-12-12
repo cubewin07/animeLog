@@ -627,13 +627,26 @@
     padding: var(--space-3) var(--space-4);
   }
 
+  .cw-footer .actions {
+    gap: var(--space-2);
+  }
+
   .cw-footer .btn {
     min-height: 44px;
     white-space: normal;
   }
 
+  .cw-footer .btn-watch {
+    flex: 1 1 100%;
+  }
+
   .cw-footer .cw-open {
-    margin-inline-start: 0;
+    margin-inline-start: auto;
+  }
+
+  .watching-filter .segments {
+    padding-inline: 2px;
+    padding-block-start: 2px;
   }
 
   /* Up next: cover and title on one line, the button full width below. */
