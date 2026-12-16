@@ -9,6 +9,8 @@ interface MomentCardProps {
   moment: Moment;
   /** Opens the image viewer when the moment has images, the editor when it doesn't (DESIGN §6). */
   onOpen: (moment: Moment) => void;
+  /** False on the show's own pages (show, character, episode): the page already names the show. */
+  showSeries?: boolean;
 }
 
 function Picture({ moment }: { moment: Moment }) {
@@ -30,9 +32,13 @@ function LazyPicture({ url }: { url: string | null }) {
 }
 
 /** The three moment cards: scene, line, character moment (DESIGN §6 Moment cards). */
-export function MomentCard({ moment, onOpen }: MomentCardProps) {
+export function MomentCard({ moment, onOpen, showSeries = true }: MomentCardProps) {
   const who = whoOf(moment.characters);
-  const where = whereFrom(moment.series_title, moment.episode_number);
+  const where = showSeries
+    ? whereFrom(moment.series_title, moment.episode_number)
+    : moment.episode_number
+      ? `Ep ${moment.episode_number}`
+      : '';
   const extra = moment.images.length - 1;
   const time = formatTimestamp(moment.timestamp_seconds);
   const kindClass = { SCENE: 'is-scene', LINE: 'is-line', CHARACTER: 'is-character' }[moment.kind];
@@ -61,7 +67,7 @@ export function MomentCard({ moment, onOpen }: MomentCardProps) {
         {moment.kind === 'CHARACTER' && (
           <span className="mc-nameplate">
             <b>{who || 'Someone'}</b>
-            <span>{moment.series_title}</span>
+            {showSeries && <span>{moment.series_title}</span>}
           </span>
         )}
       </span>
@@ -73,9 +79,9 @@ export function MomentCard({ moment, onOpen }: MomentCardProps) {
           moment.episode_number ? (
             <small>Ep {moment.episode_number}</small>
           ) : null
-        ) : (
+        ) : where ? (
           <small>{where}</small>
-        )}
+        ) : null}
       </span>
     </button>
   );

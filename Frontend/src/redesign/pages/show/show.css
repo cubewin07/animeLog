@@ -199,6 +199,30 @@
   font-size: var(--text-sm);
 }
 
+/* + Add a character: a dashed portrait-shaped holder at the end of the row. */
+.char-add {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  text-align: left;
+  cursor: pointer;
+}
+
+.char-add .hold {
+  place-items: center;
+  border: 1px dashed var(--rule-2);
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--text-h2);
+}
+
+.char-add:hover .hold,
+.char-add:focus-visible .hold {
+  border-color: var(--ink-2);
+  color: var(--ink);
+}
+
 .char-chip > span:last-child {
   display: block;
   margin-top: var(--space-2);

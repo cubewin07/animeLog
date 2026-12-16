@@ -18,9 +18,15 @@
 }
 
 .episode-map-grid {
+  /* At most 14 columns (DESIGN §4), each at least 44px: a 28-episode season is two even rows,
+     not 26 tiles and an orphaned 27, 28 on a wide screen. */
+  --map-gap: 6px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--target), 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(var(--target), calc((100% - 13 * var(--map-gap)) / 14)), 1fr)
+  );
+  gap: var(--map-gap);
 }
 
 .episode-map-tile {

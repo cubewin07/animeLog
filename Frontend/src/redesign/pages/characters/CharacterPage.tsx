@@ -292,7 +292,7 @@ export function CharacterPage() {
               {person.best_moments.length ? (
                 <MomentGrid>
                   {person.best_moments.slice(0, 3).map((moment) => (
-                    <MomentCard key={moment.id} moment={moment} onOpen={opener.open} />
+                    <MomentCard key={moment.id} moment={moment} onOpen={opener.open} showSeries={false} />
                   ))}
                 </MomentGrid>
               ) : (
@@ -323,7 +323,7 @@ export function CharacterPage() {
               {(list) => (
                 <MomentGrid>
                   {list.map((moment) => (
-                    <MomentCard key={moment.id} moment={moment} onOpen={opener.open} />
+                    <MomentCard key={moment.id} moment={moment} onOpen={opener.open} showSeries={false} />
                   ))}
                 </MomentGrid>
               )}

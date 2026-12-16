@@ -53,7 +53,7 @@ export function EpisodeDialog({
       {moments.length ? (
         <MomentGrid>
           {moments.map((moment) => (
-            <MomentCard key={moment.id} moment={moment} onOpen={opener.open} />
+            <MomentCard key={moment.id} moment={moment} onOpen={opener.open} showSeries={false} />
           ))}
         </MomentGrid>
       ) : (

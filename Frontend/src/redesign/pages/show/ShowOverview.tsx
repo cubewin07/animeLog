@@ -20,6 +20,7 @@ import { useToast } from "../../ui/Toast";
 import { Async } from "../../ui/states";
 import { EpisodeDialog, inSeason } from "./ShowEpisodes";
 import { ShowReleases } from "./ShowReleases";
+import { NewCharacterDialog } from "../characters/NewCharacterDialog";
 import { SLOT, bg, sized } from "../../ui/images";
 import { tidyMeta } from "../../ui/metaText";
 
@@ -56,7 +57,11 @@ function ReleaseNote({ selected }: { selected: Release | null }) {
   const existing = item.notes?.trim() ?? "";
   const meta = [
     item.title,
-    item.finish_date ? `finished ${formatWatchDate(item.finish_date)}` : null,
+    item.finish_date
+      ? `finished ${formatWatchDate(item.finish_date)}`
+      : item.start_date
+        ? `started ${formatWatchDate(item.start_date)}`
+        : null,
     item.rating != null ? `${item.rating}/10` : null,
   ]
     .filter(Boolean)
@@ -151,12 +156,14 @@ function ReleaseNote({ selected }: { selected: Release | null }) {
 
 function Characters({ series }: { series: Series }) {
   const people = series.favorite_characters;
-  if (!people.length) return null;
+  const [adding, setAdding] = useState(false);
   return (
     <section>
       <h2>
         Characters{" "}
-        <Link to={`/characters?series=${series.id}`}>All characters</Link>
+        {people.length > 0 && (
+          <Link to={`/characters?series=${series.id}`}>All characters</Link>
+        )}
       </h2>
       <div className="char-row">
         {people.map((person) => (
@@ -181,7 +188,23 @@ function Characters({ series }: { series: Series }) {
             <span>{person.name}</span>
           </Link>
         ))}
+        <button
+          type="button"
+          className="char-chip char-add"
+          onClick={() => setAdding(true)}
+        >
+          <span className="hold" aria-hidden="true">
+            +
+          </span>
+          <span>Add a character</span>
+        </button>
       </div>
+      {adding && (
+        <NewCharacterDialog
+          series={series.id}
+          onClose={() => setAdding(false)}
+        />
+      )}
     </section>
   );
 }
@@ -342,6 +365,7 @@ export function ShowOverview({
                   key={moment.id}
                   moment={moment}
                   onOpen={opener.open}
+                  showSeries={false}
                 />
               ))}
             </MomentGrid>
