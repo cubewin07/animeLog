@@ -529,22 +529,22 @@ function StatusShelfSection({
           </span>
         </h2>
       </div>
-      <div className="shelf-grid">
+      <div className="status-shelf-grid">
         {visible.map((release) => {
           const key = releaseKey(release);
           const cover = coverOf(release.series, release);
           const subtitle = releaseSubtitle(release);
           const isBusy = busyKey === key;
           return (
-            <article key={key} className="shelf-card">
+            <article key={key} className="status-shelf-card">
               <Link
-                className="shelf-cover"
+                className="status-shelf-cover"
                 to={`/show/${release.series.id}`}
                 tabIndex={-1}
                 aria-hidden="true"
               >
                 {cover ? (
-                  <span className="shelf-image im" style={bg(sized(cover, SLOT.small))} />
+                  <span className="status-shelf-image im" style={bg(sized(cover, SLOT.small))} />
                 ) : (
                   <GeneratedCover
                     title={release.series.title}
@@ -554,8 +554,8 @@ function StatusShelfSection({
                   />
                 )}
               </Link>
-              <div className="shelf-body">
-                <p className="shelf-status">
+              <div className="status-shelf-body">
+                <p className="status-shelf-status">
                   <StatusDot status={statusToken} label={statusLabel} />
                   {subtitle && (
                     <span className="cw-sub" title={subtitle}>
@@ -568,13 +568,13 @@ function StatusShelfSection({
                     {release.series.title}
                   </Link>
                 </h3>
-                <p className="shelf-meta num">{tidyMeta(shelfMetaLine(release, kind))}</p>
+                <p className="status-shelf-meta num">{tidyMeta(shelfMetaLine(release, kind))}</p>
               </div>
               {actionLabel && onAction && (
-                <div className="shelf-actions">
+                <div className="status-shelf-actions">
                   <button
                     type="button"
-                    className="btn shelf-btn"
+                    className="btn status-shelf-btn"
                     disabled={isBusy}
                     onClick={() => onAction(release)}
                   >
