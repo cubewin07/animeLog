@@ -250,6 +250,10 @@
     margin-left: 4px;
   }
 
+  .search-trigger {
+    min-height: var(--target);
+  }
+
   .search-trigger kbd {
     display: none;
   }

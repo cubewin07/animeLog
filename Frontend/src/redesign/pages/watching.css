@@ -130,7 +130,7 @@
 }
 
 .status-shelf-btn {
-  min-height: 38px;
+  min-height: var(--target);
   padding: 6px 12px;
   font-size: var(--text-sm);
   white-space: nowrap;
@@ -531,7 +531,7 @@
 }
 
 .cw-footer .btn {
-  min-height: 40px;
+  min-height: var(--target);
   padding: 7px 14px;
   font-size: var(--text-sm);
   white-space: nowrap;
@@ -552,23 +552,17 @@
     flex: 1 1 100%;
     justify-content: flex-start;
     padding-inline: 2px;
-    min-height: 36px;
   }
 }
 
 /* Below 400px card width, stack both action buttons full-width above Open show. */
 @container (max-width: 399.98px) {
   .cw-footer .btn {
-    min-height: 44px;
     white-space: normal;
   }
 
   .cw-footer .btn:not(.cw-open) {
     flex: 1 1 100%;
-  }
-
-  .cw-footer .cw-open {
-    min-height: 44px;
   }
 }
 

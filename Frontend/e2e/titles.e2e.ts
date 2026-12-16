@@ -30,7 +30,7 @@ test('add a show from a MyAnimeList result, then finish its season', async ({ pa
   await page.route('**/api/images/import-url/', (route) => route.fulfill({ json: { id: coverId, url: null } }));
 
   await page.goto('/library');
-  await page.getByRole('button', { name: '+ Add show' }).click();
+  await page.getByRole('button', { name: '+ Add a show' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add a show' });
   await dialog.getByRole('searchbox').or(dialog.getByRole('textbox').first()).fill('mushishi');
   await dialog.getByRole('button', { name: 'Search' }).click();

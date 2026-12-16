@@ -182,7 +182,7 @@ export function LibraryPage() {
       <div className="page-head">
         <h1>Library</h1>
         <button type="button" className="btn" onClick={() => setAdding(true)}>
-          + Add show
+          + Add a show
         </button>
       </div>
       {dialogOpen && <AddShowDialog onClose={closeDialog} />}
