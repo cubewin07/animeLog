@@ -41,6 +41,7 @@ from .serializers import (
     StudioSerializer,
 )
 from .services.activity import (
+    record_added_release_activity,
     record_character_activity,
     record_episode_note_activity,
     record_release_activity,
@@ -213,7 +214,7 @@ class SeriesViewSet(UndoableDestroyMixin, SeriesGalleryActions, viewsets.ModelVi
     def perform_create(self, serializer):
         series = serializer.save()
         for season in series.seasons.all():
-            record_release_activity(season, prev_progress=0, prev_status="", prev_notes="")
+            record_added_release_activity(season)
 
 
 class SeasonViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
@@ -252,7 +253,7 @@ class SeasonViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         season = serializer.save()
-        record_release_activity(season, prev_progress=0, prev_status="", prev_notes="")
+        record_added_release_activity(season)
 
     def perform_update(self, serializer):
         instance = serializer.instance
@@ -315,7 +316,7 @@ class MovieViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         movie = serializer.save()
-        record_release_activity(movie, prev_progress=0, prev_status="", prev_notes="")
+        record_added_release_activity(movie)
 
     def perform_update(self, serializer):
         instance = serializer.instance

@@ -38,6 +38,7 @@ from animeLog.services import undo
 from animeLog.services.journal import DEFAULT_LIMIT, JOURNAL_KINDS, journal_feed
 from animeLog.services.stats import journal_stats
 from animeLog.services.activity import (
+    record_added_release_activity,
     record_character_activity,
     record_episode_note_activity,
     record_release_activity,
@@ -464,7 +465,7 @@ def log_anime_series(
             serializer.is_valid(raise_exception=True)
             series = serializer.save()
             season = series.seasons.get(season_number=1)
-            record_release_activity(season, prev_progress=0, prev_status="", prev_notes="")
+            record_added_release_activity(season)
     except DRFValidationError as exc:
         return {"success": False, "error": _format_serializer_errors(exc.detail)}
 
@@ -529,7 +530,7 @@ def add_anime_season(
             studio_objs = _get_or_create_studios(studios)
             season.studios.set(studio_objs)
 
-        record_release_activity(season, prev_progress=0, prev_status="", prev_notes="")
+        record_added_release_activity(season)
 
     return {
         "success": True,
@@ -587,7 +588,7 @@ def add_anime_movie(
             studio_objs = _get_or_create_studios(studios)
             movie.studios.set(studio_objs)
 
-        record_release_activity(movie, prev_progress=0, prev_status="", prev_notes="")
+        record_added_release_activity(movie)
 
     return {
         "success": True,
@@ -1336,7 +1337,7 @@ def smart_log_anime(
                 except Exception:
                     pass
 
-            record_release_activity(release, prev_progress=0, prev_status="", prev_notes="")
+            record_added_release_activity(release)
     except DRFValidationError as exc:
         return {"success": False, "error": _format_serializer_errors(exc.detail)}
 

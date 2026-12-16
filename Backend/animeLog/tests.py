@@ -1528,6 +1528,56 @@ class ActivityEventAPITests(JournalAPIFixtureMixin, APITestCase):
         )
         self.assertIn((ActivityKind.EPISODE_PROGRESS, 20), s3_events)
 
+    def test_progress_a_show_is_added_with_was_watched_before_today(self):
+        ActivityEvent.objects.all().delete()
+        res = self.client.post(
+            "/api/series/",
+            {
+                "title": "Mushishi",
+                "initial_season": {
+                    "title": "Season 1",
+                    "season_number": 1,
+                    "progress": 26,
+                    "total_episodes": 26,
+                    "notes": "Quiet and kind.",
+                },
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        season_id = res.data["seasons"][0]["id"]
+        events = ActivityEvent.objects.filter(target_type="season", target_id=season_id)
+        # Progress and completion count for XP, not for the streak, the grid or "This week".
+        self.assertTrue(events.get(kind=ActivityKind.EPISODE_PROGRESS).backfilled)
+        self.assertTrue(events.get(kind=ActivityKind.COMPLETED).backfilled)
+        # The note was written just now.
+        self.assertFalse(events.get(kind=ActivityKind.NOTE_WRITTEN).backfilled)
+
+        # A movie added already watched is backfilled the same way.
+        movie = self.client.post(
+            "/api/movies/",
+            {"series": res.data["id"], "title": "The Movie", "status": AnimeStatus.COMPLETED, "progress_minutes": 90, "total_minutes": 90},
+            format="json",
+        )
+        self.assertEqual(movie.status_code, status.HTTP_201_CREATED, movie.data)
+        movie_events = ActivityEvent.objects.filter(target_type="movie", target_id=movie.data["id"])
+        self.assertTrue(movie_events.exists())
+        self.assertTrue(all(event.backfilled for event in movie_events))
+
+    def test_episodes_logged_after_adding_a_show_count_as_today(self):
+        res = self.client.post(
+            "/api/series/",
+            {"title": "Odd Taxi", "initial_season": {"title": "Season 1", "season_number": 1, "progress": 2, "total_episodes": 13}},
+            format="json",
+        )
+        season_id = res.data["seasons"][0]["id"]
+        ActivityEvent.objects.all().delete()
+        logged = self.client.post("/api/sessions/log/", {"season": season_id}, format="json")
+        self.assertEqual(logged.status_code, status.HTTP_201_CREATED, logged.data)
+        event = ActivityEvent.objects.get(kind=ActivityKind.EPISODE_PROGRESS, target_id=season_id)
+        self.assertEqual(event.delta, 1)
+        self.assertFalse(event.backfilled)
+
     def test_add_show_with_each_of_the_five_statuses_and_bad_combinations(self):
         today = str(date.today())
 

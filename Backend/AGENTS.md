@@ -29,7 +29,7 @@ Shipped:
 - DRF ViewSets & REST API under `/api/` (series, seasons, movies — including atomic `/seasons/{id}/progress/` and `/movies/{id}/progress/` — rewatches, characters, episode-notes, images, folders, activity, stats, lookup, export, import).
 - Streamable HTTP MCP Server (`Backend/animeLog/mcp/`, v1.5.0) with 45 tools (18 for moments, sessions including `log_episode`/`amend_episode`/`unlog_episode`, rankings, rank lists and recap in `moment_tools.py`; plus `get_journal`, `get_stats`, undoable deletes, `undo_delete`, and `export_journal_backup` among the 27 tools in `tools.py`), 5 resources (`journal://stats`, `journal://active`, `journal://lessons`, `journal://taste-profile`, `journal://markdown-export`), 5 prompts (`socratic_reflection_interview`, `rewatch_perspective_diff`, `character_virtue_study`, `reflect_on_lessons`, `recommend_from_journal`).
 - Cloudinary media integration & local image fallback.
-- Full automated test suite (264 passing tests under `python manage.py test animeLog`). Redesign tests live in `test_moments*.py`, `test_sessions*.py`, `test_rankings*.py`, `test_gallery_api.py`, `test_search_api.py`, `test_journal*.py`, `test_recap_api.py`, `test_mcp_moments.py`, `test_undo.py` and `test_backup.py`.
+- Full automated test suite (269 passing tests under `python manage.py test animeLog`). Redesign tests live in `test_moments*.py`, `test_sessions*.py`, `test_rankings*.py`, `test_gallery_api.py`, `test_search_api.py`, `test_journal*.py`, `test_recap_api.py`, `test_mcp_moments.py`, `test_undo.py` and `test_backup.py`.
 
 ## Domain rules
 

@@ -31,7 +31,7 @@ Source of truth: `Backend/animeLog/models.py`.
 | `RankEntry` / `RankList` / `RankListItem` | One all-time order per kind (anime, scenes, lines, character moments, characters) plus your own lists. Change positions only through `animeLog/services/rankings.py`. |
 | `Genre` | Tag on a series. |
 | `Studio` | Anime-only production studio. |
-| `ActivityEvent` | Timestamped journal progress and writing milestones powering streaks and XP. Events for removed books (`target_type="book"`) are kept on purpose: XP still counts them. |
+| `ActivityEvent` | Timestamped journal progress and writing milestones powering streaks and XP. Events for removed books (`target_type="book"`) are kept on purpose: XP still counts them. Progress a season or movie is added with is `backfilled` (watched before today): no streak, no activity grid, not in *This week*. |
 
 Do not add quote/highlight/tag models unless asked. Extend the existing ones. (`Moment` is the one exception, asked for in the moments redesign: lines live there, not in a separate quote model.)
 

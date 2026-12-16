@@ -65,8 +65,13 @@ def record_release_activity(
     prev_status: str = "",
     prev_notes: str = "",
     progress_delta: int | None = None,
+    backfilled: bool = False,
 ) -> None:
-    """Record progress, completion, and note events for an AnimeSeason or AnimeMovie."""
+    """Record progress, completion, and note events for an AnimeSeason or AnimeMovie.
+
+    `backfilled` marks the progress and completion as watched before today (see
+    record_added_release_activity); a note is always written now.
+    """
     is_season = isinstance(release, AnimeSeason)
     target_type = "season" if is_season else "movie"
     progress_kind = ActivityKind.EPISODE_PROGRESS if is_season else ActivityKind.MOVIE_PROGRESS
@@ -75,18 +80,28 @@ def record_release_activity(
     title = release_activity_title(release)
 
     if prev_status == AnimeStatus.COMPLETED and release.status != AnimeStatus.COMPLETED:
-        record_activity(ActivityKind.COMPLETED, target_type, release.id, title, delta=-1)
+        record_activity(ActivityKind.COMPLETED, target_type, release.id, title, delta=-1, backfilled=backfilled)
 
     if delta != 0:
-        record_activity(progress_kind, target_type, release.id, title, delta=delta)
+        record_activity(progress_kind, target_type, release.id, title, delta=delta, backfilled=backfilled)
 
     if prev_status != AnimeStatus.COMPLETED and release.status == AnimeStatus.COMPLETED:
-        record_activity(ActivityKind.COMPLETED, target_type, release.id, title, delta=1)
+        record_activity(ActivityKind.COMPLETED, target_type, release.id, title, delta=1, backfilled=backfilled)
 
     new_notes = (release.notes or "").strip()
     old_notes = (prev_notes or "").strip()
     if new_notes and new_notes != old_notes:
         record_activity(ActivityKind.NOTE_WRITTEN, target_type, release.id, title, delta=1)
+
+
+def record_added_release_activity(release: AnimeSeason | AnimeMovie) -> None:
+    """A season or movie just added to the journal, perhaps with progress already made.
+
+    That watching happened before today, so its progress and completion are backfilled:
+    they count toward XP but not toward the streak, the activity grid or "This week".
+    Episodes logged from now on are ordinary events.
+    """
+    record_release_activity(release, prev_progress=0, prev_status="", prev_notes="", backfilled=True)
 
 
 def record_episode_note_activity(
