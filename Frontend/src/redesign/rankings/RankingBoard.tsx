@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, paths } from '../api/endpoints';
 import { describeError } from '../api/http';
 import type { Genre, RankKindSlug, RankList, RankSlice, RankTarget, Ranking, Series } from '../api/types';
-import { useRanking } from '../data/rankings';
-import { invalidate } from '../data/store';
+import { indexIn, placedMessage, undoPlacement, useRanking, type Placement } from '../data/rankings';
+import { invalidate, peek } from '../data/store';
 import { useDeletedToast } from '../data/useUndo';
 import { useApi } from '../data/useApi';
 import { Dialog } from '../ui/Dialog';
@@ -249,36 +249,92 @@ export function RankingBoard({ kind, bySeries = false, detail }: RankingBoardPro
       : view.unranked
     : [];
 
+  // The row that just landed flashes once and scrolls into view, so you see where it went.
+  const [landed, setLanded] = useState<string | null>(null);
+  const landedTimer = useRef(0);
+  const showLanded = useCallback((key: string) => {
+    setLanded(key);
+    window.clearTimeout(landedTimer.current);
+    landedTimer.current = window.setTimeout(() => setLanded(null), 1700);
+    requestAnimationFrame(() => {
+      const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      document
+        .querySelector<HTMLElement>(`.ranking [data-drag-key="${key}"]`)
+        ?.scrollIntoView({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
+    });
+  }, []);
+  useEffect(() => () => window.clearTimeout(landedTimer.current), []);
+
+  // Arriving from a show's or character's "Place it" link (?place=series-3): that card is brought
+  // into view and focused, so Space picks it up or a drag starts right there.
+  const wanted = params.get('place');
+  const [pointedAt, setPointedAt] = useState<string | null>(null);
+  const viewReady = Boolean(view);
+  useEffect(() => {
+    if (!wanted || !viewReady) return;
+    const card = document.querySelector<HTMLElement>(`[data-rank-shelf] [data-drag-key="${CSS.escape(wanted)}"]`);
+    if (card) {
+      card.scrollIntoView({ block: 'center', inline: 'center' });
+      card.focus({ preventScroll: true });
+      setPointedAt(wanted);
+    }
+    const next = new URLSearchParams(params);
+    next.delete('place');
+    setParams(next, { replace: true });
+  }, [wanted, viewReady, params, setParams]);
+
+  /** Says where it landed, with Undo: back to its old place, or back to the shelf. */
+  const confirmPlaced = (updated: Ranking | undefined, before: Placement | null) => {
+    const target = before?.target;
+    const at = target ? indexIn(updated, target) : null;
+    if (!before || !target || at === null) return;
+    showLanded(keyOf(target));
+    const wasRanked = before.allTimeIndex !== null;
+    toast(placedMessage(target.title, at + 1, note ? title : undefined), {
+      label: 'Undo',
+      undo: true,
+      run: () => {
+        void undoPlacement(before)
+          .then(() => toast(wasRanked ? `${target.title} is back where it was` : `${target.title} is back on the shelf`))
+          .catch((error: unknown) => toast(describeError(error)));
+      },
+    });
+  };
+
   /** Puts `target` at `gap`. In a list view, something new joins the list first. */
   const drop = (target: RankTarget, gap: number) => {
     const join = slice.list && !members.has(keyOf(target)) ? slice.list : null;
     const rankedAllTime = all.data?.entries.some((e) => keyOf(e.target) === keyOf(target)) ?? false;
+    // What Undo needs. Without the all-time order loaded we can't know where it was: no Undo then.
+    const before: Placement | null = all.data
+      ? { kind, target, allTimeIndex: indexIn(all.data, target), joined: join }
+      : null;
     // The first thing in a list has no neighbours to sit between: it joins and keeps its all-time place.
     if (join && rankedAllTime && (view?.entries.length ?? 0) === 0) {
       void api.rankLists
         .addItem(join, { type: target.type, id: target.id })
-        .then(() => invalidate('/rank-lists/', '/rankings/'))
+        .then(async () => {
+          await invalidate('/rank-lists/', '/rankings/');
+          confirmPlaced(peek<Ranking>(paths.ranking(kind, slice)).data, before);
+        })
         .catch((error: unknown) => toast(describeError(error)));
       return;
     }
-    void ranking.placeAt(
-      target,
-      gap,
-      join
-        ? async () => {
-            await api.rankLists.addItem(join, { type: target.type, id: target.id });
-            void invalidate('/rank-lists/');
-          }
-        : undefined
-    );
+    void ranking
+      .placeAt(
+        target,
+        gap,
+        join
+          ? async () => {
+              await api.rankLists.addItem(join, { type: target.type, id: target.id });
+              void invalidate('/rank-lists/');
+            }
+          : undefined
+      )
+      .then((updated) => {
+        if (updated) confirmPlaced(updated, before);
+      });
   };
-
-  const drag = useRankDrag({
-    total: view?.entries.length ?? 0,
-    onDrop: drop,
-    renderLifted: (target) => <LiftedCard target={target} />,
-    disabled: ranking.busy,
-  });
 
   const removeFromList = async (target: RankTarget) => {
     if (!slice.list) return;
@@ -291,6 +347,29 @@ export function RankingBoard({ kind, bySeries = false, detail }: RankingBoardPro
       toast(describeError(error));
     }
   };
+
+  /** Off the ranking and back to the shelf (it keeps its moments, score and lists). */
+  const takeOffRanking = async (target: RankTarget) => {
+    const token = await ranking.takeOff(target);
+    if (token === undefined) return;
+    deleted({
+      text: `${target.title} taken off the ranking`,
+      token: token ?? undefined,
+      back: `${target.title} is back where it was`,
+    });
+  };
+
+  // In your own list the × and the shelf take it off the list; everywhere else, off the ranking.
+  const takeOff = (target: RankTarget) => void (slice.list ? removeFromList(target) : takeOffRanking(target));
+  const takesOff = slice.list ? (list?.name ?? 'this list') : 'the ranking';
+
+  const drag = useRankDrag({
+    total: view?.entries.length ?? 0,
+    onDrop: drop,
+    onShelfDrop: takeOff,
+    renderLifted: (target) => <LiftedCard target={target} />,
+    disabled: ranking.busy,
+  });
 
   return (
     <div className="board">
@@ -350,8 +429,10 @@ export function RankingBoard({ kind, bySeries = false, detail }: RankingBoardPro
                   ? 'Drag something here, or use Add to the end.'
                   : 'Nothing to rank here yet.'
               }
+              landed={landed}
               onMove={(target, step) => void ranking.move(target, step)}
-              onRemove={slice.list ? (target) => void removeFromList(target) : undefined}
+              onRemove={takeOff}
+              removeFrom={slice.list ? 'this list' : 'the ranking'}
             />
           )}
         </Async>
@@ -363,6 +444,9 @@ export function RankingBoard({ kind, bySeries = false, detail }: RankingBoardPro
             drag={drag}
             busy={ranking.busy}
             title={list ? `Add to ${list.name}` : undefined}
+            detail={detail}
+            takesOff={takesOff}
+            pointedAt={pointedAt}
             onAddToEnd={(target) => drop(target, view.entries.length)}
           />
         </aside>

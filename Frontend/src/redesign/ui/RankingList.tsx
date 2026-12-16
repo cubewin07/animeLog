@@ -22,8 +22,12 @@ interface RankingListProps {
   /** Makes every row a draggable card (whole row, mouse, finger, pen and keyboard). */
   drag?: RankDrag;
   onMove: (target: RankTarget, step: -1 | 1) => void;
-  /** Shown in your own lists: takes the item off the list. */
+  /** The × on each row: takes the item off the ranking, or off the list in your own lists. */
   onRemove?: (target: RankTarget) => void;
+  /** What the × takes it off, for its label: "the ranking" (default) or "this list". */
+  removeFrom?: string;
+  /** The row that just landed (its key): it flashes once so you see where it went. */
+  landed?: string | null;
   /** Extra line under the title, e.g. why a character matters. */
   detail?: (target: RankTarget) => ReactNode;
   busy?: boolean;
@@ -92,6 +96,8 @@ export function RankingList({
   drag,
   onMove,
   onRemove,
+  removeFrom = "the ranking",
+  landed = null,
   detail,
   busy = false,
   isSlice = false,
@@ -133,7 +139,7 @@ export function RankingList({
           <li
             key={key}
             {...drag?.cardProps(key, entry.target, { from: "list", index })}
-            className={`rank-row${dragged ? (active?.keyboard ? " is-held" : " is-dragging") : ""}${large ? " is-top" : ""}`}
+            className={`rank-row${dragged ? (active?.keyboard ? " is-held" : " is-dragging") : ""}${large ? " is-top" : ""}${landed === key && !active ? " is-landed" : ""}`}
             style={
               shift ? ({ "--shift": `${shift}px` } as CSSProperties) : undefined
             }
@@ -181,7 +187,8 @@ export function RankingList({
               {onRemove && (
                 <button
                   type="button"
-                  aria-label={`Take ${entry.target.title} off this list`}
+                  aria-label={`Take ${entry.target.title} off ${removeFrom}`}
+                  title={`Take off ${removeFrom}`}
                   disabled={busy}
                   onClick={() => onRemove(entry.target)}
                 >

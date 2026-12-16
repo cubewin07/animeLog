@@ -184,6 +184,9 @@ function Hero({
   const cover = coverOf(series);
   const score = showScore(series);
   const rank = ranking.data?.entries.find((e) => e.target.type === 'series' && e.target.id === series.id)?.rank;
+  // Started but not ranked yet: the ranking's shelf has it, and the hero offers the way there.
+  const waiting =
+    !rank && ranking.data?.unranked.some((t) => t.type === 'series' && t.id === series.id);
   const bestGenre = useMemo(() => genreRanks(series, ranking.data, shows.data)[0], [series, ranking.data, shows.data]);
   const { watched, total } = episodeCounts(series);
   const finished = showStatus(series) === 'finished';
@@ -232,6 +235,14 @@ function Hero({
                 <div>
                   <dt>All-time</dt>
                   <dd className={rank === 1 ? 'is-first' : undefined}>#{rank}</dd>
+                </div>
+              )}
+              {waiting && (
+                <div>
+                  <dt>All-time</dt>
+                  <dd className="stat-action">
+                    <Link to={`/favorites/anime?place=series-${series.id}`}>Place it</Link>
+                  </dd>
                 </div>
               )}
               {bestGenre && (

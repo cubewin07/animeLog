@@ -108,6 +108,19 @@
   color: var(--red);
 }
 
+/* Not ranked yet: a link to the ranking where a number would be, on the numbers' baseline. */
+.stats dd.stat-action {
+  display: flex;
+  align-items: flex-end;
+  min-height: calc(var(--text-stat) * 1.1);
+  font: 600 var(--text-md) / 1.4 var(--font-ui);
+}
+
+.stats dd.stat-action a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* Section tabs: links with a count, 2px ink underline on the current one (DESIGN §6). */
 .section-tabs {
   display: flex;

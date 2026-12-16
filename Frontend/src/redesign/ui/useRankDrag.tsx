@@ -71,11 +71,14 @@ const FALLBACK_ROW = 96;
 export function useRankDrag({
   total,
   onDrop,
+  onShelfDrop,
   renderLifted,
   disabled = false,
 }: {
   total: number;
   onDrop: (target: RankTarget, gap: number) => void;
+  /** A ranked row let go over the shelf: take it off. Without this, it just goes back. */
+  onShelfDrop?: (target: RankTarget) => void;
   renderLifted: (target: RankTarget) => ReactNode;
   disabled?: boolean;
 }): RankDrag {
@@ -89,8 +92,8 @@ export function useRankDrag({
   const live = useRef<RankDragState | null>(null);
   const frame = useRef(0);
   const cleanup = useRef<(() => void) | null>(null);
-  const latest = useRef({ onDrop, total });
-  latest.current = { onDrop, total };
+  const latest = useRef({ onDrop, onShelfDrop, total });
+  latest.current = { onDrop, onShelfDrop, total };
 
   const listRef = useCallback((element: HTMLOListElement | null) => {
     list.current = element;
@@ -170,7 +173,9 @@ export function useRankDrag({
     setKeyboard(false);
     if (!current) return;
     const from = current.source.from === 'list' ? current.source.index : null;
-    if (drop && !current.overShelf && !samePlace(from, current.gap)) {
+    if (drop && current.overShelf && from !== null && latest.current.onShelfDrop) {
+      latest.current.onShelfDrop(current.target);
+    } else if (drop && !current.overShelf && !samePlace(from, current.gap)) {
       latest.current.onDrop(current.target, current.gap);
       if (viaKeyboard) setMessage(announce('drop', current.target.title, current.gap + 1, latest.current.total));
       // The card comes back as a ranked row with the same key: keep the keyboard focus on it.
@@ -344,9 +349,16 @@ export function useRankDrag({
       return;
     }
     if (current.key !== key) return;
-    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'Home' || event.key === 'End') {
       event.preventDefault();
-      const gap = Math.max(0, Math.min(current.gap + (event.key === 'ArrowUp' ? -1 : 1), maxGap(current.source)));
+      // Home and End jump to the first and last place: a long list shouldn't take forty presses.
+      const wanted =
+        event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? maxGap(current.source)
+            : current.gap + (event.key === 'ArrowUp' ? -1 : 1);
+      const gap = Math.max(0, Math.min(wanted, maxGap(current.source)));
       if (gap !== current.gap) {
         setLive({ ...current, gap });
         keepInView(gap, current.source);

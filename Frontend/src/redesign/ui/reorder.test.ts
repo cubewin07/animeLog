@@ -64,7 +64,7 @@ describe('moveInto', () => {
 describe('announce', () => {
   it('says what happened, for a screen reader', () => {
     expect(announce('pick', 'Frieren', 2, 5)).toBe(
-      'Picked up Frieren. Place 2 of 5. Use arrow keys, Space to drop, Escape to cancel.'
+      'Picked up Frieren. Place 2 of 5. Use arrow keys, Home or End for first or last, Space to drop, Escape to cancel.'
     );
     expect(announce('move', 'Frieren', 3, 5)).toBe('Place 3 of 5.');
     expect(announce('drop', 'Frieren', 1, 5)).toBe('Frieren dropped at place 1.');

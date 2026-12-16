@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Ranking, RankTarget } from '../api/types';
-import { optimisticView } from './rankings';
+import { indexIn, optimisticRemoved, optimisticView, placedMessage } from './rankings';
 
 const show = (id: number): RankTarget => ({ type: 'series', id, series: id, title: `Show ${id}`, subtitle: '', image_url: null });
 
@@ -42,5 +42,48 @@ describe('optimisticView', () => {
     const next = optimisticView(view([1, 2, 3], [], [2, 5, 9], genre), show(3), 0);
     expect(ids(next)).toEqual([3, 1, 2]);
     expect(ranks(next)).toEqual([2, 5, 9]);
+  });
+});
+
+describe('optimisticRemoved', () => {
+  it('puts the item back on the shelf and renumbers all-time', () => {
+    const next = optimisticRemoved(view([1, 2, 3], [7]), show(2));
+    expect(ids(next)).toEqual([1, 3]);
+    expect(ranks(next)).toEqual([1, 2]);
+    expect(next.unranked.map((t) => t.id)).toEqual([2, 7]);
+  });
+
+  it('keeps the all-time numbers in a genre view until the server answers', () => {
+    const genre = { genre: 4, series: null, list: null };
+    const next = optimisticRemoved(view([1, 2, 3], [], [2, 5, 9], genre), show(1));
+    expect(ids(next)).toEqual([2, 3]);
+    expect(ranks(next)).toEqual([5, 9]);
+  });
+
+  it("leaves a list's shelf alone: the item is still on the list", () => {
+    const list = { genre: null, series: null, list: 3 };
+    const next = optimisticRemoved(view([1, 2], [7], undefined, list), show(1));
+    expect(ids(next)).toEqual([2]);
+    expect(next.unranked.map((t) => t.id)).toEqual([7]);
+  });
+
+  it('changes nothing for something that is not ranked', () => {
+    const before = view([1, 2], [7]);
+    expect(optimisticRemoved(before, show(7))).toBe(before);
+  });
+});
+
+describe('indexIn', () => {
+  it('finds a ranked item, and says null for the shelf or a view not loaded', () => {
+    expect(indexIn(view([4, 5, 6], [7]), show(6))).toBe(2);
+    expect(indexIn(view([4, 5, 6], [7]), show(7))).toBeNull();
+    expect(indexIn(undefined, show(4))).toBeNull();
+  });
+});
+
+describe('placedMessage', () => {
+  it('names the place, and the view when it is not all-time', () => {
+    expect(placedMessage('Pluto', 3)).toBe('Pluto is now #3 all-time');
+    expect(placedMessage('Pluto', 2, 'Drama')).toBe('Pluto is now #2 in Drama');
   });
 });

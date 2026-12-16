@@ -129,6 +129,113 @@ test('a card let go over the shelf stays unranked', async ({ page, journal }) =>
   expect(await order(page)).toEqual(['Frieren', 'Mushishi', 'Ping Pong']);
 });
 
+test('a drop says where it landed, and Undo puts it back', async ({ page, journal }) => {
+  await threeRankedShows(journal);
+  await journal.show({ title: 'Vinland Saga' });
+  await page.goto('/favorites');
+
+  // From the shelf: Undo sends it back to the shelf.
+  await page.getByRole('button', { name: 'Add to the end: Vinland Saga' }).click();
+  const toast = page.getByRole('status').filter({ hasText: 'Vinland Saga is now #4 all-time' });
+  await expect(toast).toBeVisible();
+  await expect(page.locator('.rank-row.is-landed')).toContainText('Vinland Saga');
+  await toast.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => order(page)).toEqual(['Frieren', 'Mushishi', 'Ping Pong']);
+  await expect(shelfCard(page, 'Vinland Saga')).toBeVisible();
+
+  // A ranked row dragged elsewhere: Undo puts it back where it was.
+  const rows = page.locator('.ranking .rank-row');
+  const first = (await rows.nth(0).boundingBox())!;
+  await mouseDrag(page, rows.nth(2), { x: first.x + 300, y: first.y + 4 });
+  await expect.poll(() => order(page)).toEqual(['Ping Pong', 'Frieren', 'Mushishi']);
+  await expect(page.getByRole('status').filter({ hasText: 'Ping Pong is now #1 all-time' })).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => order(page)).toEqual(['Frieren', 'Mushishi', 'Ping Pong']);
+});
+
+test('take a show off the ranking with ×, and bring it back with Undo', async ({ page, journal }) => {
+  await threeRankedShows(journal);
+  await page.goto('/favorites');
+  await page.getByRole('button', { name: 'Take Mushishi off the ranking' }).click();
+  await expect.poll(() => order(page)).toEqual(['Frieren', 'Ping Pong']);
+  await expect(shelfCard(page, 'Mushishi')).toBeVisible();
+
+  await page.getByRole('status').filter({ hasText: 'Mushishi taken off the ranking' }).getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => order(page)).toEqual(['Frieren', 'Mushishi', 'Ping Pong']);
+});
+
+test('a ranked row let go over the shelf comes off the ranking', async ({ page, journal }) => {
+  await threeRankedShows(journal);
+  await journal.show({ title: 'Vinland Saga' });
+  await page.goto('/favorites');
+  await expect.poll(() => order(page)).toEqual(['Frieren', 'Mushishi', 'Ping Pong']);
+
+  const shelf = (await page.locator('.shelf').boundingBox())!;
+  const row = page.locator('.ranking .rank-row').nth(0);
+  const box = (await row.boundingBox())!;
+  await page.mouse.move(box.x + 40, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(shelf.x + 60, shelf.y + 40, { steps: 12 });
+  // The shelf says what letting go will do, without changing size under the pointer.
+  await expect(page.locator('.shelf-drop')).toHaveText('Let go to take it off the ranking.');
+  expect((await page.locator('.shelf').boundingBox())!.height).toBe(shelf.height);
+  await page.mouse.up();
+
+  await expect.poll(() => order(page)).toEqual(['Mushishi', 'Ping Pong']);
+  await expect(shelfCard(page, 'Frieren')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Frieren taken off the ranking' })).toBeVisible();
+});
+
+test('a picked-up card jumps to the first or last place with Home and End', async ({ page, journal }) => {
+  await threeRankedShows(journal);
+  await page.goto('/favorites');
+  const row = page.locator('.ranking .rank-row').nth(2);
+  await row.focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Space');
+  await expect.poll(() => order(page)).toEqual(['Ping Pong', 'Frieren', 'Mushishi']);
+
+  await page.locator('.ranking .rank-row').nth(0).focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => order(page)).toEqual(['Frieren', 'Mushishi', 'Ping Pong']);
+});
+
+test("a show you haven't started isn't offered for ranking", async ({ page, journal }) => {
+  await threeRankedShows(journal);
+  await journal.show({ title: 'Vinland Saga' });
+  await journal.show({ title: 'Pluto', season: { status: 'PLAN_TO_WATCH', total: 8 } });
+  await page.goto('/favorites');
+  await expect(shelfCard(page, 'Vinland Saga')).toBeVisible();
+  await expect(shelfCard(page, 'Pluto')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /Not ranked yet/ })).toContainText('1');
+});
+
+test("an unranked show's page leads to its card on the shelf", async ({ page, journal }) => {
+  await threeRankedShows(journal);
+  const show = await journal.show({ title: 'Vinland Saga' });
+  await journal.show({ title: 'Monster' });
+  await page.goto(`/show/${show.id}`);
+  await page.getByRole('link', { name: 'Place it' }).click();
+
+  await expect(page).toHaveURL(/\/favorites\/anime$/);
+  const card = shelfCard(page, 'Vinland Saga');
+  await expect(card).toBeFocused();
+  await expect(card).toHaveClass(/is-pointed/);
+  // Focus is on the card, so the keyboard places it from here.
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => order(page)).toEqual(['Vinland Saga', 'Frieren', 'Mushishi', 'Ping Pong']);
+
+  // Once it has a place, the page shows the number instead.
+  await page.goto(`/show/${show.id}`);
+  await expect(page.getByRole('link', { name: 'Place it' })).toHaveCount(0);
+  await expect(page.locator('.stats')).toContainText('#1');
+});
+
 test('in a list, a card from the shelf joins the list', async ({ page, journal }) => {
   await threeRankedShows(journal);
   const list = await journal.post<{ id: number }>('/rank-lists/', { name: 'Comfort', kind: 'anime' });

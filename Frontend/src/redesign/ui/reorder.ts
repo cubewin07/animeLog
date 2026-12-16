@@ -37,7 +37,7 @@ export function moveInto<T>(list: T[], item: T, gap: number, same: (a: T, b: T) 
 export function announce(kind: 'pick' | 'move' | 'drop' | 'cancel', title: string, place: number, total: number): string {
   switch (kind) {
     case 'pick':
-      return `Picked up ${title}. Place ${place} of ${total}. Use arrow keys, Space to drop, Escape to cancel.`;
+      return `Picked up ${title}. Place ${place} of ${total}. Use arrow keys, Home or End for first or last, Space to drop, Escape to cancel.`;
     case 'move':
       return `Place ${place} of ${total}.`;
     case 'drop':

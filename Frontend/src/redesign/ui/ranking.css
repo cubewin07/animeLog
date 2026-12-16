@@ -29,6 +29,35 @@
   outline-offset: -2px;
 }
 
+/* Just placed: the row shows itself once, then settles. It scrolls clear of the top bar and phone tabs. */
+.rank-row {
+  scroll-margin-block: calc(var(--topbar) + var(--space-4)) calc(var(--target) + var(--space-6));
+}
+
+.rank-row.is-landed {
+  animation: rank-landed 1.6s var(--ease);
+}
+
+@keyframes rank-landed {
+  0%,
+  35% {
+    background: var(--hold);
+    box-shadow: inset 3px 0 0 var(--ink);
+  }
+
+  100% {
+    background: var(--bg);
+    box-shadow: inset 3px 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rank-row.is-landed {
+    animation: none;
+    box-shadow: inset 3px 0 0 var(--ink);
+  }
+}
+
 /* Only while a drag is on: rows glide out of the card's way. On drop the transition is off, so
    rows land in their new order without sliding back. */
 .ranking.is-dragging .rank-row {
@@ -179,6 +208,18 @@
   .rank-moves button {
     width: var(--target);
     height: var(--target);
+  }
+
+  /* Three buttons side by side leave the title a sliver: ↑ sits over ↓, with × beside them. */
+  .rank-moves:has(> :nth-child(3)) {
+    display: grid;
+    grid-template-rows: auto auto;
+    grid-auto-flow: column;
+    align-items: center;
+  }
+
+  .rank-moves > :nth-child(3) {
+    grid-row: 1 / span 2;
   }
 
   .rank-numeral,

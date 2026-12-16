@@ -1,5 +1,33 @@
 /* The shelf: what isn't ranked yet, as cards you drag into the ranking (DESIGN §6). */
 
+.shelf {
+  position: relative;
+}
+
+/* A ranked row is in the air: the shelf turns into the place to drop it to take it off. */
+.shelf-drop {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px dashed var(--field);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  text-align: center;
+}
+
+.shelf.is-over .shelf-drop {
+  border-color: var(--ink);
+  border-style: solid;
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  color: var(--ink);
+}
+
 .shelf-title {
   margin: 0 0 var(--space-1);
   font-size: var(--text-lg);
@@ -50,6 +78,12 @@
 
 .shelf-card.is-held {
   border-color: var(--blue);
+}
+
+/* The one you came here to place. */
+.shelf-card.is-pointed {
+  border-color: var(--ink);
+  box-shadow: inset 3px 0 0 var(--ink);
 }
 
 .shelf-card .rank-thumb {

@@ -25,6 +25,7 @@ The user, on the current Characters and Favorites rankings:
 - No "which do you like more?" comparisons. The user rejected those in the first Moments prototype.
 - No typing a number to place something (approach B, not picked).
 - Dragging a ranked card back to the shelf does **not** unrank it, because unranking isn't undoable today. Taking something off stays with the ranking's own controls.
+  - *Changed 2026-12-16:* taking something off a ranking is undoable now (Stage 7), so a ranked row let go over the shelf does come off, with *Undo*, and every row has a `×` for the same. See `docs/plans/afterglow-merge/DESIGN.md` (Rankings).
 - No backend change: `place` (before / after / index within a view) and `move` already cover every drop.
 
 ## Approaches considered

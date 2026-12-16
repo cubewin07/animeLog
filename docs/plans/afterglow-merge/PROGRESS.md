@@ -66,7 +66,13 @@ The user asked to go through PR #33 page by page and polish each page and workfl
 6. **Find art.** Full width like Settings, with each row's cover or portrait beside what it stands in for.
 7. **Watch session and finale.** The session shows your thought on the episode before and which season you're in. The finale's ranking sits beside its shelf only when its own box is wide enough, and the meta line leaves out zero counts. The character page's stats read "1 Line", not "1 Lines".
 
-Seen but left alone: the weekly summary counts episodes from shows added with progress already set; ⌘K opens as a dropdown under the search field rather than the centred dialog in the spec; Favorites offers *Plan to watch* shows on the ranking shelf; the Library button reads *+ Add show* where the spec says *+ Add a show*.
+Then asked: "fix those bugs + enhance the workflow for my ranking". Fixed, one commit each:
+
+8. **This week.** Progress a season or movie is added with is `backfilled` (API and MCP), so it no longer counts as this week's episodes, today's square or the streak. XP still counts it.
+9. **⌘K** is the centred dialog of DESIGN §5.9: a field-shaped button in the top bar opens it; Esc clears, then closes; near-full-screen on phones.
+10. **Not ranked yet** leaves out shows you haven't started (backend `rankings.unranked`).
+11. The Library button reads *+ Add a show*; Watching's card and shelf buttons are 44px.
+12. **Ranking workflow** (still drag and shelf: no comparisons, no typed numbers). Every drop says where it landed with *Undo*; the landed row flashes and scrolls into view; `×` on each row, or dragging a ranked row back onto the shelf, takes it off the ranking with *Undo*; Home / End while a card is picked up; shelf cards show the same facts as rows; *Place it* / *Place them* on an unranked show's or character's page opens the ranking on that card.
 
 ## Tasks
 

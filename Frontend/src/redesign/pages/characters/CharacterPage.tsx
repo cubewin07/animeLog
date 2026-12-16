@@ -140,10 +140,17 @@ function Hero({ person }: { person: CharacterOverview }) {
           </p>
           <h1>{person.name}</h1>
           <dl className="stats">
-            {person.rank && (
+            {person.rank ? (
               <div>
                 <dt>My ranking</dt>
                 <dd className={person.rank === 1 ? 'is-first' : undefined}>#{person.rank}</dd>
+              </div>
+            ) : (
+              <div>
+                <dt>My ranking</dt>
+                <dd className="stat-action">
+                  <Link to={`/characters?place=character-${person.id}`}>Place them</Link>
+                </dd>
               </div>
             )}
             {(
