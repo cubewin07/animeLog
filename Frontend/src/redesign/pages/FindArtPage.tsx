@@ -15,6 +15,8 @@ import {
 import { invalidate } from '../data/store';
 import { useApi } from '../data/useApi';
 import { ErrorState, Loading } from '../ui/states';
+import { GeneratedCover } from '../ui/GeneratedCover';
+import { GeneratedPortrait } from '../ui/GeneratedPortrait';
 import './findArt.css';
 
 async function lookUp(target: ArtTarget, signal: AbortSignal): Promise<ArtMatch | null> {
@@ -207,9 +209,18 @@ function ArtRow({
   return (
     <li className="find-art-row">
       <div className="find-art-target">
-        <span className="find-art-kind dim">{target.kind === 'show' ? 'Show' : 'Character'}</span>
-        <Link to={href}>{target.name}</Link>
-        {target.seriesTitle && <span className="dim"> · {target.seriesTitle}</span>}
+        <span className="find-art-thumb">
+          {target.kind === 'show' ? (
+            <GeneratedCover title={target.name} japaneseTitle={target.japaneseTitle} slot="compact" decorative />
+          ) : (
+            <GeneratedPortrait name={target.name} showTitle={target.seriesTitle} decorative />
+          )}
+        </span>
+        <span className="find-art-name">
+          <span className="find-art-kind dim">{target.kind === 'show' ? 'Show' : 'Character'}</span>
+          <Link to={href}>{target.name}</Link>
+          {target.seriesTitle && <span className="dim">{target.seriesTitle}</span>}
+        </span>
       </div>
       <div className="find-art-result">
         {match && (

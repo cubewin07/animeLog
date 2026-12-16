@@ -1,16 +1,12 @@
 /* Settings → Find art (Stage 5): one row per show or character without a picture. No glow. */
 
-.find-art {
-  max-width: 880px;
-}
-
 .find-art-back {
   margin: 0 0 var(--space-2);
   font-size: var(--text-sm);
 }
 
 .find-art-lead {
-  max-width: 640px;
+  max-width: var(--measure);
 }
 
 .find-art-controls {
@@ -31,24 +27,35 @@
 
 .find-art-row {
   display: grid;
-  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;
   padding: var(--space-4) 0;
   border-bottom: 1px solid var(--rule);
 }
 
+/* What has no picture: its stand-in (generated cover or initials), kind, name and show. */
 .find-art-target {
-  min-height: var(--target);
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px;
-  padding-top: 10px;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.find-art-thumb {
+  flex: none;
+  width: 44px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+
+.find-art-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .find-art-kind {
-  width: 100%;
   font-size: var(--text-sm);
 }
 
@@ -88,5 +95,10 @@
   .find-art-row {
     grid-template-columns: 1fr;
     gap: var(--space-2);
+  }
+
+  /* The result lines up with the name, under its stand-in picture. */
+  .find-art-result {
+    padding-inline-start: calc(44px + var(--space-3));
   }
 }

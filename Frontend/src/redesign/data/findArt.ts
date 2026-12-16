@@ -9,6 +9,8 @@ export interface ArtTarget {
   name: string;
   /** For characters: the show they belong to, shown beside the name. */
   seriesTitle?: string;
+  /** For shows: drawn on the generated cover that stands in until a picture is chosen. */
+  japaneseTitle?: string | null;
 }
 
 /** A picture found on MyAnimeList for a target. */
@@ -36,7 +38,13 @@ const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompar
 export function missingArt(seriesList: readonly Series[], characters: readonly Character[]): ArtTarget[] {
   const shows = seriesList
     .filter((series) => !coverOf(series))
-    .map<ArtTarget>((series) => ({ key: `show-${series.id}`, kind: 'show', id: series.id, name: series.title }))
+    .map<ArtTarget>((series) => ({
+      key: `show-${series.id}`,
+      kind: 'show',
+      id: series.id,
+      name: series.title,
+      japaneseTitle: series.japanese_title,
+    }))
     .sort(byName);
   const people = characters
     .filter((person) => !person.image_url)
