@@ -54,6 +54,20 @@ Not brought back on purpose: the MyAnimeList list import (the JSON backup import
 
 Seen but left alone: Me's activity grid skips `backfilled` events on purpose, so a journal built mostly from imported history looks empty there until new logging fills it in.
 
+## Polish pass (2026-12-16)
+
+The user asked to go through PR #33 page by page and polish each page and workflow, one commit each on this branch:
+
+1. **Watching.** The logged bar sits under its own card and no longer stretches the card beside it (the grid uses subgrid rows; containment moved to `.cw`, since `container-type` turns subgrid off). Its × no longer covers the title on a phone. A later season says *Season 2* even when it is the only one logged. Generated cover titles size to their cover.
+2. **Show.** Overview always has a Characters section with *Add a character*, an unfinished season says when it started, and moment cards inside a show leave out the show's name. The episode map fills even rows of up to 14.
+3. **Rankings.** Watching's status shelves were renamed `status-shelf-*`: they shared `.shelf-card` with the ranking shelf and restyled it.
+4. **Journal.** Dates under a month read "25 Aug", the kind tabs scroll without a scrollbar on a phone, and the read view's meta line wraps whole.
+5. **Me.** Month names over the activity heatmap; on a phone it opens scrolled to the latest weeks.
+6. **Find art.** Full width like Settings, with each row's cover or portrait beside what it stands in for.
+7. **Watch session and finale.** The session shows your thought on the episode before and which season you're in. The finale's ranking sits beside its shelf only when its own box is wide enough, and the meta line leaves out zero counts. The character page's stats read "1 Line", not "1 Lines".
+
+Seen but left alone: the weekly summary counts episodes from shows added with progress already set; ⌘K opens as a dropdown under the search field rather than the centred dialog in the spec; Favorites offers *Plan to watch* shows on the ranking shelf; the Library button reads *+ Add show* where the spec says *+ Add a show*.
+
 ## Tasks
 
 | Task | Agent | Branch | Status |
