@@ -126,14 +126,30 @@ export function formatJournalDate(isoDate: string | null): string {
   return `${day} ${month} ${year}`;
 }
 
-/** Formats the secondary metadata line for a journal row or read-mode footer. */
-export function journalRowMeta(entry: JournalEntry): string {
+/** `"25 Aug"`: the day inside a month the timeline already names. Empty when null/invalid. */
+export function formatJournalDay(isoDate: string | null): string {
+  const full = formatJournalDate(isoDate);
+  if (!full) return "";
+  const [day, month] = full.split(" ");
+  return `${day} ${month.slice(0, 3)}`;
+}
+
+/**
+ * Formats the secondary metadata line for a journal row or read-mode footer.
+ * `withinMonth`: the row sits under its month's heading, so the date drops the year.
+ */
+export function journalRowMeta(
+  entry: JournalEntry,
+  { withinMonth = false }: { withinMonth?: boolean } = {},
+): string {
   const parts: string[] = [entry.series.title];
   if (entry.release?.title) parts.push(entry.release.title);
   if (entry.episode_number != null)
     parts.push(`Episode ${entry.episode_number}`);
   if (entry.rating != null) parts.push(`${entry.rating}/10`);
-  const formattedDate = formatJournalDate(entry.date);
+  const formattedDate = withinMonth
+    ? formatJournalDay(entry.date)
+    : formatJournalDate(entry.date);
   if (formattedDate) parts.push(formattedDate);
   return parts.join(" · ");
 }

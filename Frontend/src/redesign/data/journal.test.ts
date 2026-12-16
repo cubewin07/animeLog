@@ -3,6 +3,7 @@ import type { JournalEntry } from "../api/types";
 import {
   buildJournalParams,
   formatJournalDate,
+  formatJournalDay,
   groupEntriesByMonth,
   journalRowMeta,
   parseJournalParams,
@@ -115,5 +116,13 @@ describe("formatJournalDate and journalRowMeta", () => {
         }),
       ),
     ).toBe("Frieren · Episode 14 · 2 March 2026");
+  });
+
+  it("drops the year under a month heading", () => {
+    expect(formatJournalDay("2026-08-25")).toBe("25 Aug");
+    expect(formatJournalDay(null)).toBe("");
+    expect(journalRowMeta(makeEntry(), { withinMonth: true })).toBe(
+      "Vinland Saga · Season 1 · 10/10 · 25 Aug",
+    );
   });
 });

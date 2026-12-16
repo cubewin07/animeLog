@@ -271,7 +271,7 @@ export function JournalPage() {
                               </span>
                               <p className="journal-text">{entry.text}</p>
                               <span className="journal-meta num">
-                                {tidyMeta(journalRowMeta(entry))}
+                                {tidyMeta(journalRowMeta(entry, { withinMonth: true }))}
                               </span>
                             </div>
                           </button>

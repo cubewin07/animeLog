@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import type { JournalEntry } from '../api/types';
 import { journalRowMeta } from '../data/journal';
+import { tidyMeta } from '../ui/metaText';
 import { journalKindLabel } from '../data/watching';
 import { TintedHero } from '../ui/TintedHero';
 import { CloseIcon } from '../ui/icons';
@@ -153,7 +154,7 @@ export function JournalReadDialog({ entries, index, onSelect, onClose }: Journal
         <p className="read-text">{entry.text}</p>
 
         <p className="read-meta num">
-          <b className={`journal-kind is-${tone}`}>{label}</b> · {journalRowMeta(entry)}
+          <b className={`journal-kind is-${tone}`}>{label}</b>{'\u00a0· '}{tidyMeta(journalRowMeta(entry))}
         </p>
 
         <div className="read-foot">

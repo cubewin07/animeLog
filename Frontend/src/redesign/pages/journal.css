@@ -309,6 +309,8 @@
     flex-wrap: nowrap;
     overflow-x: auto;
     max-width: 100%;
+    /* A tab row, like .segments: swipe it; a scrollbar under the first tabs reads as a stray rule. */
+    scrollbar-width: none;
   }
 
   .journal-tools {
