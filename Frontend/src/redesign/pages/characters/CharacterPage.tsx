@@ -146,18 +146,19 @@ function Hero({ person }: { person: CharacterOverview }) {
                 <dd className={person.rank === 1 ? 'is-first' : undefined}>#{person.rank}</dd>
               </div>
             )}
-            <div>
-              <dt>Moments</dt>
-              <dd>{person.counts.character_moments + person.counts.scenes}</dd>
-            </div>
-            <div>
-              <dt>Lines</dt>
-              <dd>{person.counts.lines}</dd>
-            </div>
-            <div>
-              <dt>Images</dt>
-              <dd>{person.counts.images}</dd>
-            </div>
+            {(
+              [
+                ['Moment', person.counts.character_moments + person.counts.scenes],
+                ['Line', person.counts.lines],
+                ['Image', person.counts.images],
+              ] as const
+            ).map(([word, count]) => (
+              // "1 Line", "2 Lines": the label agrees with its number.
+              <div key={word}>
+                <dt>{count === 1 ? word : `${word}s`}</dt>
+                <dd>{count}</dd>
+              </div>
+            ))}
           </dl>
           <div className="actions">
             <button type="button" className="btn" onClick={() => setChoosing(true)}>
