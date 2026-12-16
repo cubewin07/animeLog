@@ -128,3 +128,29 @@ test('search works from the keyboard', async ({ page, journal }) => {
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/show/${frieren.id}`));
 });
+
+test('search opens as a centred dialog; Esc clears it, then closes it', async ({ page, journal }) => {
+  await fill(journal);
+  await page.goto('/library');
+  const trigger = page.getByRole('button', { name: /Search shows/ });
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: 'Search and actions' });
+  await expect(dialog).toBeVisible();
+  // With nothing typed it offers the show's actions and the places.
+  await expect(dialog.getByRole('option', { name: /Go to Journal/ })).toBeVisible();
+  const box = await dialog.boundingBox();
+  const width = page.viewportSize()?.width ?? 0;
+  expect(Math.abs((box?.x ?? 0) * 2 + (box?.width ?? 0) - width)).toBeLessThan(4);
+  const results = await new AxeBuilder({ page }).include('dialog[open]').analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+
+  const search = page.getByRole('combobox', { name: /Search/ });
+  await search.pressSequentially('mushi');
+  await expect(dialog.getByRole('option').first()).toContainText('Mushishi');
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveValue('');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
