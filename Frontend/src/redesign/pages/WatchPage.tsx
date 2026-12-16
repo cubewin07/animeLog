@@ -8,6 +8,7 @@ import { isCompletedWatch } from '../data/episodeLog';
 import { findRelease, type Release } from '../data/library';
 import { keepSession, refreshAfterSession, useClock, useStartWatching } from '../data/sessions';
 import { useApi } from '../data/useApi';
+import { releaseSubtitle } from '../data/watching';
 import { AddButtons } from '../moments/AddButtons';
 import type { NewMomentContext } from '../moments/draft';
 import { useMomentOpener } from '../moments/useMomentOpener';
@@ -63,6 +64,13 @@ function OpenSession({
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const cover = session.cover_url;
   const episode = session.episode_number;
+  // A movie's title is already the heading; a season's name says which season this is.
+  const subtitle = release && episode ? releaseSubtitle(release) : null;
+  // Where you left off: your thought on the episode before this one, if you wrote one (DESIGN §5.2).
+  const previous =
+    release?.type === 'season' && episode
+      ? release.season.episode_notes.find((n) => n.episode_number === episode - 1 && n.note.trim())
+      : undefined;
 
   const add = (kind: MomentKind) =>
     opener.create({
@@ -155,9 +163,7 @@ function OpenSession({
         <div>
           <p className="eyebrow">
             <Link to={`/show/${session.series}`}>{session.series_title}</Link>
-            {release &&
-              release.series.seasons.length + release.series.movies.length > 1 &&
-              ` · ${session.release_title}`}
+            {subtitle && ` · ${subtitle}`}
           </p>
           <h1>{episode ? `Episode ${episode}` : session.release_title}</h1>
         </div>
@@ -184,6 +190,16 @@ function OpenSession({
           </div>
         </div>
       </section>
+
+      {previous && (
+        <figure className="session-previous">
+          <figcaption className="dim num">
+            Your thought on episode {previous.episode_number}
+            {previous.rating ? ` · ${previous.rating}/10` : ''}
+          </figcaption>
+          <blockquote className="quote">{previous.note}</blockquote>
+        </figure>
+      )}
 
       <AddButtons onAdd={add} keys />
 
@@ -236,6 +252,8 @@ function SavedEpisode({
       ? session.episode_number + 1
       : null;
   const what = session.episode_number ? `Episode ${session.episode_number}` : session.release_title;
+  // A movie's title is already the heading; a season's name says which season this was.
+  const subtitle = release && session.episode_number ? releaseSubtitle(release) : null;
   const when = session.finished_at
     ? new Date(session.finished_at).toLocaleDateString(undefined, { dateStyle: 'long' })
     : '';
@@ -243,6 +261,7 @@ function SavedEpisode({
     <main className="page">
       <p className="eyebrow">
         <Link to={`/show/${session.series}`}>{session.series_title}</Link>
+        {subtitle && ` · ${subtitle}`}
       </p>
       <h1>{what}</h1>
       <p className="dim">

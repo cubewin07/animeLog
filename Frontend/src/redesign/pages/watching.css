@@ -651,6 +651,21 @@
   margin-top: var(--space-4);
 }
 
+/* Your thought on the episode before: where you left off. No glow on the session (DESIGN §5.2). */
+.session-previous {
+  max-width: var(--measure);
+  margin: var(--space-6) 0 0;
+}
+
+.session-previous figcaption {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.session-previous blockquote {
+  margin: 0;
+}
+
 .session-note {
   margin-top: var(--space-6);
   font-size: var(--text-md);
