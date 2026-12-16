@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { paths } from '../api/endpoints';
 import type { JournalStats } from '../api/types';
-import { buildHeatmap, formatHoursWatched, nextLevelName, scoreBars } from '../data/me';
+import { buildHeatmap, formatHoursWatched, heatmapMonths, nextLevelName, scoreBars } from '../data/me';
 import { useShowProgress } from '../data/progressPref';
 import type { ActivityEvent } from '../data/progression/journal';
 import { useProgression } from '../data/useProgression';
@@ -24,6 +24,11 @@ export function MePage() {
 
   const currentYear = new Date().getFullYear();
   const heatmap = useMemo(() => buildHeatmap(recentActivity.data ?? [], new Date(), weeks), [recentActivity.data, weeks]);
+  const months = useMemo(() => heatmapMonths(heatmap.cells), [heatmap.cells]);
+  // On a phone the weeks scroll sideways: open on the latest ones, at the right (DESIGN §5.7).
+  const showRecentWeeks = useCallback((scroller: HTMLDivElement | null) => {
+    if (scroller) scroller.scrollLeft = scroller.scrollWidth;
+  }, []);
   const bars = useMemo(() => scoreBars(stats.data?.scoreSpread ?? []), [stats.data?.scoreSpread]);
   const hasScores = bars.some((b) => b.count > 0);
 
@@ -134,14 +139,23 @@ export function MePage() {
           <h2>Last {weeks} weeks</h2>
           <span className="dim">Any episode, moment or note counts</span>
         </div>
-        <div className={`me-heatmap is-${weeks}`} role="img" aria-label={heatmap.summary}>
-          {heatmap.cells.map((cell) => (
-            <span
-              key={cell.date}
-              className={`me-cell is-l${cell.level}`}
-              title={`${cell.date}: ${cell.count}`}
-            />
-          ))}
+        <div className={`me-heatmap-scroll is-${weeks}`} ref={showRecentWeeks}>
+          <div className="me-heatmap-months" aria-hidden="true">
+            {months.map((month) => (
+              <span key={month.column} style={{ gridColumnStart: month.column + 1 }}>
+                {month.label}
+              </span>
+            ))}
+          </div>
+          <div className={`me-heatmap is-${weeks}`} role="img" aria-label={heatmap.summary}>
+            {heatmap.cells.map((cell) => (
+              <span
+                key={cell.date}
+                className={`me-cell is-l${cell.level}`}
+                title={`${cell.date}: ${cell.count}`}
+              />
+            ))}
+          </div>
         </div>
       </section>
 

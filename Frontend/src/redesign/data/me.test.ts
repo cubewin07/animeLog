@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildHeatmap, formatHoursWatched, nextLevelName, scoreBars } from './me';
+import { buildHeatmap, formatHoursWatched, heatmapMonths, nextLevelName, scoreBars } from './me';
 import type { ActivityEvent } from './progression/journal';
 
 function makeEvent(overrides: Partial<ActivityEvent> = {}): ActivityEvent {
@@ -39,6 +39,38 @@ describe('buildHeatmap', () => {
     expect(result.activeDays).toBe(3);
     expect(result.totalEvents).toBe(8);
     expect(result.summary).toBe('Activity calendar for the last 26 weeks: 3 active days, 8 entries.');
+  });
+});
+
+describe('heatmapMonths', () => {
+  it('labels the column holding each 1st, and the first column only when there is room', () => {
+    // 26 weeks ending 2026-06-15 start on 2025-12-16: "Dec" gives way to "Jan" two columns later.
+    const { cells } = buildHeatmap([], new Date(2026, 5, 15), 26);
+    expect(heatmapMonths(cells)).toEqual([
+      { column: 2, label: 'Jan' },
+      { column: 6, label: 'Feb' },
+      { column: 10, label: 'Mar' },
+      { column: 15, label: 'Apr' },
+      { column: 19, label: 'May' },
+      { column: 23, label: 'Jun' },
+    ]);
+  });
+
+  it('keeps the first month when the next starts three or more columns later', () => {
+    // 52 weeks ending 2026-12-16 start on 2025-12-18; January starts in column 2, so "Dec" goes.
+    const year = heatmapMonths(buildHeatmap([], new Date(2026, 11, 16), 52).cells);
+    expect(year[0]).toEqual({ column: 2, label: 'Jan' });
+    expect(year).toHaveLength(12);
+    // 10 weeks ending 2026-06-28 start on 2026-04-20: May starts in column 1, "Apr" gives way.
+    expect(heatmapMonths(buildHeatmap([], new Date(2026, 5, 28), 10).cells)).toEqual([
+      { column: 1, label: 'May' },
+      { column: 6, label: 'Jun' },
+    ]);
+    // 8 weeks ending 2026-03-29 start on 2026-02-02: "Feb" keeps its place, March is far enough.
+    expect(heatmapMonths(buildHeatmap([], new Date(2026, 2, 29), 8).cells)).toEqual([
+      { column: 0, label: 'Feb' },
+      { column: 3, label: 'Mar' },
+    ]);
   });
 });
 

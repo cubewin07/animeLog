@@ -69,6 +69,39 @@ export function buildHeatmap(
   return { cells, activeDays, totalEvents, summary };
 }
 
+export interface HeatmapMonth {
+  /** Zero-based heatmap column (each column is 7 days, oldest first). */
+  column: number;
+  label: string;
+}
+
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * Month names to set over the heatmap: on each column holding the 1st of a month, plus the first
+ * column's own month when the next one is far enough away. Labels never sit closer than three
+ * columns, so they don't overlap.
+ */
+export function heatmapMonths(cells: readonly HeatmapCell[]): HeatmapMonth[] {
+  const months: HeatmapMonth[] = [];
+  const columns = Math.ceil(cells.length / 7);
+  for (let column = 0; column < columns; column += 1) {
+    const days = cells.slice(column * 7, column * 7 + 7);
+    const first = days.find((day) => day.date.endsWith('-01'));
+    const date = first?.date ?? (column === 0 ? days[0]?.date : undefined);
+    const label = date ? SHORT_MONTHS[Number(date.slice(5, 7)) - 1] : undefined;
+    if (!label) continue;
+    const previous = months[months.length - 1];
+    if (previous && column - previous.column < 3) {
+      // Only the first column's label gives way, to the month that starts right after it.
+      if (previous.column !== 0 || !first) continue;
+      months.pop();
+    }
+    months.push({ column, label });
+  }
+  return months;
+}
+
 /** Formats watched minutes as rounded hours ("0 h" when zero, at least "1 h" when > 0). */
 export function formatHoursWatched(minutes: number): string {
   if (minutes <= 0) return '0 h';
