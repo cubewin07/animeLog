@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Control page · Episode 5 - Spike Test Show</title>
+  <meta property="og:title" content="Spike Test Show Episode 5" />
+  <style>
+    :root { color-scheme: dark; font: 15px/1.5 -apple-system, system-ui, sans-serif; }
+    body { margin: 0 auto; max-width: 1000px; padding: 20px; background: #161616; color: #eee; }
+    iframe { width: 100%; aspect-ratio: 16 / 10.2; border: 0; background: #000; }
+    a { color: #e0715a; }
+  </style>
+</head>
+<body>
+  <h1>Spike Test Show · Episode 5</h1>
+  <p>Two players. The first is part of this page. The second is in an iframe from another origin
+    (<code>127.0.0.1</code> vs <code>localhost</code>), the way anikoto embeds its player.
+    Play one, make it fullscreen with its button or <kbd>f</kbd>, then press the capture hotkey.</p>
+  <h2>1 · Player in this page</h2>
+  <div id="direct"></div>
+  <h2>2 · Player in a cross-origin iframe</h2>
+  <iframe id="embed" allow="fullscreen; autoplay" allowfullscreen></iframe>
+  <script>
+    // Same-page player: load player.html's body into this page.
+    fetch('player.html').then((r) => r.text()).then((html) => {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      document.head.append(...doc.querySelectorAll('style'));
+      document.getElementById('direct').append(...doc.body.children);
+      const s = document.createElement('script');
+      s.src = 'player.js';
+      document.body.append(s);
+    });
+    // Cross-origin iframe: the other loopback name for the same server.
+    const other = location.hostname === '127.0.0.1' ? 'localhost' : '127.0.0.1';
+    document.getElementById('embed').src = `${location.protocol}//${other}:${location.port}/player.html`;
+  </script>
+</body>
+</html>

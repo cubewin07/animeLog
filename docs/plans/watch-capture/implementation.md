@@ -15,12 +15,12 @@ Each code phase branches from the latest `main`. New migrations number after the
 
 ## Phase 0: spikes (on your Mac, in Dia) — S each
 
-Throwaway code under `Extension/spikes/` (not shipped). Run 0.0 first: if Dia fails it, the rest run in Chrome.
+Throwaway code in `Extension/spikes/` (not shipped; how to run it: `Extension/spikes/README.md`). A pre-check in headless Chromium already ran; see `spikes.md`. Run 0.0 first: if Dia fails it, the rest run in Chrome.
 
 | # | Spike | Pass when | If it fails |
 |---|---|---|---|
 | 0.0 | **Dia runs the extension.** Load unpacked from Dia's extensions page (developer mode). Check `chrome.commands` with `global: true`, `chrome.tabCapture.getMediaStreamId`, `chrome.offscreen.createDocument`, `chrome.system.display.getInfo`; find where Dia rebinds extension shortcuts. | All work. | Note what's missing; watch in Chrome for those features, or drop them in Dia. |
-| 0.1 | **Overlay over fullscreen on anikoto.** A `popover="manual"` with an extension iframe while the anikoto player (inside its embed iframe) is fullscreen. A plain `<video>` page as a control. | The panel shows above the video, typing `f` / `Space` / `m` in it does nothing to the player, closing it leaves fullscreen on and player shortcuts work again. | Overlay off for anikoto; second monitor is the default there. |
+| 0.1 | **Overlay over fullscreen on anikoto.** A modal `<dialog>` with an extension iframe while the anikoto player (inside its embed iframe) is fullscreen. A plain `<video>` page as a control. | The panel shows above the video, typing `f` / `Space` / `m` in it does nothing to the player, closing it leaves fullscreen on and player shortcuts work again. | Overlay off for anikoto; second monitor is the default there. |
 | 0.2 | **Second-monitor popup on macOS.** "Displays have separate Spaces" on: fullscreen anikoto on one display, popup on the other, type, refocus the watch window. Once with the setting off, to confirm the failure for the onboarding hint. | Fullscreen stays on; the popup appears on the other display without a Space switch. | Overlay only. |
 | 0.3 | **Global hotkey.** `Command+Shift+1` with focus in Dia, in another app, and on the other monitor. | Fires in all three; the anikoto tab is found; Dia doesn't already use the combination. | Another digit (not 3–6), or document that Dia must be focused. |
 | 0.4 | **anikoto capture and page structure.** Arm tab capture, record 10 s, `captureVisibleTab`. Save the HTML of two or three watch pages (different shows and episodes). Note the URL pattern (the show id for `ExternalId`), the embed iframe's domain, and what marks the credits or next episode. Switch episodes while armed. | Non-black video, audible audio with loopback, fixtures saved, show id identified, known whether capture survives the switch. | Black: pictures and clips unavailable on anikoto (text still works). Capture dies on switch: re-arm on the next hotkey. |
@@ -75,7 +75,7 @@ Extension/
     background/api.ts              fetch with Authorization: Token, multipart moments
     background/queue.ts            IndexedDB pending store, needs_show, alarm retry, badge, 401
     content/detector.ts            video discovery, play/pause/progress reports, currentTime, adapters
-    content/overlay.ts             popover + shadow root + iframe, focus restore
+    content/overlay.ts             modal <dialog> + shadow root + iframe, focus restore
     sites/anikoto.ts               adapter from the Phase 0 fixtures
     sites/generic.ts               JSON-LD, og:title, title regex
     panel/                         Picker, SceneForm, LineForm, CharacterForm, WhichShow, TimestampNudge

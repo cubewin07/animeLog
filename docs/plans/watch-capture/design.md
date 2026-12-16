@@ -11,7 +11,7 @@ Extension/ (Chromium MV3, loaded unpacked in Dia)
 │                           recorder control
 ├── content: detector       all sites, all frames: finds the playing <video>, reports
 │                           play / pause / progress, reads currentTime, runs site adapters
-├── content: overlay        top frame, injected on demand: popover + iframe host
+├── content: overlay        top frame, injected on demand: modal <dialog> + iframe host
 ├── panel.html (React)      picker, moment forms, "Which show is this?", finish episode,
 │                           clip trim; hosted in the overlay iframe or the second-monitor popup
 ├── offscreen.html          tab capture, audio loopback, frame grabs, WebCodecs encoders,
@@ -109,11 +109,11 @@ type CaptureSnapshot = {
 
 | | Overlay (same screen) | Second-monitor popup |
 |---|---|---|
-| Host | `popover="manual"` element in the top frame's top layer, in a closed shadow root, containing `<iframe src="chrome-extension://…/panel.html?capture=…&host=overlay">` | `chrome.windows.create({ type: "popup", url: panel.html?…&host=window, left, top, width: 420, height: 600, focused: true })` |
+| Host | A `<dialog>` opened with `showModal()` in the top frame, inside a closed shadow root (`::backdrop` transparent, `cancel` prevented), containing `<iframe src="chrome-extension://…/panel.html?capture=…&host=overlay">` | `chrome.windows.create({ type: "popup", url: panel.html?…&host=window, left, top, width: 420, height: 600, focused: true })` |
 | Placement | Bottom-right card, 420 px wide, no backdrop, the video stays clickable | On a display that doesn't contain the watch window (`chrome.system.display.getInfo()` vs `chrome.windows.get(windowId)`). The position you drag it to is remembered per display layout. |
-| Fullscreen | Stays: the popover joins the top layer after the fullscreen element (on anikoto, the player iframe). | Stays, **if "Displays have separate Spaces" is on**. Onboarding shows this setting once when two displays are attached. |
+| Fullscreen | Stays: the modal dialog joins the top layer after the fullscreen element (on anikoto, the player iframe) and is the only thing there that takes input. The player can't be clicked while the panel is open. Verified in Chromium for a player in the page and in a cross-origin iframe (`spikes.md`). | Stays, **if "Displays have separate Spaces" is on**. Onboarding shows this setting once when two displays are attached. |
 | `Esc` | Never used (exits fullscreen) | Allowed, closes the window |
-| After save | Popover removed, focus returned to the previously focused element so player shortcuts work again | Window closes, or stays as a "moment pad" listing this episode's moments (setting). Watch window refocused. |
+| After save | Dialog closed and removed, focus returned to the previously focused element so player shortcuts work again | Window closes, or stays as a "moment pad" listing this episode's moments (setting). Watch window refocused. |
 | While a clip records | Shrinks to a small REC pill | Shows the REC pill and the size meter |
 
 `auto` = second monitor when more than one display is attached, overlay otherwise. `panel.html` is in `web_accessible_resources` so the overlay can load it.
@@ -182,6 +182,7 @@ Runs in the offscreen document (`chrome.offscreen.createDocument`, reason `USER_
 2. **Capture:** `getUserMedia({ audio: { mandatory: { chromeMediaSource: "tab", chromeMediaSourceId } }, video: { mandatory: { chromeMediaSource: "tab", chromeMediaSourceId, maxWidth: 1280, maxHeight: 720, maxFrameRate: 30 } } })`.
 3. **Audio loopback:** `AudioContext` → `createMediaStreamSource(stream)` → `destination`, otherwise the tab goes silent.
 4. **Encode:** `MediaStreamTrackProcessor` → `VideoEncoder` (VP9, about 2 Mbps, keyframe every 1 s so trims snap within a second) and `AudioEncoder` (Opus, 128 kbps); `isConfigSupported` checks, VP8 fallback.
+   **Same clock for both tracks.** Video and audio timestamps don't share a starting point (in Chromium a captured video track starts at 0 while audio follows the page clock), which put audio 0.3 s off in the pre-check. Each track is moved onto the page clock by arrival time (`performance.now()` minus the timestamp, the smallest over the first samples) before buffering.
 5. **Lookback (armed, not clipping):** encoded chunks for the configured lookback (2 minutes suggested, about 15 MB per minute) in memory, older ones evicted.
 6. **Clip recording:** stop evicting; append the lookback and every new chunk to an **OPFS** file with a timestamp index, so long clips don't live in memory. A byte count drives the size meter and the ceiling.
 7. **Trim and mux:** video from the keyframe at or before the trim start to the trim end, matching audio, timestamps rebased to 0, muxed to **WebM** with `mediabunny` into another OPFS file.

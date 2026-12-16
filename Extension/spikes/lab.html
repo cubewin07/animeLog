@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>AnimeLog capture spikes: lab</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    body { max-width: 980px; margin: 0 auto; padding: 28px 20px 80px; }
+    section { margin-top: 18px; }
+    section > .card > h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    table { border-collapse: collapse; width: 100%; font-size: 13px; }
+    th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; }
+    ol { padding-left: 20px; margin: .3em 0 .6em; }
+    li { margin: .2em 0; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+    .stat { font-variant-numeric: tabular-nums; }
+    video, canvas.preview, img.preview { width: 100%; max-height: 300px; background: #000; border-radius: 8px; }
+    .log { max-height: 340px; overflow: auto; }
+    .status { min-width: 9em; }
+    label.inline { display: inline-flex; gap: 6px; align-items: center; }
+    input[type=number] { width: 6em; }
+    textarea.notes { width: 100%; min-height: 54px; }
+    .pill { display: inline-block; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Watch capture: Phase 0 lab</h1>
+  <p class="muted">Throwaway tests from <code>docs/plans/watch-capture/implementation.md</code>. Run them in order, set each result at the bottom, then copy the report.</p>
+
+  <!-- Setup -->
+  <section>
+    <div class="card">
+      <h2>Setup</h2>
+      <ol>
+        <li><button id="grant">Allow access to all sites</button> <span id="grantStatus" class="muted"></span><br>
+          <small>Needed so the test can run inside anikoto's player iframe, whose domain changes.</small></li>
+        <li>Hotkey: <strong id="shortcut">…</strong> <button id="openShortcuts">Open the shortcuts page</button>
+          <small id="shortcutHint" class="muted"></small></li>
+        <li>Panel opens as:
+          <select id="displayMode">
+            <option value="auto">Auto (second monitor when two displays)</option>
+            <option value="overlay">Overlay on the same screen</option>
+            <option value="window">Popup on the other monitor</option>
+          </select></li>
+        <li>Control page (optional, a plain player with its own <code>f</code>/<code>m</code>/space shortcuts): in Terminal, run
+          <code>cd Extension/spikes/control && python3 -m http.server 8765</code>, then open
+          <code>http://localhost:8765/</code>.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 0.0 -->
+  <section>
+    <div class="card">
+      <h2>0.0 · Does Dia run the extension? <button id="runChecks" class="primary">Run checks</button></h2>
+      <table id="checks"><tbody><tr><td class="muted">Not run yet.</td></tr></tbody></table>
+    </div>
+  </section>
+
+  <!-- 0.1–0.3 -->
+  <section>
+    <div class="card">
+      <h2>0.1 – 0.3 · Overlay, second monitor, hotkey</h2>
+      <div class="grid2">
+        <div>
+          <h3>0.1 Overlay over fullscreen</h3>
+          <ol>
+            <li>Set "Panel opens as" to <em>Overlay</em>.</li>
+            <li>Play an anikoto episode, go fullscreen.</li>
+            <li>Press the hotkey. Type in the panel, including <code>f</code>, <code>m</code>, space, arrows.</li>
+            <li>Close with × (or the hotkey). Check the player still reacts to its own keys.</li>
+            <li>Repeat on the control page (both the plain and the iframe player).</li>
+          </ol>
+          <h3>0.2 Second monitor</h3>
+          <ol>
+            <li>Check System Settings → Desktop &amp; Dock → "Displays have separate Spaces" is on.</li>
+            <li>Set "Panel opens as" to <em>Popup on the other monitor</em>.</li>
+            <li>Fullscreen anikoto on one display, press the hotkey, type, save.</li>
+            <li>Once more with the macOS setting off (log out and in), to see the failure.</li>
+          </ol>
+        </div>
+        <div>
+          <h3>0.3 Global hotkey</h3>
+          <ol>
+            <li>Press the hotkey while Dia is focused.</li>
+            <li>Click into another app (Finder), press it again.</li>
+            <li>Click on the other monitor (another app there), press it again.</li>
+          </ol>
+          <p class="muted">The log below records, for each press: whether Dia was focused, which tab was found and why, whether fullscreen survived, and which display the popup landed on.</p>
+          <p><button id="clearLog">Clear log</button></p>
+        </div>
+      </div>
+      <div class="log"><table id="log"><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- 0.4 -->
+  <section>
+    <div class="card">
+      <h2>0.4 · anikoto capture and page structure</h2>
+      <p class="row">Tab: <select id="tabSelect" style="max-width:520px"></select> <button id="refreshTabs">Refresh</button></p>
+      <p class="muted">Tab capture only works on a tab you invoked the extension on: press the hotkey on the anikoto tab once (or click the toolbar icon there) before arming.</p>
+      <div class="row">
+        <button id="grabFrame">Grab frame</button>
+        <button id="collectFixture">Save page fixture</button>
+        <button id="arm" class="primary">Arm tab capture</button>
+        <button id="record10" disabled>Record 10 s test clip</button>
+        <button id="disarm" disabled>Disarm</button>
+      </div>
+      <p id="s04status" class="muted"></p>
+      <div class="grid2">
+        <div><img id="framePreview" class="preview" alt="Grabbed frame" hidden /></div>
+        <div><video id="s04video" controls hidden></video></div>
+      </div>
+      <p class="muted">While armed: switch to the next episode and watch the status line. It says when the capture ends.</p>
+    </div>
+  </section>
+
+  <!-- 0.5 -->
+  <section>
+    <div class="card">
+      <h2>0.5 · Open-ended recording, trim and mux</h2>
+      <div class="row">
+        Source:
+        <label class="inline"><input type="radio" name="source" value="synthetic" checked /> Test pattern (flash + beep each second)</label>
+        <label class="inline"><input type="radio" name="source" value="tab" /> The armed tab (0.4)</label>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label class="inline">Lookback <input type="number" id="lookback" value="120" min="5" max="600" /> s</label>
+        <button id="startRec" class="primary">Start recorder</button>
+        <button id="startClip" disabled>Start clip (= key press)</button>
+        <button id="stopClip" disabled>Stop clip</button>
+        <button id="stopRec" disabled>Stop recorder</button>
+      </div>
+      <p class="stat" id="recStats">Recorder off.</p>
+      <div class="row">
+        <label class="inline">Start <input type="number" id="trimStart" value="-40" step="1" /> s from the key press</label>
+        <label class="inline">Cut <input type="number" id="trimEnd" value="10" step="1" min="0" /> s from the end</label>
+        <button id="mux" disabled>Trim &amp; mux</button>
+        <button id="downloadClip" disabled>Download WebM</button>
+      </div>
+      <p class="stat" id="muxStats"></p>
+      <div class="grid2">
+        <div id="synthPreview"></div>
+        <div><video id="clipVideo" controls hidden></video></div>
+      </div>
+      <details style="margin-top:10px">
+        <summary>Upload the clip to Cloudinary (chunked)</summary>
+        <p class="muted">Create a temporary <em>unsigned</em> upload preset in Cloudinary (Settings → Upload), use it here, delete it afterwards. The real extension uses a signature from Django instead.</p>
+        <div class="row">
+          <input id="cloudName" placeholder="cloud name" />
+          <input id="preset" placeholder="unsigned preset" />
+          <label class="inline">Chunk <input type="number" id="chunkMb" value="20" min="5" max="100" /> MB</label>
+          <button id="upload" disabled>Upload</button>
+        </div>
+        <p id="uploadStatus" class="muted"></p>
+      </details>
+    </div>
+  </section>
+
+  <!-- Results -->
+  <section>
+    <div class="card">
+      <h2>Results <span class="row"><button id="copyReport" class="primary">Copy report</button><button id="downloadReport">Download spikes.md</button></span></h2>
+      <p class="muted">Set each spike's result and add what you saw. The report adds the numbers from the log and the tests above. Paste it into <code>docs/plans/watch-capture/spikes.md</code> or send it to Claude.</p>
+      <table id="results"><tbody></tbody></table>
+    </div>
+  </section>
+
+  <script src="lab.js" type="module"></script>
+</body>
+</html>

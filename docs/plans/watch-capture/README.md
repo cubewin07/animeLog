@@ -65,7 +65,7 @@ These decide the architecture. Read them before changing a decision below.
 
 1. **DRM blocks capture on paid streaming sites.** Sites using Widevine return black frames to every browser capture path. anikoto is expected not to use DRM, but this is checked, not assumed (spike 0.4). The extension detects black frames and says so instead of attaching a black picture. Text capture works regardless.
 2. **Fullscreen survives only if the panel never takes the screen from the video.** On macOS, HTML5 fullscreen moves the window into its own Space. Two layouts keep it:
-   - an element in the page's **top layer** (a `popover`) shown above the fullscreen player, on the same screen;
+   - a **modal `<dialog>`** in the page's top layer, shown above the fullscreen player on the same screen. In Chromium it is the only top-layer element that takes clicks and keys above a fullscreen element: a `popover` or a non-modal dialog is drawn but inert (found in the pre-check, `spikes.md`);
    - a popup window on **the other display**. This needs **System Settings → Desktop & Dock → "Displays have separate Spaces"** on (the macOS default). With it off, a fullscreen window on one display blanks the other.
 3. **`Esc` always exits fullscreen.** The browser handles it before the page or any extension. The overlay never asks you to press `Esc`. Dismiss = press the hotkey again, or click ×.
 4. **Site shortcuts eat your typing.** Players bind `Space`, `F`, `M`, arrow keys. The panel therefore lives in an **extension-origin iframe**, so key events inside it never reach the site's listeners.
@@ -84,7 +84,7 @@ These decide the architecture. Read them before changing a decision below.
 |---|---|---|
 | D1 | Build a **Chromium MV3 extension** in a new top-level `Extension/` tree, loaded unpacked in Dia. | It is the only piece that can see the tab, the `<video>`, its current time, and capture the tab. |
 | D2 | **One hotkey**, `Command+Shift+1` (rebindable). It opens a **mode picker** first; `1`–`4` or `Enter` (last-used mode) select. While a clip is recording, the same hotkey **stops** it. | One shortcut to remember. Digits are safe in the picker because no text field is focused yet. |
-| D3 | **One panel page** (`panel.html`, React) in two hosts: a top-layer `popover` + iframe **overlay**, or a **popup window** on the other display. Setting: `overlay`, `second-monitor`, or `auto`. | One UI to build. The iframe solves CSS isolation and the shortcut problem at once. |
+| D3 | **One panel page** (`panel.html`, React) in two hosts: a modal `<dialog>` + iframe **overlay** (constraint 2), or a **popup window** on the other display. Setting: `overlay`, `second-monitor`, or `auto`. | One UI to build. The iframe solves CSS isolation and the shortcut problem at once. |
 | D4 | The **context snapshot** (URL, show, episode, `video.currentTime`, the current frame) is taken **at hotkey press**, not at save. | The timestamp you care about is when it happened. A frame grabbed after the panel opens would contain the panel. |
 | D5 | **Do not pause by default.** Setting: pause while the panel is open. | You want to log while the anime keeps running. |
 | D6 | **Use the redesign's `Moment`** (`SCENE` / `LINE` / `CHARACTER`, `text`, `why`, `characters`, ordered `images`, `timestamp_seconds`, `source`, `source_meta`, `client_id`). No new moment model. | It already has everything a capture needs, including `source = EXTENSION` and idempotent `client_id`. A second model would split your moments in two. |
@@ -109,7 +109,8 @@ These decide the architecture. Read them before changing a decision below.
 | **OBS replay buffer** + manual logging | A zero-code stopgap for clips, with no link to the episode. |
 | **`MediaRecorder`** for clips | Fallback if WebCodecs muxing fails spike 0.5: start → stop works, the lookback doesn't. |
 | **Clips through Django** | Rejected once Django is hosted (D10). |
-| **Plain DOM injected in the page** / **`<dialog>.showModal()`** | Rejected: site CSS and shortcuts leak in; a modal dialog makes the player unclickable. |
+| **Plain DOM injected in the page** | Rejected: site CSS and shortcuts leak in. |
+| **`popover="manual"`** for the overlay (this plan's earlier choice) | Rejected after the pre-check: over a fullscreen player it is drawn but takes no input, so clicks and keys fall through to the player (typing `f` exited fullscreen). The modal dialog that replaces it makes the player unclickable while the panel is open, which is fine for a few seconds. |
 | **DRF `authtoken`** | Replaced by the redesign's `ClientToken`, which adds names, scopes and revocation per app. |
 
 ## Remaining questions
