@@ -160,11 +160,14 @@ export function FinishedShow({
   const momentList = moments.data ?? [];
   const linesCount = momentList.filter((m) => m.kind === "LINE").length;
   const nonLineMoments = momentList.length - linesCount;
+  // Only what you have: "0 moments · 0 lines" says nothing on the screen that celebrates finishing.
   const metaParts = [
     startedDate ? `Started ${startedDate}` : null,
-    moments.data ? plural(nonLineMoments, "moment") : null,
-    moments.data ? plural(linesCount, "line") : null,
-    plural(series.favorite_characters.length, "character"),
+    nonLineMoments > 0 ? plural(nonLineMoments, "moment") : null,
+    linesCount > 0 ? plural(linesCount, "line") : null,
+    series.favorite_characters.length > 0
+      ? plural(series.favorite_characters.length, "character")
+      : null,
   ].filter(Boolean);
 
   const save = async (withCard = false) => {
