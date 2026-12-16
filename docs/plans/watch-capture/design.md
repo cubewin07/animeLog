@@ -1,22 +1,23 @@
 # Watch Capture: design
 
-Read `README.md` first. The constraints there explain most choices here.
+Read `README.md` first. The constraints there explain most choices here. Model and endpoint names refer to the redesign (#5 → #31 → #33) as it will be in `main`.
 
 ## 1. Architecture
 
 ```
 Extension/ (Chromium MV3, loaded unpacked in Dia)
-├── service worker          hotkey, context snapshot, window/overlay control,
-│                           API client (token), offline queue, recorder control
-├── content: detector       all sites, all frames: finds the playing <video>,
-│                           reports play/pause, reads currentTime, runs site adapters
+├── service worker          hotkey state machine, context snapshot, overlay/window control,
+│                           API client (ClientToken), queue, show resolution, session driver,
+│                           recorder control
+├── content: detector       all sites, all frames: finds the playing <video>, reports
+│                           play / pause / progress, reads currentTime, runs site adapters
 ├── content: overlay        top frame, injected on demand: popover + iframe host
-├── panel.html (React)      mode picker + forms + clip trim; hosted in the overlay
-│                           iframe or in the second-monitor popup window
-├── offscreen.html          tab capture, audio loopback, WebCodecs encoders,
-│                           lookback buffer, clip recording to OPFS, muxer, upload
-└── options.html            API URL + token, display mode, pause, lookback,
-                            clip size ceiling, onboarding (permissions, macOS check)
+├── panel.html (React)      picker, moment forms, "Which show is this?", finish episode,
+│                           clip trim; hosted in the overlay iframe or the second-monitor popup
+├── offscreen.html          tab capture, audio loopback, frame grabs, WebCodecs encoders,
+│                           lookback buffer, clip recording to OPFS, muxer, Cloudinary upload
+└── options.html            API URL + token, display mode, pause, session driving,
+                            lookback, clip size ceiling, onboarding
 ```
 
 ```mermaid
@@ -25,276 +26,260 @@ sequenceDiagram
     participant SW as Service worker
     participant Tab as anikoto tab (detector, all frames)
     participant Panel as Panel (overlay or popup)
-    participant API as Hosted Django /api/moments/
+    participant API as Hosted Django
 
     You->>SW: Command+Shift+1
     SW->>Tab: snapshot? (all frames)
-    Tab-->>SW: url, title, show, episode (top frame), currentTime (player iframe)
-    SW->>SW: captureVisibleTab (pre-capture screenshot)
-    SW->>SW: store snapshot under captureId
-    SW->>Panel: open with captureId (overlay or second monitor)
-    You->>Panel: 2 (Quote), type, Command+Enter
-    Panel->>SW: save(captureId, kind, text, speaker, …)
+    Tab-->>SW: show id, title, episode (top frame), currentTime (player iframe)
+    SW->>SW: grab current frame, resolve show (ExternalId cache)
+    SW->>Panel: open with captureId
+    You->>Panel: 2 (Line), type, P (attach frame), Command+Enter
+    Panel->>SW: save(captureId, kind, text, why, characters, attachFrame)
     SW->>SW: enqueue in IndexedDB
-    SW->>API: POST with Authorization: Token …
-    API-->>SW: 201 (or 200 if client_id already exists)
+    SW->>API: POST /api/moments/ (multipart, Authorization: Token …)
+    API-->>SW: 201, or 200 if client_id already saved
     SW->>Panel: close
     SW->>Tab: restore focus (fullscreen untouched)
 ```
 
 ## 2. Hotkey and the watch tab
 
-- `manifest.json` declares one command, `open-capture`, suggested `Ctrl+Shift+1` (Chromium maps `Ctrl` to `Command` on macOS), `"global": true`. Rebind it on Dia's extension shortcuts page (`chrome://extensions/shortcuts` in Chromium; spike 0.0 finds Dia's equivalent). Do not pick `Command+Shift+3`–`6` (macOS screenshots).
+- `manifest.json` declares one command, `open-capture`, suggested `Ctrl+Shift+1` (Chromium maps `Ctrl` to `Command` on macOS), `"global": true`. Rebind it on Dia's extension shortcuts page (spike 0.0 finds it). Not `Command+Shift+3`–`6`.
 - What the hotkey does depends on state:
 
   | State | Hotkey does |
   |---|---|
   | Nothing open | Opens the panel on the mode picker |
-  | Panel open (picker or form) | Closes it. Unsaved text is kept as a draft and comes back the next time you open the panel on that tab. |
+  | Panel open | Closes it. Unsaved text is kept as a draft and comes back the next time you open the panel on that tab. |
   | Clip recording | Stops the recording and opens the trim view |
 
-- **Which tab?** The active tab of the last-focused window if it has a `<video>`. Otherwise the tab that most recently reported `play`. With a global press while you are clicked into the other monitor, the second rule finds the video.
-- If no video is found, the panel still opens with a plain note form and no timestamp. Capture never fails silently.
+- **Which tab?** The active tab of the last-focused window if it has a `<video>`. Otherwise the tab that most recently reported `play`. A global press while you're clicked into the other monitor still finds the video.
+- No video found: the panel opens anyway, without a timestamp. Capture never fails silently.
 
 ## 3. Context snapshot (taken at press time)
 
 ```ts
 type CaptureSnapshot = {
-  captureId: string;            // UUID, becomes Moment.client_id
+  captureId: string;            // UUID → Moment.client_id
   capturedAt: string;           // ISO time of the key press
   tabId: number; windowId: number;
-  url: string; site: string;    // hostname of the top frame
+  url: string; site: string;
   pageTitle: string;
-  detected: { seriesTitle?: string; seasonNumber?: number; episode?: number; adapter: string };
+  detected: {
+    provider?: "anikoto";       // adapter that matched
+    externalId?: string;        // anikoto's show id from the URL
+    seriesTitle?: string; seasonNumber?: number; episode?: number;
+  };
   video?: { currentTime: number; duration: number; paused: boolean; frameId: number };
-  screenshotKey?: string;       // IndexedDB key of the pre-captured JPEG
-  screenshotLooksBlack?: boolean;
-  match?: MatchCandidate;       // from remembered mapping or /api/moments/match/
+  frameKey?: string;            // IndexedDB key of the grabbed frame (JPEG)
+  frameLooksBlack?: boolean;
+  resolved?: { series: number; season?: number; movie?: number; label: string }; // from ExternalId
 };
 ```
 
-- **Finding the video:** the detector runs in all frames (`all_frames: true`, `match_about_blank: true`). On anikoto the `<video>` is expected inside the embed iframe (another domain), while the show title and episode list are in the top frame. Each frame reports its largest `<video>` with `readyState > 0`. A playing video wins over a paused one, a larger one over a smaller one. The snapshot merges the top frame's page info with the player frame's video info.
-- **Read at press time, never cached.** anikoto-style sites switch episodes without a full page load (the player iframe is swapped). The detector re-reads title and episode on every snapshot.
+- **Finding the video:** the detector runs in all frames (`all_frames: true`, `match_about_blank: true`). On anikoto the `<video>` is expected inside the embed iframe (another domain), and the show title and episode list in the top frame. Each frame reports its largest `<video>` with `readyState > 0`; playing beats paused, larger beats smaller. The snapshot merges the top frame's page info with the player frame's video info.
+- **Read at press time, never cached:** anikoto-style sites switch episodes without a full page load.
 - **Site adapters** (`Extension/src/sites/`):
 
   ```ts
   interface SiteAdapter {
-    id: string;
-    matches(url: URL): boolean;
-    read(doc: Document): { seriesTitle?: string; seasonNumber?: number; episode?: number };
+    provider: string;                          // "anikoto", stored in ExternalId.provider
+    matches(url: URL): boolean;                // hostname pattern: these sites change domains
+    read(doc: Document, url: URL): {
+      externalId?: string;                     // stable show id from the URL path
+      seriesTitle?: string; seasonNumber?: number; episode?: number;
+    };
   }
   ```
 
-  - `anikoto.ts`: written from real saved watch pages (spike 0.4 collects two or three). Reads the show title element and the active item of the episode list. Selectors live in one object so a site redesign is a one-line fix. Matched by hostname pattern, because these sites change domains.
-  - `generic.ts`: JSON-LD `TVEpisode` / `Episode` (`partOfSeries.name`, `partOfSeason.seasonNumber`, `episodeNumber`), then `og:title`, then `document.title` against patterns like `Title - Episode 5`, `Title Ep. 5`, `Title S2E5`.
-- **Screenshot pre-capture:** `chrome.tabs.captureVisibleTab(windowId, { format: "jpeg", quality: 90 })` runs **before** any UI appears, so the panel is never in the frame. It is stored and discarded if you do not pick Screenshot. A few sampled pixels decide `screenshotLooksBlack`. If the recorder is armed, the frame comes from the live video track instead (no rate limit, exact frame). Setting to turn pre-capture off.
-- **Show match:** first the remembered mapping (`chrome.storage.local`, key `site + normalized series title` → `{ type: "season" | "movie", id }`), else `GET /api/moments/match/`. If the server is unreachable, the moment goes to the inbox with the detected text kept.
+  - `anikoto.ts`: written from two or three saved watch pages (spike 0.4). Selectors live in one object, so a site redesign is a one-line fix.
+  - `generic.ts`: JSON-LD `TVEpisode` / `Episode`, then `og:title`, then `document.title` patterns (`Title - Episode 5`, `Title Ep. 5`, `Title S2E5`). No `externalId`, so moments from other sites always ask for the show.
+- **Frame grab:** `chrome.tabs.captureVisibleTab(windowId, { format: "jpeg", quality: 90 })` **before** any UI appears, so the panel is never in it. While the recorder is armed, the frame comes from the live video track instead (exact frame, no rate limit). A few sampled pixels set `frameLooksBlack`. Discarded unless you attach it.
 
-## 4. Display: overlay vs second monitor
+## 4. Recognising the show (`ExternalId`)
+
+1. The adapter gives `provider = "anikoto"` and `externalId` (the show id from the URL).
+2. The service worker looks it up: first a local cache, then `GET /api/external-ids/?provider=anikoto&value=<id>`.
+3. **Known:** the snapshot gets `resolved` (series + season or movie). The panel shows `Frieren · S1 · Ep 5 · 12:34` with a `[change]` link.
+4. **Unknown (first episode of a new show):** the panel shows **"Which show is this?"** above the form. It searches `GET /api/search/?q=<detected title>` (falling back to the part before `:` and then the first two words, because search is `icontains`), shows the matching series, then that series' seasons and movies (`GET /api/series/{id}/`). Your pick is saved with `POST /api/external-ids/`, and every later episode of the show resolves by itself.
+5. **Unknown and offline,** or you skip the question: the moment is saved to the queue with `needs_show`. The toolbar badge shows it; answering "Which show is this?" in the toolbar popup later resolves every queued moment from that show and sends them.
+6. `[change]` re-points the `ExternalId` (for example when anikoto lists two seasons under one page).
+
+## 5. Display: overlay vs second monitor
 
 | | Overlay (same screen) | Second-monitor popup |
 |---|---|---|
-| Host | `popover="manual"` element in the top frame's top layer, inside a closed shadow root, containing `<iframe src="chrome-extension://…/panel.html?capture=…&host=overlay">` | `chrome.windows.create({ type: "popup", url: panel.html?…&host=window, left, top, width: 420, height: 560, focused: true })` |
-| Placement | Bottom-right card, 420 px wide, no backdrop, the video stays clickable | On a display that does not contain the watch window (`chrome.system.display.getInfo()` vs `chrome.windows.get(windowId)` bounds). The last position you dragged it to is remembered per display layout. |
-| Fullscreen | Stays: the popover joins the top layer after the fullscreen element (on anikoto, the player iframe), so it renders above it. | Stays, **if "Displays have separate Spaces" is on**: the popup opens in the other display's current Space. Options page checks the display count and shows a one-time reminder about this macOS setting. |
+| Host | `popover="manual"` element in the top frame's top layer, in a closed shadow root, containing `<iframe src="chrome-extension://…/panel.html?capture=…&host=overlay">` | `chrome.windows.create({ type: "popup", url: panel.html?…&host=window, left, top, width: 420, height: 600, focused: true })` |
+| Placement | Bottom-right card, 420 px wide, no backdrop, the video stays clickable | On a display that doesn't contain the watch window (`chrome.system.display.getInfo()` vs `chrome.windows.get(windowId)`). The position you drag it to is remembered per display layout. |
+| Fullscreen | Stays: the popover joins the top layer after the fullscreen element (on anikoto, the player iframe). | Stays, **if "Displays have separate Spaces" is on**. Onboarding shows this setting once when two displays are attached. |
 | `Esc` | Never used (exits fullscreen) | Allowed, closes the window |
-| After save | Popover removed, focus returned to the previously focused element so player shortcuts work again | Window closes, or stays as a "moment pad" listing this episode's moments (setting). Watch window refocused with `chrome.windows.update(windowId, { focused: true })`. |
-| While a clip records | Panel shrinks to a small REC pill in the corner | The popup shows the REC pill and the live size meter |
-| Reuse | One popover per tab | One popup window, refocused if already open |
+| After save | Popover removed, focus returned to the previously focused element so player shortcuts work again | Window closes, or stays as a "moment pad" listing this episode's moments (setting). Watch window refocused. |
+| While a clip records | Shrinks to a small REC pill | Shows the REC pill and the size meter |
 
-`auto` mode picks second monitor when `getInfo()` returns more than one display, overlay otherwise.
+`auto` = second monitor when more than one display is attached, overlay otherwise. `panel.html` is in `web_accessible_resources` so the overlay can load it.
 
-The panel page is listed in `web_accessible_resources` so the overlay iframe can load it.
-
-## 5. Panel UX
+## 6. Panel UX
 
 Keyboard-first. `Command+Enter` saves everywhere.
 
-**Step 1: picker.** Five large choices with their digit, the detected context underneath:
+**Step 1: picker.** Big choices with their digit, the context underneath:
 
 ```
- Frieren · S1 · Ep 5 · 12:34          [change]
- ┌──────┬───────┬────────┬────────────┬──────┐
- │1 Note│2 Quote│3 Lesson│4 Screenshot│5 Clip│
- └──────┴───────┴────────┴────────────┴──────┘
- Enter = Quote (last used)
+ Frieren · S1 · Ep 5 · 12:34                     [change]
+ ┌─────────┬────────┬─────────────┬────────┐
+ │1 Scene  │2 Line  │3 Character  │4 Clip  │
+ └─────────┴────────┴─────────────┴────────┘
+ Enter = Line (last used)                 A = arm recorder
 ```
 
-- Screenshot is disabled with a hint when the pre-capture looked black. Clip is disabled with "Arm the recorder first" until the recorder is armed for this tab (one click or `A` in the picker arms it, which counts as the invocation from constraint 7).
-- `[change]` opens a small search over your seasons and movies (`/match/?q=`). The choice is remembered for this site and show.
+- Clip is disabled with "Press A to arm the recorder" until the recorder is armed for this tab (`A` counts as the invocation from constraint 7).
+- If the show is unknown, "Which show is this?" (§4) sits above the picker. You can skip it.
 
-**Step 2: form.**
+**Step 2: form**, matching the redesign's moment cards:
 
-- Note, Lesson: one textarea, autofocused.
-- Quote: the line, then an optional speaker (suggestions from `FavoriteCharacter` names of the matched series).
-- Screenshot: thumbnail + caption.
-- Every text mode: the timestamp with `−5s` / `+5s` nudges (you usually press after the line ended), and a "Mark ep 5 watched" checkbox when the episode is ahead of the season's progress (off by default).
-- × closes; the hotkey closes. Saving shows "Saved" or "Saved offline, will sync" for a second, then closes.
+| Field | Scene | Line | Character |
+|---|---|---|---|
+| `text` (required) | What happens | The line | What they did |
+| `characters` | — | Who said it | Who it's about |
+| `why` | Why it matters (optional) | same | same |
+| Picture | `P` attaches the grabbed frame (thumbnail shown); disabled with a hint if it looked black | same | same |
+| Timestamp | `−5s` / `+5s` nudges (you usually press after the moment) | same | same |
+
+- Characters: type-ahead over the series' `FavoriteCharacter` names; a new name is sent in `character_names` and the redesign creates the character.
+- × or the hotkey closes. Saving shows "Saved" or "Saved offline, will sync" for a second.
 
 **Clip flow (no default length).**
 
-1. Pick `5`. Recording starts at once, anchored at your key press. The panel collapses to a pill: `● REC 0:42 · 18 MB · ⌘⇧1 to stop`. The video keeps playing.
-2. Press the hotkey (or click Stop) whenever you want it to end. If the size reaches the ceiling from options, it stops by itself and says why.
-3. **Trim view:** a preview with a timeline from the oldest lookback second to the stop. The start handle sits at your key press; drag it left to include the lead-up (up to the lookback you configured), or right to cut. The end handle trims the tail. `←` / `→` nudge the focused handle by 1 s.
-4. Caption, timestamp and target as in other modes, then `Command+Enter`. The trimmed clip is muxed, queued and uploaded in the background; the panel closes immediately.
+1. Pick `4`. Recording starts at once, anchored at your key press. The panel collapses to `● REC 0:42 · 18 MB · ⌘⇧1 to stop`. The video keeps playing.
+2. Press the hotkey (or Stop) whenever you want. At the size ceiling from options it stops by itself and says why.
+3. **Trim view:** a preview with a timeline from the oldest lookback second to the stop. The start handle sits at your key press; drag it left into the lookback or right to cut. The end handle trims the tail. `←` / `→` nudge the focused handle by 1 s.
+4. Pick Scene / Line / Character and fill the form as above (text is required by `Moment`). `Command+Enter` saves; muxing and upload continue in the background.
 
-Visual direction follows `Frontend/design.md` (paper, notes, stills) at panel scale. Respect `prefers-reduced-motion`. Every control has a label and visible focus.
+**Finish episode** (when session driving is on, §7): at 85% of the duration or when the adapter sees the credits/next-episode marker, a small "Finish episode 5?" pill appears (overlay corner or popup). Pressing the hotkey while it shows opens score 1–10 and one thought, then `Command+Enter`.
 
-## 6. Recorder (clips)
+Visual direction: the redesign's tokens (`design/tokens.css` from #31/#33) at panel scale, light and dark following the system. Respect `prefers-reduced-motion`. Every control has a label and visible focus.
+
+## 7. Driving the watch session (`/api/sessions/`)
+
+| Video event (resolved season or movie) | Call |
+|---|---|
+| First `play` of an episode with no open session | `POST /api/sessions/` `{season, episode_number}` or `{movie}`, `source: "EXTENSION"`, `client_id` = tab + show + episode + date |
+| `pause` (held for 3 s, so seeking doesn't flap) | `POST /api/sessions/{id}/pause/` |
+| `play` again | `POST /api/sessions/{id}/resume/` |
+| You confirm *Finish episode* | `POST /api/sessions/{id}/finish/` `{episode_score?, thought?, advance_progress: true}` |
+| Tab closed or another episode loaded without finishing | Pause; the session stays open in AnimeLog for you to finish or discard there |
+| `409` with `open_session` (another show is open) | Panel pill: "Another episode is running in AnimeLog: *Show · Ep N*. Finish it / Discard it / Leave it" |
+
+- The episode clock in AnimeLog counts wall time while running; the moment timestamps come from `video.currentTime`, which is exact.
+- Unknown show: no session until you answer "Which show is this?".
+- Setting: off / start only / start + finish prompt (default).
+
+## 8. Recorder (clips)
 
 Runs in the offscreen document (`chrome.offscreen.createDocument`, reason `USER_MEDIA`).
 
-1. **Arm:** from the picker (`A`), the toolbar popup, or automatically on the first hotkey press on a tab (setting). The service worker calls `chrome.tabCapture.getMediaStreamId({ targetTabId })` and passes the id to the offscreen document. Badge shows `REC` while armed.
+1. **Arm:** `A` in the picker, the toolbar popup, or automatically on the first hotkey press on a tab (setting). The service worker calls `chrome.tabCapture.getMediaStreamId({ targetTabId })` and passes the id to the offscreen document. Badge `REC` while armed.
 2. **Capture:** `getUserMedia({ audio: { mandatory: { chromeMediaSource: "tab", chromeMediaSourceId } }, video: { mandatory: { chromeMediaSource: "tab", chromeMediaSourceId, maxWidth: 1280, maxHeight: 720, maxFrameRate: 30 } } })`.
-3. **Audio loopback:** `new AudioContext()` → `createMediaStreamSource(stream)` → `destination`, otherwise the tab goes silent.
-4. **Encode:** `MediaStreamTrackProcessor` on each track → `VideoEncoder` (VP9, about 2 Mbps, forced keyframe every 1 s so trims snap within a second) and `AudioEncoder` (Opus, 128 kbps). Configs are checked with `isConfigSupported` and fall back to VP8.
-5. **Lookback (armed, not clipping):** keep encoded chunks for the configured lookback (options, 2 minutes suggested; about 15 MB per minute) in memory and evict older ones.
-6. **Clip recording:** when a clip starts, stop evicting. The lookback chunks plus every new chunk are appended to a file in the **origin private file system (OPFS)**, so a long clip does not live in memory. A running byte count drives the size meter and the ceiling.
-7. **Stop and trim:** the trim view reads chunk timestamps (an index kept next to the OPFS file). On save, take video chunks from the keyframe at or before the trim start to the trim end, the matching audio chunks, rebase timestamps to 0, and mux to **WebM** with `mediabunny` straight into another OPFS file.
-8. **Upload:** see §7. Runtime messaging cannot carry Blobs, so the panel, service worker and offscreen document pass OPFS file names and IndexedDB keys, never the bytes.
-9. **Disarm:** toggle off, tab closed, or no `play` for 10 minutes. If capture stops when the player iframe is swapped for the next episode (spike 0.4 checks), the next hotkey press re-arms silently.
+3. **Audio loopback:** `AudioContext` → `createMediaStreamSource(stream)` → `destination`, otherwise the tab goes silent.
+4. **Encode:** `MediaStreamTrackProcessor` → `VideoEncoder` (VP9, about 2 Mbps, keyframe every 1 s so trims snap within a second) and `AudioEncoder` (Opus, 128 kbps); `isConfigSupported` checks, VP8 fallback.
+5. **Lookback (armed, not clipping):** encoded chunks for the configured lookback (2 minutes suggested, about 15 MB per minute) in memory, older ones evicted.
+6. **Clip recording:** stop evicting; append the lookback and every new chunk to an **OPFS** file with a timestamp index, so long clips don't live in memory. A byte count drives the size meter and the ceiling.
+7. **Trim and mux:** video from the keyframe at or before the trim start to the trim end, matching audio, timestamps rebased to 0, muxed to **WebM** with `mediabunny` into another OPFS file.
+8. **Disarm:** toggle off, tab closed, or no `play` for 10 minutes. If capture stops when the player iframe is swapped for the next episode (spike 0.4), the next hotkey press re-arms.
 
-Fallback if steps 4–7 fail spike 0.5: `MediaRecorder` from key press to stop. No lookback, but no fixed length either.
+Runtime messaging can't carry Blobs: the panel, service worker and offscreen document pass OPFS file names and IndexedDB keys. Fallback if steps 4–7 fail spike 0.5: `MediaRecorder` from key press to stop, without lookback.
 
-## 7. Saving, uploading, syncing
+## 9. Backend additions (on top of the redesign)
 
-- Every save goes to an IndexedDB store `pending` first: `{ captureId, payload, screenshotKey?, clipFile?, clipPublicId?, attempts, lastError }`.
-- **Screenshot:** sent with the moment as multipart (`screenshot_file`), small enough for any host.
-- **Clip, direct to Cloudinary:**
-  1. `POST /api/moments/clip-upload/` → Django returns `{ cloud_name, api_key, timestamp, signature, folder, public_id }`, signed for one upload into `anime_log/clips/`, valid for a few minutes.
-  2. The offscreen document uploads the WebM to `https://api.cloudinary.com/v1_1/<cloud>/video/upload` in 20 MB chunks (`X-Unique-Upload-Id` + `Content-Range`), so a dropped connection resumes from the last chunk.
-  3. The moment is created with `clip_public_id`, `clip_bytes` and `clip_duration_seconds`.
-- The service worker sends immediately, then retries on a `chrome.alarms` timer (1 minute) and on browser startup. A sleeping host just means the first try fails and the retry succeeds.
-- `client_id` makes retries safe (`200` with the existing moment if the id is already stored).
-- A `401` (token missing or revoked) stops retries and shows "Check your token in options" on the badge popup.
-- The toolbar badge shows the number of unsynced moments. The toolbar popup lists them with "Retry now" and the last error.
+Everything else the extension needs already exists in the redesign: `/api/moments/` (idempotent on `client_id`, `character_names`, `image_ids`, `source`, `source_meta`), `/api/sessions/` (start, current, pause, resume, finish), `/api/search/`, `/api/series/{id}/`.
+
+### `ClientToken` (auth)
+
+| Field | Notes |
+|---|---|
+| `name` | "Dia extension", "MCP", … |
+| `key_hash` | SHA-256 of the token; the token itself is shown once at creation |
+| `prefix` | First 8 characters, to recognise it in a list |
+| `scopes` | JSON list, e.g. `["moments:write", "sessions:write", "external-ids:write", "read"]` |
+| `created_at`, `last_used_at`, `revoked_at` | |
+
+- `ClientTokenAuthentication` (DRF) reads `Authorization: Token <key>`, hashes it, rejects revoked tokens, updates `last_used_at` (at most once a minute).
+- A `HasScope` permission checks the scope per view; session users (the SPA, the admin) pass all scopes.
+- Settings: `DEFAULT_AUTHENTICATION_CLASSES` = `ClientTokenAuthentication` + `SessionAuthentication` (replaces `BasicAuthentication`); default permission from `API_REQUIRE_AUTH` (true when hosted; false locally until the SPA can log in).
+- `python manage.py create_client_token "Dia extension" --scopes …` prints the token once. The SPA's Settings can list, create and revoke tokens later (Phase 3).
+- The MCP endpoint is behind the same check once hosted.
+
+### `ExternalId`
+
+| Field | Notes |
+|---|---|
+| `provider` | `anikoto`, `myanimelist`, … |
+| `value` | The provider's id (anikoto: show id from the URL) |
+| `series` | Required |
+| `season` / `movie` | Optional, must belong to `series` |
+| `created_at` | |
+
+Unique on (`provider`, `value`). The redesign planned it to also replace the `mal_id` columns (its issue #6); that migration is separate and not needed here.
+
+`GET /api/external-ids/?provider=&value=` (lookup), `POST /api/external-ids/`, `PATCH`/`DELETE /api/external-ids/{id}/`.
+
+### `Moment` additions
+
+- **`image_files`** (write-only, multipart): uploaded files become `Image`s (Cloudinary, folder `Moments`) and are appended after `image_ids`, in the same request. Idempotency is unchanged: a repeated `client_id` returns the existing moment without uploading again.
+- **Clip fields:** `clip_public_id` (Cloudinary video under `anime_log/clips/`), `clip_bytes`, `clip_duration_seconds`; read-only `clip_url` in the serializer. `Moment.delete()` destroys the Cloudinary video. `clean()` checks the folder prefix.
+- **`POST /api/moments/clip-upload/`**: a signed, short-lived Cloudinary upload for `anime_log/clips/` (`cloudinary.utils.api_sign_request`). The API secret never leaves Django.
+
+### Example capture
+
+```http
+POST /api/moments/
+Authorization: Token ••••••
+Content-Type: multipart/form-data
+
+kind=LINE
+series=12
+season=31
+episode_number=5
+timestamp_seconds=754
+text=It's the small things that make a journey.
+character_names=Himmel
+why=Why I keep going back to slow shows.
+source=EXTENSION
+client_id=6f1c…
+source_meta={"provider":"anikoto","url":"https://…","page_title":"…","detected_title":"Frieren","detected_episode":5,"adapter":"anikoto"}
+image_files=<frame.jpg>
+```
+
+## 10. Saving, uploading, syncing
+
+- Every save goes to an IndexedDB store `pending` first: `{ captureId, payload, frameKey?, clipFile?, clipPublicId?, needsShow, attempts, lastError }`.
+- **Clip upload:** `POST /api/moments/clip-upload/` → upload the WebM to `https://api.cloudinary.com/v1_1/<cloud>/video/upload` in 20 MB chunks (`X-Unique-Upload-Id` + `Content-Range`, so a dropped connection resumes) → create the moment with `clip_public_id`.
+- Sent at once, then retried every minute (`chrome.alarms`) and on browser startup. A sleeping host just means the first try fails.
+- `401` (missing or revoked token) stops retries and shows "Check your token in options". `needs_show` items wait for "Which show is this?".
+- The toolbar badge counts unsynced items; the popup lists them with "Retry now" and the last error.
 - Local files (IndexedDB blobs, OPFS clips) are deleted once the server confirms.
 
-## 8. Data model (`Backend/animeLog/models.py`)
+## 11. SPA additions (in the redesign's new app)
 
-```python
-class MomentKind(models.TextChoices):
-    NOTE = "NOTE", "Note"
-    QUOTE = "QUOTE", "Quote"
-    LESSON = "LESSON", "Lesson"
+- **Moment cards:** a clip player when `clip_url` is set; a small "from anikoto · 12:34" line from `source_meta`.
+- **Settings → Connected apps:** list, create (token shown once) and revoke `ClientToken`s.
+- **Show page → Linked sites:** the `ExternalId`s pointing at this show, with unlink.
+- **Login** if the hosted API requires auth (remaining question 2 in `README.md`).
 
+Nothing else: watching, sessions, moments, characters and gallery already show extension captures because they're ordinary moments and sessions.
 
-class Moment(models.Model):
-    # what you saved
-    kind = models.CharField(max_length=10, choices=MomentKind.choices, default=MomentKind.NOTE)
-    text = models.TextField(blank=True)
-    speaker = models.CharField(max_length=100, blank=True)  # quotes
-    screenshot = models.ForeignKey(Image, on_delete=models.SET_NULL, null=True, blank=True, related_name="moments")
-    clip_public_id = models.CharField(max_length=255, blank=True)  # Cloudinary video, under anime_log/clips/
-    clip_bytes = models.PositiveBigIntegerField(null=True, blank=True)
-    clip_duration_seconds = models.PositiveIntegerField(null=True, blank=True)
-
-    # where and when it was captured
-    client_id = models.UUIDField(unique=True, null=True, blank=True)  # idempotency key
-    captured_at = models.DateTimeField(default=timezone.now)          # key press time, from the client
-    video_time_seconds = models.PositiveIntegerField(null=True, blank=True)
-    source_url = models.URLField(max_length=2000, blank=True)
-    source_site = models.CharField(max_length=255, blank=True)
-    page_title = models.CharField(max_length=500, blank=True)
-    detected_title = models.CharField(max_length=255, blank=True)
-    detected_episode = models.PositiveIntegerField(null=True, blank=True)
-
-    # where it belongs (no season and no movie = inbox)
-    season = models.ForeignKey(AnimeSeason, on_delete=models.CASCADE, null=True, blank=True, related_name="moments")
-    episode_number = models.PositiveIntegerField(null=True, blank=True, validators=[MinValueValidator(1)])
-    movie = models.ForeignKey(AnimeMovie, on_delete=models.CASCADE, null=True, blank=True, related_name="moments")
-    episode_note = models.ForeignKey(EpisodeNote, on_delete=models.SET_NULL, null=True, blank=True, related_name="moments")  # set by fold
-
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["-captured_at", "-id"]
-        indexes = [models.Index(fields=["season", "episode_number"])]
-        constraints = [
-            # not filed to both a season and a movie
-            # episode_number only with a season
-            # episode_number >= 1
-        ]
-
-    @property
-    def is_filed(self) -> bool: ...
-
-    @property
-    def clip_url(self) -> str: ...  # cloudinary.CloudinaryVideo(public_id).build_url(format="webm")
-```
-
-Rules:
-
-- `clean()`: at least one of `text`, `screenshot`, `clip_public_id`. `episode_number` ≤ `season.total_episodes` when the total is known (same rule as `EpisodeNote`). `clip_public_id` must start with `anime_log/clips/`. The serializer mirrors all three.
-- `delete()` destroys the Cloudinary video (`cloudinary.uploader.destroy(public_id, resource_type="video")`), the way `Image.delete()` removes its file.
-- `CASCADE` on season and movie matches `EpisodeNote`: deleting a release deletes its memories.
-- Kept on the API, never hidden: `text` is the journal, like `notes` and `why`.
-- Admin: list with kind, text excerpt, target, captured time; filters for kind, filed/inbox, site.
-
-## 9. API contract (`/api/`)
-
-DRF default JSON, no envelope, as `AGENTS.md` requires. Every request carries `Authorization: Token <key>` (§10).
-
-| Method and path | What |
-|---|---|
-| `GET /api/moments/` | List. Filters: `status=inbox\|filed`, `season`, `episode`, `movie`, `kind`, `site`. Page-number pagination. `select_related` season → series, movie → series, screenshot. |
-| `POST /api/moments/` | Create. JSON, or multipart when sending `screenshot_file`. A screenshot file becomes an `Image` in folder `Moments`. Clips arrive as `clip_public_id` (already uploaded). If `client_id` already exists, returns `200` with that moment instead of `201`. |
-| `GET/PATCH/DELETE /api/moments/{id}/` | Read, edit text/speaker/kind/timestamp, delete (removes the screenshot image and the Cloudinary clip). |
-| `POST /api/moments/clip-upload/` | Returns a signed, single-use Cloudinary upload for `anime_log/clips/` (`cloudinary.utils.api_sign_request`). The API secret never leaves Django. |
-| `POST /api/moments/{id}/file/` | Body `{ "season": 3, "episode_number": 5 }`, `{ "movie": 2 }`, or `{}` to send it back to the inbox. Optional `"mark_progress": true` bumps `season.progress` through the existing progress rule. |
-| `POST /api/moments/{id}/fold/` | Appends the moment to the episode's `EpisodeNote` (creates it if missing), formatted like `[12:34] “line” — Speaker`, and sets `episode_note`. Only for moments filed to a season episode. |
-| `GET /api/moments/match/?title=&episode=&season_number=&q=` | Candidates `[{ "type": "season" \| "movie", "id", "series_title", "title", "season_number", "status", "score" }]`, best first. Matches title, Japanese and romaji titles of series and seasons. `WATCHING` releases rank first. `q` is free text for the panel's `[change]` search. |
-| `GET /api/stats/` | Adds `moments_inbox` (count) for the SPA's navigation badge. |
-
-Serializer output (read):
-
-```json
-{
-  "id": 41,
-  "kind": "QUOTE",
-  "text": "It's the small things that make a journey.",
-  "speaker": "Himmel",
-  "screenshot": { "id": 90, "url": "https://…" },
-  "clip_url": "https://res.cloudinary.com/…/anime_log/clips/….webm",
-  "clip_duration_seconds": 47,
-  "captured_at": "2026-12-16T20:14:03Z",
-  "video_time_seconds": 754,
-  "source_url": "https://…",
-  "source_site": "anikoto…",
-  "detected_title": "Frieren",
-  "detected_episode": 5,
-  "season": 3,
-  "episode_number": 5,
-  "movie": null,
-  "episode_note": null,
-  "target_title": "Frieren — Season 1 · Ep 5",
-  "is_filed": true
-}
-```
-
-Matching logic lives in `Backend/animeLog/services/title_match.py` (normalisation: casefold, strip punctuation, "(Dub)" / "(Sub)" markers and "season N" / "Nth season" suffixes, then `difflib` ratio). It is a service, not view code (fat models, thin views).
-
-## 10. Auth for the hosted backend
-
-- Add `rest_framework.authtoken` to `INSTALLED_APPS` and `TokenAuthentication` to `DEFAULT_AUTHENTICATION_CLASSES` (keep `SessionAuthentication` for the admin and the browsable API).
-- Default permission becomes `IsAuthenticated` for the **whole** API, not only moments: once hosted, every endpoint is public otherwise.
-- One token for your user, created with `python manage.py drf_create_token <username>` and pasted into the extension's options. Rotating it = delete and recreate the token.
-- `POST /api/auth/token/` (DRF `obtain_auth_token`) lets the SPA log in with username and password and get the same kind of token.
-- The SPA sends the token on every call from `src/api/client.ts` and shows a login screen on `401`. Until that ships, keep `AllowAny` locally through an environment setting, so the local SPA keeps working while the hosted one is locked.
-- `ALLOWED_HOSTS`, `DEBUG=False`, a real `SECRET_KEY` and HTTPS belong to the deployment work. They are prerequisites, not part of this feature.
-
-## 11. Extension permissions
+## 12. Extension permissions
 
 | Permission | Why |
 |---|---|
-| `commands` | The hotkey (declared under `commands`) |
-| `storage`, `unlimitedStorage` | Settings, token, remembered mappings, IndexedDB queue, OPFS clips |
+| `commands` | The hotkey |
+| `storage`, `unlimitedStorage` | Settings, token, `ExternalId` cache, IndexedDB queue, OPFS clips |
 | `scripting` | Register the detector, inject the overlay |
-| `activeTab` | Screenshot and capture on the tab you invoke the extension on |
+| `activeTab` | Frame grab and capture on the tab you invoke the extension on |
 | `tabCapture`, `offscreen` | Recorder |
 | `system.display` | Find the other monitor |
 | `alarms` | Sync retries |
 | `host_permissions`: `https://api.cloudinary.com/*` | Direct clip upload |
-| `optional_host_permissions`: `https://*/*`, `http://localhost/*`, `http://127.0.0.1/*` | Granted once during onboarding: the detector must run inside anikoto's player iframe, whose domain changes (D14). The same grant covers your hosted API URL and local development. |
+| `optional_host_permissions`: `https://*/*`, `http://localhost/*`, `http://127.0.0.1/*` | Granted once during onboarding: the detector must run in anikoto's changing player iframe (D14). Also covers your hosted API and local development. |
 
 Nothing leaves your machine except calls to your own Django server and uploads to your own Cloudinary account.
