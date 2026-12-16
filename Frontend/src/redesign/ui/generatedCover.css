@@ -1,6 +1,8 @@
 /* Generated cover: show's cover-bg, vertical Japanese title or English fallback, soft shade (DESIGN §3). */
 
 .gen-cover {
+  /* The title is sized to the cover's own width (cqw), so it fits on a phone card and on the finale. */
+  container-type: inline-size;
   position: relative;
   display: block;
   aspect-ratio: var(--ratio-cover);
@@ -19,6 +21,8 @@
 .gen-cover-jp {
   position: absolute;
   max-height: calc(100% - 20px);
+  /* A long title adds columns to the left: clip them inside the cover, never past its edge. */
+  max-width: calc(100% - 24px);
   overflow: hidden;
   writing-mode: vertical-rl;
   font-family: var(--font-display);
@@ -41,7 +45,7 @@
 .gen-cover.is-finale .gen-cover-jp {
   top: 24px;
   right: 22px;
-  font-size: 40px;
+  font-size: clamp(24px, 13cqw, 40px);
   letter-spacing: 0.1em;
 }
 
@@ -50,10 +54,6 @@
   right: 18px;
   bottom: 18px;
   font-size: 18px;
-}
-
-.gen-cover.is-hero {
-  container-type: inline-size;
 }
 
 /* The hero cover shrinks to 140px on a phone: the title shrinks with it to stay one column. */
@@ -74,7 +74,7 @@
 .gen-cover.is-watching .gen-cover-jp {
   top: 18px;
   right: 16px;
-  font-size: 26px;
+  font-size: clamp(15px, 20cqw, 26px);
   letter-spacing: 0.08em;
 }
 
@@ -89,7 +89,7 @@
 .gen-cover.is-wall .gen-cover-jp {
   top: 14px;
   right: 12px;
-  font-size: 22px;
+  font-size: clamp(15px, 11cqw, 22px);
   letter-spacing: 0.06em;
 }
 
@@ -100,7 +100,6 @@
   font-size: 14px;
 }
 
-.gen-cover.is-compact,
 .gen-portrait {
   container-type: inline-size;
 }

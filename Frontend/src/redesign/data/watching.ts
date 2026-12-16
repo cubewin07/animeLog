@@ -121,7 +121,9 @@ export function releasesByStatus(seriesList: readonly Series[], status: string):
  * (e.g. "Frieren: Season 2" -> "Season 2") and returning null when a series has only one release.
  */
 export function releaseSubtitle(release: Release): string | null {
-  if (release.series.seasons.length + release.series.movies.length <= 1) return null;
+  // A show's only release needs no name, unless it's a later season ("Season 2" says where you are).
+  const only = release.series.seasons.length + release.series.movies.length <= 1;
+  if (only && !(release.type === 'season' && (release.season.season_number ?? 1) > 1)) return null;
   const own = releaseOf(release).title.trim();
   const seriesTitle = release.series.title.trim();
   if (!own || own.toLowerCase() === seriesTitle.toLowerCase()) return null;

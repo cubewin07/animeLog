@@ -1,6 +1,7 @@
 /* Post-log inline bar for scoring, one thought, adding a moment, and Undo. */
 
 .logged-bar {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -12,6 +13,9 @@
 }
 
 .logged-bar-title {
+  flex: 1 0 100%;
+  /* Room for the × in the corner. */
+  padding-inline-end: var(--target);
   font-size: var(--text-md);
 }
 
@@ -118,6 +122,7 @@
 }
 
 .logged-bar-undo {
+  margin-inline-start: auto;
   height: 40px;
   padding: 0 var(--space-3);
   border: 0;
@@ -129,6 +134,10 @@
 }
 
 .logged-bar-dismiss {
+  /* Last in the tab order, drawn in the top-right corner. */
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
   min-width: var(--target);
   min-height: var(--target);
   padding: 0;

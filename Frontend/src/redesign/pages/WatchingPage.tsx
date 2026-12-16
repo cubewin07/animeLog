@@ -251,20 +251,24 @@ function ContinueCard({
           </div>
         </footer>
       </TintedHero>
-      {logged && (
-        <EpisodeLoggedBar
-          key={logged.id}
-          session={logged}
-          onUndone={onUndone}
-          onDismiss={onDismissBar}
-          onAddMoment={onAddMoment}
-        />
-      )}
-      {conflict && (
-        <p role="alert" className="cw-conflict">
-          {conflict.message}{" "}
-          <Link to={`/watch/${conflict.sessionId}`}>Open session</Link>
-        </p>
+      {(logged || conflict) && (
+        <div className="cw-after">
+          {logged && (
+            <EpisodeLoggedBar
+              key={logged.id}
+              session={logged}
+              onUndone={onUndone}
+              onDismiss={onDismissBar}
+              onAddMoment={onAddMoment}
+            />
+          )}
+          {conflict && (
+            <p role="alert" className="cw-conflict">
+              {conflict.message}{" "}
+              <Link to={`/watch/${conflict.sessionId}`}>Open session</Link>
+            </p>
+          )}
+        </div>
       )}
     </div>
   );

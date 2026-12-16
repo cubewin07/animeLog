@@ -388,4 +388,9 @@ describe('releaseSubtitle', () => {
     expect(releaseSubtitle({ type: 'season', series: multi, season: multi.seasons[0] })).toBe('Real World');
     expect(releaseSubtitle({ type: 'season', series: multi, season: multi.seasons[1] })).toBe('Season 2');
   });
+
+  it('names a later season even when it is the only one logged', () => {
+    const later = makeSeries(3, 'Vinland Saga', [makeSeason({ id: 4, title: 'Season 2', season_number: 2 })]);
+    expect(releaseSubtitle({ type: 'season', series: later, season: later.seasons[0] })).toBe('Season 2');
+  });
 });
