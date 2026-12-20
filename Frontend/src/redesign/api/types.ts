@@ -36,7 +36,12 @@ export interface Moment {
   images: ImageRef[];
   rank: number | null;
   source: string;
+  source_meta?: Record<string, unknown>;
   client_id: string | null;
+  clip_public_id?: string;
+  clip_bytes?: number | null;
+  clip_duration_seconds?: number | null;
+  clip_url?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -94,6 +99,34 @@ export interface AmendedSession extends WatchSession {
 export interface UnloggedRelease {
   release_progress: number;
   release_status: string;
+}
+
+export interface ClientToken {
+  id: number;
+  name: string;
+  prefix: string;
+  scopes: string[];
+  is_active: boolean;
+  created_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+}
+
+export interface CreatedClientToken extends ClientToken {
+  token: string;
+}
+
+export interface ExternalId {
+  id: number;
+  provider: string;
+  value: string;
+  series: number;
+  series_title: string;
+  season: number | null;
+  season_title: string | null;
+  movie: number | null;
+  movie_title: string | null;
+  created_at: string;
 }
 
 export type RankKind = 'ANIME' | 'SCENE' | 'LINE' | 'CHARACTER_MOMENT' | 'CHARACTER';
