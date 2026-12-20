@@ -1,12 +1,15 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api/endpoints';
+import { api, paths } from '../api/endpoints';
 import { describeError } from '../api/http';
+import type { ClientToken, CreatedClientToken } from '../api/types';
 import { backupFileName, importSummary } from '../data/backup';
 import { useShowProgress } from '../data/progressPref';
 import { invalidate } from '../data/store';
+import { useApi } from '../data/useApi';
 import { ThemeSwitch } from '../shell/ThemeSwitch';
-import { ToggleSwitch } from '../ui/Toggle';
+import { Async } from '../ui/states';
+import { Checkbox, ToggleSwitch } from '../ui/Toggle';
 import './settings.css';
 
 function download(name: string, text: string, type: string) {
@@ -19,6 +22,162 @@ function download(name: string, text: string, type: string) {
 }
 
 type Note = { tone: 'ok' | 'error'; text: string } | null;
+
+const ALL_SCOPES = [
+  { id: 'read', label: 'Read library' },
+  { id: 'moments:write', label: 'Save moments' },
+  { id: 'sessions:write', label: 'Track watch sessions' },
+  { id: 'external-ids:write', label: 'Link streaming IDs' },
+  { id: 'mcp', label: 'MCP access' },
+] as const;
+
+const DEFAULT_SCOPES = ['read', 'moments:write', 'sessions:write', 'external-ids:write'];
+
+function ConnectedAppsSection() {
+  const tokens = useApi<ClientToken[]>(paths.clientTokens());
+  const [name, setName] = useState('');
+  const [scopes, setScopes] = useState<string[]>(DEFAULT_SCOPES);
+  const [created, setCreated] = useState<CreatedClientToken | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const toggleScope = (scope: string, checked: boolean) => {
+    setScopes((prev) => (checked ? (prev.includes(scope) ? prev : [...prev, scope]) : prev.filter((s) => s !== scope)));
+  };
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || busy || scopes.length === 0) return;
+    setBusy(true);
+    setError(null);
+    setCreated(null);
+    setCopied(false);
+    try {
+      const next = await api.clientTokens.create({ name: name.trim(), scopes });
+      setCreated(next);
+      setName('');
+      await invalidate(paths.clientTokens());
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRevoke = async (token: ClientToken) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.clientTokens.revoke(token.id);
+      await invalidate(paths.clientTokens());
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCopy = async () => {
+    if (!created) return;
+    try {
+      await navigator.clipboard.writeText(created.token);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <section>
+      <h2>Connected apps</h2>
+      <p className="dim">
+        Personal scoped tokens for the watch-capture browser extension or MCP clients. Each token is shown once when
+        created.
+      </p>
+
+      <form className="token-form" onSubmit={(e) => void handleCreate(e)}>
+        <div className="token-form-row">
+          <label className="visually-hidden" htmlFor="token-name">
+            Token name
+          </label>
+          <input
+            id="token-name"
+            className="input"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Dia extension"
+            disabled={busy}
+          />
+          <button type="submit" className="btn btn-primary" disabled={busy || !name.trim() || scopes.length === 0}>
+            {busy ? 'Creating…' : 'Create token'}
+          </button>
+        </div>
+
+        <fieldset className="token-scopes">
+          <legend className="visually-hidden">Token scopes</legend>
+          {ALL_SCOPES.map((s) => (
+            <Checkbox
+              key={s.id}
+              className="token-scope-chip"
+              checked={scopes.includes(s.id)}
+              onChange={(checked) => toggleScope(s.id, checked)}
+              label={s.label}
+              disabled={busy}
+            />
+          ))}
+        </fieldset>
+      </form>
+
+      {created && (
+        <div className="token-reveal" role="status">
+          <p>
+            <strong>Copy this token now</strong> — it won’t be shown again:
+          </p>
+          <div className="token-reveal-row">
+            <code>{created.token}</code>
+            <button type="button" className="btn" onClick={() => void handleCopy()}>
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <Async
+        resource={tokens}
+        isEmpty={(list) => list.length === 0}
+        empty="No connected app tokens yet."
+      >
+        {(list) => (
+          <ul className="token-list">
+            {list.map((token) => (
+              <li key={token.id} className={`token-row${token.is_active ? '' : ' is-revoked'}`}>
+                <div className="token-info">
+                  <strong>{token.name}</strong>
+                  <span className="dim token-meta">
+                    <code>{token.prefix}…</code> · {token.scopes.join(', ') || 'no scopes'}
+                    {token.revoked_at ? ' · Revoked' : ''}
+                  </span>
+                </div>
+                {token.is_active && (
+                  <button type="button" className="btn" disabled={busy} onClick={() => void handleRevoke(token)}>
+                    Revoke<span className="visually-hidden"> {token.name}</span>
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Async>
+    </section>
+  );
+}
 
 /** Settings: the theme, and a backup you can download and bring back. */
 export function SettingsPage() {
@@ -98,6 +257,8 @@ export function SettingsPage() {
           Find art
         </Link>
       </section>
+
+      <ConnectedAppsSection />
 
       <section>
         <h2>Backup</h2>

@@ -3,12 +3,13 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, paths } from "../../api/endpoints";
 import { describeError } from "../../api/http";
-import type { Gallery, Moment, Rewatch, Series } from "../../api/types";
+import type { ExternalId, Gallery, Moment, Rewatch, Series } from "../../api/types";
 import { releaseOf, type Release } from "../../data/library";
 import { formatWatchDate, originalForRewatch } from "../../data/rewatches";
 import { withReleaseParam } from "../../data/showReleases";
 import { invalidate } from "../../data/store";
 import { useApi } from "../../data/useApi";
+import { useDeletedToast } from "../../data/useUndo";
 import { AddImagesTile } from "../../gallery/AddImagesTile";
 import { useGalleryViewer } from "../../gallery/useGalleryViewer";
 import { useUpload } from "../../gallery/useUpload";
@@ -376,6 +377,7 @@ export function ShowOverview({
       <RewatchPreview series={series} selected={selected} />
       <GalleryPreview series={series} />
       <ShowReleases series={series} />
+      <LinkedSites series={series} />
       {season && openEpisode !== null && (
         <EpisodeDialog
           series={series}
@@ -387,5 +389,70 @@ export function ShowOverview({
       )}
       {opener.element}
     </>
+  );
+}
+
+function LinkedSites({ series }: { series: Series }) {
+  const links = useApi<ExternalId[]>(paths.externalIds(series.id));
+  const toast = useToast();
+  const notifyDeleted = useDeletedToast();
+  const [busyId, setBusyId] = useState<number | null>(null);
+
+  if (links.error) {
+    return (
+      <section>
+        <h2>Linked sites</h2>
+        <p className="field-error" role="alert">
+          {links.error}
+        </p>
+      </section>
+    );
+  }
+
+  if (!links.data || links.data.length === 0) return null;
+
+  const unlink = async (item: ExternalId) => {
+    setBusyId(item.id);
+    try {
+      const { undo } = await api.externalIds.remove(item.id);
+      await invalidate(paths.externalIds(series.id));
+      notifyDeleted({
+        text: `Unlinked ${item.provider} (${item.value})`,
+        token: undo,
+        back: `${item.provider} link is back`,
+      });
+    } catch (error) {
+      toast(describeError(error));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <section>
+      <h2>Linked sites</h2>
+      <ul className="linked-sites">
+        {links.data.map((item) => (
+          <li key={item.id} className="linked-site-row">
+            <div>
+              <strong>{item.provider}</strong>
+              <span className="dim">
+                {" "}
+                · {item.value}
+                {item.season_title ? ` · ${item.season_title}` : item.movie_title ? ` · ${item.movie_title}` : ""}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="btn"
+              disabled={busyId === item.id}
+              onClick={() => void unlink(item)}
+            >
+              Unlink<span className="visually-hidden"> {item.provider} {item.value}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
