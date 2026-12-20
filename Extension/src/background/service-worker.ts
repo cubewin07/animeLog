@@ -1,11 +1,21 @@
 import type { RuntimeMessage } from "../shared/messages";
 import { getSettings } from "../shared/settings";
+import type { CaptureSnapshot, MomentCreatePayload, PanelDraft, ResolvedShow } from "../shared/types";
 import { isUrlAllowed } from "./allowlist";
 import { ApiClient, ApiError } from "./api";
-import { drainQueue, enqueuePending, listPending } from "./queue";
-import { ChromeExternalIdCache } from "./resolve";
+import { chooseHostMode, closeOpenPanel, openPanelOverlay, openPanelPopup, savePopupPosition } from "./display";
+import { deleteFrameBlob, drainQueue, enqueuePending, listPending, putFrameBlob } from "./queue";
+import { cacheKey, ChromeExternalIdCache, resolveDetectedShow } from "./resolve";
 import { WatchSessionDriver } from "./session-driver";
-import { injectDetectorIntoOpenTabs, injectDetectorIntoTab, readTopFrameDetection } from "./watch-tab";
+import { blobToDataUrl, cropPicture, dataUrlToBlob } from "./snapshot";
+import {
+  collectTabSnapshot,
+  findPictureCrop,
+  findWatchTab,
+  injectDetectorIntoOpenTabs,
+  injectDetectorIntoTab,
+  readTopFrameDetection,
+} from "./watch-tab";
 
 const SYNC_ALARM = "animelog-sync-queue";
 const cache = new ChromeExternalIdCache();
@@ -65,6 +75,126 @@ async function bootstrapAllowlistedTabs(): Promise<void> {
   const settings = await getSettings();
   await injectDetectorIntoOpenTabs(settings.allowlist);
 }
+
+async function toggleCapturePanel(tabArg?: chrome.tabs.Tab): Promise<void> {
+  const sess = await chrome.storage.session.get(["popupWindowId", "overlayTabId"]);
+  if (sess.popupWindowId != null) {
+    const win = await chrome.windows.get(sess.popupWindowId).catch(() => null);
+    if (win) {
+      await closeOpenPanel("window");
+      return;
+    }
+  }
+  if (sess.overlayTabId != null) {
+    const tab = await chrome.tabs.get(sess.overlayTabId).catch(() => null);
+    if (tab) {
+      await closeOpenPanel("overlay", tab.id);
+      return;
+    }
+  }
+
+  const watchTab = await findWatchTab(tabArg);
+  if (!watchTab || watchTab.id == null) return;
+
+  const captureId = crypto.randomUUID();
+  let frameDataUrl: string | null = null;
+  let frameKey: string | null = null;
+
+  // Pre-capture frame BEFORE any UI opens so the panel never appears in the screenshot.
+  try {
+    frameDataUrl = await chrome.tabs.captureVisibleTab(watchTab.windowId, { format: "jpeg", quality: 90 });
+  } catch {
+    frameDataUrl = null;
+  }
+
+  const merged = await collectTabSnapshot(watchTab.id);
+
+  // Keep the video's picture only: never the page around it, and nothing when there is no video.
+  if (!merged.video) frameDataUrl = null;
+  if (frameDataUrl) {
+    try {
+      let picture = await dataUrlToBlob(frameDataUrl);
+      const crop = await findPictureCrop(watchTab.id);
+      if (crop) {
+        picture = await cropPicture(picture, crop);
+        frameDataUrl = await blobToDataUrl(picture);
+      }
+      frameKey = `frame:${captureId}`;
+      await putFrameBlob(frameKey, picture);
+    } catch {
+      frameDataUrl = null;
+      frameKey = null;
+    }
+  }
+
+  const settings = await getSettings();
+  const api = new ApiClient(settings.apiBaseUrl, settings.token);
+
+  let resolved: ResolvedShow | null = null;
+  try {
+    resolved = await resolveDetectedShow(merged.detected, api, cache);
+  } catch {
+    resolved = null;
+  }
+
+  const snapshot: CaptureSnapshot = {
+    captureId,
+    capturedAt: new Date().toISOString(),
+    tabId: watchTab.id,
+    windowId: watchTab.windowId,
+    url: watchTab.url || "",
+    detected: merged.detected,
+    video: merged.video,
+    fullscreen: merged.fullscreen,
+    frameKey,
+    frameDataUrl,
+    resolved,
+  };
+
+  await chrome.storage.session.set({ activeCapture: snapshot });
+
+  if (settings.pauseOnPanel) {
+    await chrome.scripting
+      .executeScript({
+        target: { tabId: watchTab.id, allFrames: true },
+        func: () => document.querySelectorAll("video").forEach((v) => !v.paused && v.pause()),
+      })
+      .catch(() => {});
+  }
+
+  const { host, displays } = await chooseHostMode(settings.displayMode);
+  if (host === "window") {
+    await openPanelPopup(watchTab, captureId, displays);
+  } else {
+    const opened = await openPanelOverlay(watchTab, captureId);
+    if (!opened) {
+      await openPanelPopup(watchTab, captureId, displays);
+    }
+  }
+}
+
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === "open-capture") {
+    void toggleCapturePanel(tab);
+  }
+});
+
+chrome.windows.onRemoved.addListener((id) => {
+  void chrome.storage.session.get("popupWindowId").then(async ({ popupWindowId }) => {
+    if (popupWindowId === id) {
+      await chrome.storage.session.remove("popupWindowId");
+    }
+  });
+});
+
+chrome.windows.onBoundsChanged?.addListener((win) => {
+  if (win.id == null) return;
+  void chrome.storage.session.get("popupWindowId").then(({ popupWindowId }) => {
+    if (popupWindowId === win.id) {
+      void savePopupPosition(win.id!);
+    }
+  });
+});
 
 chrome.runtime.onInstalled.addListener(() => {
   void ensureSyncAlarm();
@@ -126,6 +256,272 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, sender, sendResponse)
         });
       })();
       return false;
+    }
+
+    case "get-capture": {
+      void (async () => {
+        const sess = await chrome.storage.session.get([
+          "activeCapture",
+          "drafts",
+          "sessionConflict",
+          "finishPrompt",
+        ]);
+        const capture = (sess.activeCapture as CaptureSnapshot | undefined) ?? null;
+        const drafts = (sess.drafts as Record<string, PanelDraft> | undefined) ?? {};
+        const draft = capture ? drafts[String(capture.tabId)] ?? null : null;
+        sendResponse({
+          capture: capture && (!msg.captureId || capture.captureId === msg.captureId) ? capture : null,
+          draft,
+          sessionConflict: sess.sessionConflict ?? null,
+          finishPrompt: sess.finishPrompt ?? null,
+        });
+      })();
+      return true;
+    }
+
+    case "save-draft": {
+      void (async () => {
+        const sess = await chrome.storage.session.get("drafts");
+        const drafts = { ...((sess.drafts as Record<string, PanelDraft> | undefined) ?? {}) };
+        drafts[String(msg.tabId)] = msg.draft;
+        await chrome.storage.session.set({ drafts });
+        sendResponse({ ok: true });
+      })();
+      return true;
+    }
+
+    case "panel-close": {
+      void (async () => {
+        const sess = await chrome.storage.session.get(["activeCapture", "drafts"]);
+        const capture = sess.activeCapture as CaptureSnapshot | undefined;
+        if (msg.tabId != null && msg.draft) {
+          const drafts = { ...((sess.drafts as Record<string, PanelDraft> | undefined) ?? {}) };
+          drafts[String(msg.tabId)] = msg.draft;
+          await chrome.storage.session.set({ drafts });
+        }
+        if (capture?.frameKey) {
+          await deleteFrameBlob(capture.frameKey);
+        }
+        await closeOpenPanel(msg.host, msg.tabId);
+        sendResponse({ ok: true });
+      })();
+      return true;
+    }
+
+    case "panel-save-moment": {
+      void (async () => {
+        const sess = await chrome.storage.session.get(["activeCapture", "drafts"]);
+        const capture = sess.activeCapture as CaptureSnapshot | undefined;
+        const resolved = msg.resolved ?? capture?.resolved ?? null;
+        const detected = capture?.detected ?? null;
+
+        const payload: MomentCreatePayload = {
+          kind: msg.kind,
+          series: resolved?.series ?? null,
+          season: resolved?.season ?? null,
+          movie: resolved?.movie ?? null,
+          episode_number: resolved?.season ? (detected?.episode ?? null) : null,
+          timestamp_seconds: msg.timestampSeconds != null ? Math.max(0, Math.round(msg.timestampSeconds)) : null,
+          text: msg.text.trim(),
+          why: msg.why.trim(),
+          character_names: msg.characterNames.filter(Boolean),
+          source: "EXTENSION",
+          client_id: msg.captureId,
+          source_meta: {
+            provider: detected?.provider ?? null,
+            adapter: detected?.adapter ?? null,
+            url: capture?.url ?? "",
+            page_title: detected?.pageTitle ?? "",
+            detected_title: detected?.title ?? null,
+            detected_episode: detected?.episode ?? null,
+            external_ids: detected?.externalIds ?? [],
+          },
+        };
+
+        const frameKey = msg.attachFrame && capture?.frameKey ? capture.frameKey : undefined;
+        if (!msg.attachFrame && capture?.frameKey) {
+          await deleteFrameBlob(capture.frameKey);
+        }
+
+        await enqueuePending({
+          id: msg.captureId,
+          kind: "moment",
+          createdAt: new Date().toISOString(),
+          payload: payload as unknown as Record<string, unknown>,
+          frameKey,
+          needsShow: !resolved,
+          detected: detected ?? undefined,
+          attempts: 0,
+          lastError: null,
+        });
+
+        // Clear draft for this tab after saving.
+        if (msg.tabId != null) {
+          const drafts = { ...((sess.drafts as Record<string, PanelDraft> | undefined) ?? {}) };
+          delete drafts[String(msg.tabId)];
+          await chrome.storage.session.set({ drafts });
+        }
+
+        if (resolved) {
+          await runSync();
+        } else {
+          await refreshBadge();
+        }
+
+        // Briefly confirm "Saved" before closing the host panel.
+        setTimeout(() => {
+          void closeOpenPanel(msg.host, msg.tabId);
+        }, 550);
+
+        sendResponse({ ok: true, queuedNeedsShow: !resolved });
+      })();
+      return true;
+    }
+
+    case "search-shows": {
+      void (async () => {
+        const settings = await getSettings();
+        const api = new ApiClient(settings.apiBaseUrl, settings.token);
+        try {
+          const results = await api.search(msg.query);
+          sendResponse({ ok: true, results });
+        } catch (err) {
+          sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+      })();
+      return true;
+    }
+
+    case "get-series-detail": {
+      void (async () => {
+        const settings = await getSettings();
+        const api = new ApiClient(settings.apiBaseUrl, settings.token);
+        try {
+          const series = await api.getSeries(msg.seriesId);
+          sendResponse({ ok: true, series });
+        } catch (err) {
+          sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+      })();
+      return true;
+    }
+
+    case "link-show": {
+      void (async () => {
+        const settings = await getSettings();
+        const api = new ApiClient(settings.apiBaseUrl, settings.token);
+        const ids = msg.detected?.externalIds ?? [];
+        const resolved: ResolvedShow = {
+          series: msg.series,
+          seriesTitle: msg.seriesTitle,
+          season: msg.season,
+          seasonTitle: msg.seasonTitle,
+          movie: msg.movie,
+          movieTitle: msg.movieTitle,
+          matchedBy: ids[0] ?? { provider: "manual", value: String(msg.series) },
+        };
+
+        for (const candidate of ids) {
+          try {
+            await api.createExternalId({
+              provider: candidate.provider,
+              value: candidate.value,
+              series: msg.series,
+              season: msg.season,
+              movie: msg.movie,
+            });
+          } catch {
+            // May already exist; still cache locally.
+          }
+          await cache.set(cacheKey(candidate), resolved);
+        }
+
+        const { activeCapture } = await chrome.storage.session.get("activeCapture");
+        if (activeCapture && (!msg.captureId || activeCapture.captureId === msg.captureId)) {
+          await chrome.storage.session.set({ activeCapture: { ...activeCapture, resolved } });
+        }
+
+        const pending = await listPending();
+        const idKeys = new Set(ids.map(cacheKey));
+        for (const item of pending) {
+          if (!item.needsShow) continue;
+          const matchesId = msg.pendingItemId === item.id;
+          const matchesExt = Boolean(item.detected?.externalIds.some((c) => idKeys.has(cacheKey(c))));
+          if (matchesId || matchesExt) {
+            await enqueuePending({
+              ...item,
+              needsShow: false,
+              payload: {
+                ...item.payload,
+                series: msg.series,
+                season: msg.season,
+                movie: msg.movie,
+              },
+            });
+          }
+        }
+        await runSync();
+        sendResponse({ ok: true, resolved });
+      })();
+      return true;
+    }
+
+    case "finish-episode": {
+      void (async () => {
+        const settings = await getSettings();
+        const api = new ApiClient(settings.apiBaseUrl, settings.token);
+        try {
+          await api.finishSession(msg.sessionId, {
+            episode_score: msg.episodeScore,
+            thought: msg.thought,
+            advance_progress: true,
+          });
+          if (msg.tabId != null) sessionDriver.markFinished(msg.tabId);
+          await chrome.storage.session.remove("finishPrompt");
+          sendResponse({ ok: true });
+        } catch (err) {
+          sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+      })();
+      return true;
+    }
+
+    case "dismiss-finish-prompt": {
+      void chrome.storage.session.remove("finishPrompt").then(() => sendResponse({ ok: true }));
+      return true;
+    }
+
+    case "resolve-conflict": {
+      void (async () => {
+        const settings = await getSettings();
+        const api = new ApiClient(settings.apiBaseUrl, settings.token);
+        try {
+          if (msg.action === "finish") {
+            await api.finishSession(msg.sessionId, { advance_progress: true });
+          } else if (msg.action === "discard") {
+            await api.discardSession(msg.sessionId);
+          }
+          await chrome.storage.session.remove("sessionConflict");
+          await refreshBadge();
+          sendResponse({ ok: true });
+        } catch (err) {
+          sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+      })();
+      return true;
+    }
+
+    case "list-pending": {
+      void listPending().then((items) => sendResponse({ items }));
+      return true;
+    }
+
+    case "retry-queue": {
+      void runSync().then(async () => {
+        const items = await listPending();
+        sendResponse({ ok: true, remaining: items.length });
+      });
+      return true;
     }
 
     case "test-connection": {
