@@ -46,6 +46,7 @@ from .serializers_moments import (
     rank_kind_from,
     rank_target_ref,
 )
+from .services import clips as clip_service
 from .services import external_ids as external_id_service
 from .services import gallery as gallery_service
 from .services import undo
@@ -104,6 +105,14 @@ class MomentViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
             if existing is not None:
                 return Response(self.get_serializer(existing).data, status=status.HTTP_200_OK)
         return super().create(request, *args, **kwargs)
+
+    @action(detail=False, methods=["post"], url_path="clip-upload")
+    def clip_upload(self, request):
+        try:
+            payload = clip_service.sign_clip_upload()
+        except RuntimeError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response(payload, status=status.HTTP_200_OK)
 
 
 def _drf_error(exc):

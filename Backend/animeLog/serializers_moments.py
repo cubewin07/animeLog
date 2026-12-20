@@ -1,6 +1,9 @@
 """Serializers for the moments redesign: moments, watch sessions, rankings, gallery."""
 
+import os
+
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from rest_framework import serializers
 
 from .models import (
@@ -13,6 +16,7 @@ from .models import (
     ClientToken,
     ExternalId,
     FavoriteCharacter,
+    Folder,
     Genre,
     Image,
     Moment,
@@ -21,6 +25,7 @@ from .models import (
     RankList,
     WatchSession,
 )
+from .services.clips import CLIP_PREFIX, clip_url, is_valid_clip_public_id
 from .services.images import image_ref, thumb_url
 
 
@@ -39,13 +44,17 @@ class MomentSerializer(serializers.ModelSerializer):
     characters = serializers.SerializerMethodField()
     images = serializers.SerializerMethodField()
     rank = serializers.SerializerMethodField()
+    clip_url = serializers.SerializerMethodField()
 
-    # Write-only inputs. Order of image_ids is the order on the card.
+    # Write-only inputs. Order of image_ids is the order on the card; image_files append after them.
     character_ids = serializers.ListField(child=serializers.IntegerField(), write_only=True, required=False)
     character_names = serializers.ListField(
         child=serializers.CharField(max_length=100), write_only=True, required=False
     )
     image_ids = serializers.ListField(child=serializers.IntegerField(), write_only=True, required=False)
+    image_files = serializers.ListField(
+        child=serializers.ImageField(), write_only=True, required=False, max_length=20
+    )
 
     class Meta:
         model = Moment
@@ -67,15 +76,23 @@ class MomentSerializer(serializers.ModelSerializer):
             "source",
             "source_meta",
             "client_id",
+            "clip_public_id",
+            "clip_bytes",
+            "clip_duration_seconds",
+            "clip_url",
             "created_at",
             "updated_at",
             "character_ids",
             "character_names",
             "image_ids",
+            "image_files",
         ]
-        read_only_fields = ["id", "uuid", "series_title", "created_at", "updated_at"]
+        read_only_fields = ["id", "uuid", "series_title", "clip_url", "created_at", "updated_at"]
         # client_id duplicates are answered with the existing moment by the view, not a 400.
         extra_kwargs = {"client_id": {"validators": []}}
+
+    def get_clip_url(self, obj):
+        return clip_url(obj.clip_public_id)
 
     def get_characters(self, obj):
         return [character_ref(c) for c in obj.characters.all()]
@@ -104,6 +121,12 @@ class MomentSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Unknown source.")
         return value
 
+    def validate_clip_public_id(self, value):
+        value = (value or "").strip()
+        if value and not is_valid_clip_public_id(value):
+            raise serializers.ValidationError(f"Clip public_id must live under '{CLIP_PREFIX}'.")
+        return value
+
     def validate(self, attrs):
         attrs = super().validate(attrs)
         image_ids = attrs.get("image_ids")
@@ -129,16 +152,32 @@ class MomentSerializer(serializers.ModelSerializer):
 
         images = validated_data.pop("_images", None)
         validated_data.pop("image_ids", None)
+        image_files = validated_data.pop("image_files", None)
         character_ids = validated_data.pop("character_ids", None)
         character_names = validated_data.pop("character_names", None)
         previous_kind = instance.kind if instance.pk else None
         for field, value in validated_data.items():
             setattr(instance, field, value)
-        characters = None
-        if character_ids is not None or character_names is not None:
-            characters = resolve_characters(instance.series, character_ids or [], character_names or [])
         try:
-            return save_moment(instance, characters=characters, images=images, previous_kind=previous_kind)
+            with transaction.atomic():
+                # Validate before uploading image_files so invalid payloads never orphan files in storage.
+                instance.full_clean()
+                characters = None
+                if character_ids is not None or character_names is not None:
+                    characters = resolve_characters(instance.series, character_ids or [], character_names or [])
+                if image_files:
+                    folder, _ = Folder.objects.get_or_create(name="Moments", parent=None)
+                    uploaded = []
+                    for upload in image_files:
+                        title = os.path.splitext(os.path.basename(upload.name or ""))[0][:255]
+                        uploaded.append(Image.objects.create(file=upload, title=title, folder=folder))
+                    if images is not None:
+                        images = [*images, *uploaded]
+                    elif instance.pk:
+                        images = [*instance.ordered_images, *uploaded]
+                    else:
+                        images = uploaded
+                return save_moment(instance, characters=characters, images=images, previous_kind=previous_kind)
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.message_dict if hasattr(exc, "message_dict") else exc.messages)
 
