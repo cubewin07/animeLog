@@ -126,12 +126,12 @@ type CaptureSnapshot = {
 
 | | Overlay (same screen) | Second-monitor popup |
 |---|---|---|
-| Host | A `<dialog>` opened with `showModal()` in the top frame, inside a closed shadow root (`::backdrop` transparent, `cancel` prevented), containing `<iframe src="chrome-extension://…/panel.html?capture=…&host=overlay">` | `chrome.windows.create({ type: "popup", url: panel.html?…&host=window, left, top, width: 420, height: 600, focused: true })` |
+| Host | A `<dialog>` opened with `showModal()` in the top frame, inside a closed shadow root (`::backdrop` transparent, `cancel` prevented), containing `<iframe src="chrome-extension://…/panel.html?capture=…&host=overlay">` | `chrome.windows.create({ type: "popup", url: panel.html?…&host=window, left, top, width: 440, height: 290, focused: true })` |
 | Placement | Bottom-right card, 440 px wide, no backdrop | On a display that doesn't contain the watch window (`chrome.system.display.getInfo()` vs `chrome.windows.get(windowId)`). The position you drag it to is remembered per display layout. |
 | Fullscreen | Stays: the modal dialog joins the top layer after the fullscreen element (on anikoto, the player iframe) and is the only thing there that takes input. The player can't be clicked while the panel is open. Verified in Chromium for a player in the page and in a cross-origin iframe (`spikes.md`). | Stays, **if "Displays have separate Spaces" is on**. Onboarding shows this setting once when two displays are attached. |
 | `Esc` | Never used (exits fullscreen) | Allowed, closes the window |
-| After save | Dialog closed and removed, focus returned to the previously focused element so player shortcuts work again | Window closes, or stays as a "moment pad" listing this episode's moments (setting). Watch window refocused. |
-| While a clip records | Shrinks to a small REC pill | Shows the REC pill and the size meter |
+| After save | Dialog closed and removed, focus returned to the previously focused element so player shortcuts work again | Window closes (planned: or stays as a "moment pad" listing this episode's moments as a setting). Watch window refocused. |
+| While a clip records | Shrinks to one REC strip: time, size, Stop | Same strip; the window shrinks with it |
 
 `auto` = second monitor when more than one display is attached, overlay otherwise. `panel.html` is in `web_accessible_resources` so the overlay can load it.
 
@@ -139,7 +139,7 @@ type CaptureSnapshot = {
 
 Keyboard-first. `Command+Enter` saves everywhere.
 
-**The panel is the moment card you are making.** It opens small, so it covers little of the video, and grows only when you write. The frozen frame is cropped to the video. The show, episode and × stay in the same place in both steps. Working version: `Extension/spikes/panel.*`.
+**The panel is the moment card you are making.** It opens small, so it covers little of the video, and grows only when you write. The frozen frame is cropped to the video. The show, episode and × stay in the same place in both steps. Code: `Extension/src/panel/`.
 
 ```
  Step 1                                     Step 2
@@ -160,8 +160,9 @@ Keyboard-first. `Command+Enter` saves everywhere.
 
 **Step 1: pick.** The frame is shown three times, drawn as each kind of card, so you see what you are making. `1`–`4` pick; the kind you used last has focus, ringed in its colour, so `Enter` picks it. The card you pick grows into the one you write on (no animation with reduced motion). A clip is a different action, so it has its own row.
 
-- Clip is disabled with "Press A to arm the recorder" until the recorder is armed for this tab (`A` counts as the invocation from constraint 7).
-- If the show is unknown, "Which show is this?" (§4) takes the place of the show's name. You can skip it.
+- `4` opens the clip screen. If the recorder is off there, `A` or the button turns it on for this tab (it counts as the invocation from constraint 7).
+- An AnimeLog session left open, and "Finish episode 5?", appear here as plain sections under the header, never while you write.
+- If the show is unknown, "Which show is this?" (§4) opens under the header without taking focus, so `1`–`4` still work. You can skip it; the moment waits in the queue and you link it later from the toolbar.
 
 **Step 2: write.** Focus goes to the main field. The save button takes the kind's colour.
 
@@ -176,17 +177,17 @@ Keyboard-first. `Command+Enter` saves everywhere.
 - Changing the kind keeps what you typed.
 - The picture is blurred behind a typed line or name, so the player's own subtitle can't be read through it.
 - Over the video the panel is always dark, so it doesn't light up a dark room. On the second monitor it follows the system.
-- Characters: type-ahead over the series' `FavoriteCharacter` names; a new name is sent in `character_names` and the redesign creates the character.
-- × or the hotkey closes. Saving shows "Saved" or "Saved offline, will sync" for a second.
+- Characters (type-ahead is planned, not built): type-ahead over the series' `FavoriteCharacter` names; a new name is sent in `character_names` and the redesign creates the character.
+- × or the hotkey closes and keeps what you typed; it is saved as you type, per tab. Saving shows "Saved" for a moment, then closes.
 
 **Clip flow (no default length).**
 
-1. Pick `4`. Recording starts at once, anchored at your key press. The panel collapses to `● REC 0:42 · 18 MB · ⌘⇧1 to stop`. The video keeps playing.
-2. Press the hotkey (or Stop) whenever you want. At the size ceiling from options it stops by itself and says why.
-3. **Trim view:** a preview with a timeline from the oldest lookback second to the stop. The start handle sits at your key press; drag it left into the lookback or right to cut. The end handle trims the tail. `←` / `→` nudge the focused handle by 1 s.
-4. Pick Scene / Line / Character and fill the form as above (text is required by `Moment`). `Command+Enter` saves; muxing and upload continue in the background.
+1. Pick `4`, then *Start recording*. The panel collapses to one strip: `● 0:42  18 MB  [Stop ⌘⇧1]`. The video keeps playing.
+2. Press the hotkey (or Stop) whenever you want. At the size ceiling from options it stops by itself. All three lead to trimming.
+3. **Trim:** one timeline, split where you pressed. The left handle starts there and moves back into the lookback; the right handle trims the tail. `←` / `→` move the focused handle by 1 s. There is no video preview yet.
+4. Say what happens and why it matters. `Command+Enter` uploads and saves; the panel stays open until it is done, so a failure keeps the clip.
 
-**Finish episode** (when session driving is on, §7): at 85% of the duration or when the adapter sees the credits/next-episode marker, a small "Finish episode 5?" pill appears (overlay corner or popup). Pressing the hotkey while it shows opens score 1–10 and one thought, then `Command+Enter`.
+**Finish episode** (when session driving is on, §7): at 85% of the duration or when the adapter sees the credits/next-episode marker, step 1 of the panel asks "Finish episode 5?" with a score from 1 to 10 and one thought.
 
 Visual direction: the redesign's tokens (`design/tokens.css` from #31/#33) at panel scale; dark over the video, following the system on the second monitor. Respect `prefers-reduced-motion`. Every control has a label and visible focus.
 
