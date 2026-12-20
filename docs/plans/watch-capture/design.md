@@ -30,7 +30,7 @@ sequenceDiagram
 
     You->>SW: Command+Shift+1
     SW->>Tab: snapshot? (all frames)
-    Tab-->>SW: show id, title, episode (top frame), currentTime (player iframe)
+    Tab-->>SW: show ids, names, episode (top frame), currentTime (player iframe)
     SW->>SW: grab current frame, resolve show (ExternalId cache)
     SW->>Panel: open with captureId
     You->>Panel: 2 (Line), type, P (attach frame), Command+Enter
@@ -67,8 +67,9 @@ type CaptureSnapshot = {
   pageTitle: string;
   detected: {
     provider?: "anikoto";       // adapter that matched
-    externalId?: string;        // anikoto's show id from the URL
-    seriesTitle?: string; seasonNumber?: number; episode?: number;
+    ids: ShowId[];              // strongest first: MyAnimeList, then the site's own id
+    names: string[];            // every name the page gives; only used to search, never to match
+    episode?: number;
   };
   video?: { currentTime: number; duration: number; paused: boolean; frameId: number };
   frameKey?: string;            // IndexedDB key of the grabbed frame (JPEG)
@@ -78,32 +79,48 @@ type CaptureSnapshot = {
 ```
 
 - **Finding the video:** the detector runs in all frames (`all_frames: true`, `match_about_blank: true`). On anikoto the `<video>` is expected inside the embed iframe (another domain), and the show title and episode list in the top frame. Each frame reports its largest `<video>` with `readyState > 0`; playing beats paused, larger beats smaller. The snapshot merges the top frame's page info with the player frame's video info.
-- **Read at press time, never cached:** anikoto-style sites switch episodes without a full page load.
+- **Read at press time, never cached:** anikoto-style sites switch episodes without a full page load, and anikoto's episode list (which carries the MyAnimeList id) arrives in a separate request after the page. If the list isn't there yet, the snapshot goes ahead with what it has and the detector sends the MyAnimeList id when it appears.
 - **Site adapters** (`Extension/src/sites/`):
 
   ```ts
+  type ShowId = { provider: "myanimelist" | "anikoto"; value: string };
+
   interface SiteAdapter {
-    provider: string;                          // "anikoto", stored in ExternalId.provider
+    provider: string;                          // "anikoto": the site, kept in source_meta
     matches(url: URL): boolean;                // hostname pattern: these sites change domains
     read(doc: Document, url: URL): {
-      externalId?: string;                     // stable show id from the URL path
-      seriesTitle?: string; seasonNumber?: number; episode?: number;
+      ids: ShowId[];                           // strongest first; empty if the page has none
+      names: string[];                         // best search term first
+      episode?: number;
     };
   }
   ```
 
-  - `anikoto.ts`: written from two or three saved watch pages (spike 0.4). Selectors live in one object, so a site redesign is a one-line fix.
-  - `generic.ts`: JSON-LD `TVEpisode` / `Episode`, then `og:title`, then `document.title` patterns (`Title - Episode 5`, `Title Ep. 5`, `Title S2E5`). No `externalId`, so moments from other sites always ask for the show.
+  - `anikoto.ts`: selectors live in one object, so a site redesign is a one-line fix. What it reads (checked 2026-12-20, `spikes.md`):
+
+    | Value | Where |
+    |---|---|
+    | MyAnimeList id | `data-mal` on `#w-episodes a.active`. Not in the initial HTML; it comes with the episode list. |
+    | anikoto's show id | `data-id` on `#watch-main` |
+    | Episode | `data-num` on `#w-episodes a.active`, else `/ep-<n>` in the URL |
+    | Names | `h1.d-title` text, its `data-jp` (romaji), then the alternates in `#w-info .names` (split on `;` and `,`) |
+
+    It does **not** use the URL slug (only some end in a random id) or parse the page title (its wording changes from show to show).
+  - `generic.ts`: JSON-LD `TVEpisode` / `Episode`, then `og:title`, then `document.title` patterns (`Title - Episode 5`, `Title Ep. 5`, `Title S2E5`). The patterns only match an episode marker at the end; they never split on a bare ` - `, which can be part of a name (*Bleach: Thousand-Year Blood War - The Calamity*). No `ids`, so moments from other sites always ask for the show.
 - **Frame grab:** `chrome.tabs.captureVisibleTab(windowId, { format: "jpeg", quality: 90 })` **before** any UI appears, so the panel is never in it. While the recorder is armed, the frame comes from the live video track instead (exact frame, no rate limit). A few sampled pixels set `frameLooksBlack`. Discarded unless you attach it.
 
 ## 4. Recognising the show (`ExternalId`)
 
-1. The adapter gives `provider = "anikoto"` and `externalId` (the show id from the URL).
-2. The service worker looks it up: first a local cache, then `GET /api/external-ids/?provider=anikoto&value=<id>`.
+**Shows are matched by id, never by name.** One anikoto page carries several names for the same show (English, romaji, alternates), and they change with the site's EN/JP switch.
+
+1. The adapter gives `ids`, strongest first: `myanimelist` (e.g. `55749`), then `anikoto` (e.g. `6273`). The MyAnimeList id leads because it survives anikoto changing domain or layout, and works for any other site that exposes it.
+2. The service worker looks them up in that order: first a local cache, then `GET /api/external-ids/?provider=<provider>&value=<value>`. The first match wins. If only the `anikoto` id matched, the MyAnimeList id is saved to the same target, so it matches next time.
 3. **Known:** the snapshot gets `resolved` (series + season or movie). The panel shows `Frieren · S1 · Ep 5 · 12:34` with a `[change]` link.
-4. **Unknown (first episode of a new show):** the panel shows **"Which show is this?"** above the form. It searches `GET /api/search/?q=<detected title>` (falling back to the part before `:` and then the first two words, because search is `icontains`), shows the matching series, then that series' seasons and movies (`GET /api/series/{id}/`). Your pick is saved with `POST /api/external-ids/`, and every later episode of the show resolves by itself.
-5. **Unknown and offline,** or you skip the question: the moment is saved to the queue with `needs_show`. The toolbar badge shows it; answering "Which show is this?" in the toolbar popup later resolves every queued moment from that show and sends them.
-6. `[change]` re-points the `ExternalId` (for example when anikoto lists two seasons under one page).
+4. **Unknown (first episode of a new show or season):** the panel shows **"Which show is this?"** above the form. The names are only used here, to suggest matches: it searches `GET /api/search/?q=<name>` for each of `names` until something matches. Search is `icontains` on the series' titles, so a name that is longer than the stored title finds nothing; each name is therefore tried as is, then without its season ending (`Season 2`, `2nd Season`, `III`), then only the part before `:`. The search box stays editable. You pick the series, then one of its seasons or movies (`GET /api/series/{id}/`). The pick is saved with `POST /api/external-ids/`, one row per id in `ids`, and every later episode resolves by itself.
+   - **Each season asks once.** On the season pages checked, MyAnimeList gives every season its own id, so a new season is a new id. The name search still finds the series, so it is usually two picks.
+   - **One MyAnimeList entry, several AnimeLog seasons** (long runners such as *Naruto Shippuden*): choose "Whole series". The id is saved with `series` only, and the panel asks for the season and episode on each capture, starting from the last ones used.
+5. **Unknown and offline,** or you skip the question: the moment is saved to the queue with `needs_show`. The toolbar badge shows it; answering "Which show is this?" in the toolbar popup later resolves every queued moment that shares one of its ids and sends them.
+6. `[change]` re-points the `ExternalId`s of every id in the snapshot (for example after a wrong pick).
 
 ## 5. Display: overlay vs second monitor
 
@@ -171,7 +188,7 @@ Visual direction: the redesign's tokens (`design/tokens.css` from #31/#33) at pa
 | `409` with `open_session` (another show is open) | Panel pill: "Another episode is running in AnimeLog: *Show · Ep N*. Finish it / Discard it / Leave it" |
 
 - The episode clock in AnimeLog counts wall time while running; the moment timestamps come from `video.currentTime`, which is exact.
-- Unknown show: no session until you answer "Which show is this?".
+- Unknown show: no session until you answer "Which show is this?". Same for an id saved as "Whole series" (§4), until you pick the season.
 - Setting: off / start only / start + finish prompt (default).
 
 ## 8. Recorder (clips)
@@ -214,13 +231,13 @@ Everything else the extension needs already exists in the redesign: `/api/moment
 
 | Field | Notes |
 |---|---|
-| `provider` | `anikoto`, `myanimelist`, … |
-| `value` | The provider's id (anikoto: show id from the URL) |
+| `provider` | `myanimelist`, `anikoto`, … |
+| `value` | The provider's id, as text (MyAnimeList: `data-mal`; anikoto: `data-id` on the watch page, not the URL) |
 | `series` | Required |
 | `season` / `movie` | Optional, must belong to `series` |
 | `created_at` | |
 
-Unique on (`provider`, `value`). The redesign planned it to also replace the `mal_id` columns (its issue #6); that migration is separate and not needed here.
+Unique on (`provider`, `value`). Several rows can point at the same show: usually one `myanimelist` and one `anikoto` row per season. The redesign planned it to also replace the `mal_id` columns (its issue #6); that migration is separate and not needed here.
 
 `GET /api/external-ids/?provider=&value=` (lookup), `POST /api/external-ids/`, `PATCH`/`DELETE /api/external-ids/{id}/`.
 
@@ -247,7 +264,7 @@ character_names=Himmel
 why=Why I keep going back to slow shows.
 source=EXTENSION
 client_id=6f1c…
-source_meta={"provider":"anikoto","url":"https://…","page_title":"…","detected_title":"Frieren","detected_episode":5,"adapter":"anikoto"}
+source_meta={"provider":"anikoto","url":"https://…","page_title":"…","detected_title":"Frieren","detected_episode":5,"external_ids":{"myanimelist":"…","anikoto":"…"},"adapter":"anikoto"}
 image_files=<frame.jpg>
 ```
 

@@ -16,7 +16,17 @@ Run with the spike extension in headless Chromium 158 on Linux, driven by Playwr
 | 0.5 recorder (test pattern) | ✓ | VP9 1280×720 + Opus 48 kHz, 0 dropped frames. 6 s lookback + 7 s clip written to OPFS, JS heap 6–8 MB while recording. Trim to "4 s before the key press" snapped to the keyframe 0.65–0.79 s earlier (keyframe every 1 s). Muxed with mediabunny in 0.45–0.6 s. `ffprobe`: valid WebM, VP9 + Opus. |
 | A/V sync | ✗ then ✓ | First run: audio 0.3 s off, because the video track's timestamps start at 0 while audio follows the page clock. Fixed by moving both tracks onto the page clock by arrival time. After the fix, beeps (x.993 s) and flashes (x.000 s) line up within 7 ms. Recorded in `design.md` §8. |
 
-Not covered here, and still open for the Mac: Dia itself, the global hotkey from another app or monitor, the macOS Spaces behaviour with two displays, real tab capture (it needs a user invocation that the automation can't give), anikoto's page structure and DRM, long clips, and the Cloudinary upload.
+Not covered here, and still open for the Mac: Dia itself, the global hotkey from another app or monitor, the macOS Spaces behaviour with two displays, real tab capture (it needs a user invocation that the automation can't give), anikoto's DRM, long clips, and the Cloudinary upload.
+
+## anikoto's page structure (2026-12-20)
+
+Read from live watch pages, without the extension. This settles how shows are recognised (`design.md` §3–4). It does not cover capture, fullscreen or Dia.
+
+- **MyAnimeList id:** `data-mal` on the episode links (`#w-episodes a`). It named the right show, and season where there was one, on all 8 pages checked: *The Café Terrace and Its Goddesses* S2 (55749), *Haibara's Teenage New Game+* (61943), *Solo Leveling* S2 (58567), *One Piece* (21), *Black Clover* S2 (61967), *Mushoku Tensei* III (59193), *Bleach: The Calamity* (60636), *Naruto Shippuden* (1735). It is missing from the initial HTML and arrives with `/ajax/episode/list/<anikoto id>`.
+- **anikoto's id:** `data-id` on `#watch-main` (6273 for *Café Terrace* S2).
+- **URL slug: not usable as an id.** Some end in a random id (`…-season-2-mjzwu`), some don't (`black-clover-season-2`).
+- **Names: not usable to match.** The *Café Terrace* page gives "The Café Terrace and Its Goddesses Season 2" (page title), "Megami no Café Terrace 2nd Season" (heading, with the site on JP) and "Goddess Café Terrace 2nd Season" (alternates). Title wording varies ("Watch X Online with SUB/DUB - Anikoto", "Anime X Watch Online Free - Anikoto", "Watch X Episode 12 Anime Online | Anikoto"), and names can contain ` - `.
+- **Players**, on two shows: Vidstream-1, Vidstream-2 and HD-2 (`megaplay.buzz` iframes) play, with time and length readable. VidPlay (`vidtube.site`) failed both times with error 232011.
 
 ## On the Mac (Dia, two monitors, anikoto)
 

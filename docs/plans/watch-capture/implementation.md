@@ -23,7 +23,7 @@ Throwaway code in `Extension/spikes/` (not shipped; how to run it: `Extension/sp
 | 0.1 | **Overlay over fullscreen on anikoto.** A modal `<dialog>` with an extension iframe while the anikoto player (inside its embed iframe) is fullscreen. A plain `<video>` page as a control. | The panel shows above the video, typing `f` / `Space` / `m` in it does nothing to the player, closing it leaves fullscreen on and player shortcuts work again. | Overlay off for anikoto; second monitor is the default there. |
 | 0.2 | **Second-monitor popup on macOS.** "Displays have separate Spaces" on: fullscreen anikoto on one display, popup on the other, type, refocus the watch window. Once with the setting off, to confirm the failure for the onboarding hint. | Fullscreen stays on; the popup appears on the other display without a Space switch. | Overlay only. |
 | 0.3 | **Global hotkey.** `Command+Shift+1` with focus in Dia, in another app, and on the other monitor. | Fires in all three; the anikoto tab is found; Dia doesn't already use the combination. | Another digit (not 3–6), or document that Dia must be focused. |
-| 0.4 | **anikoto capture and page structure.** Arm tab capture, record 10 s, `captureVisibleTab`. Save the HTML of two or three watch pages (different shows and episodes). Note the URL pattern (the show id for `ExternalId`), the embed iframe's domain, and what marks the credits or next episode. Switch episodes while armed. | Non-black video, audible audio with loopback, fixtures saved, show id identified, known whether capture survives the switch. | Black: pictures and clips unavailable on anikoto (text still works). Capture dies on switch: re-arm on the next hotkey. |
+| 0.4 | **anikoto capture and page structure.** Arm tab capture, record 10 s, `captureVisibleTab`. Save the **rendered** HTML of two or three watch pages (different shows and episodes) after the episode list has loaded; the initial HTML lacks the MyAnimeList id. Show ids and the embed domains are already known (`spikes.md`). Note what marks the credits or next episode. Switch episodes while armed. | Non-black video, audible audio with loopback, fixtures saved with `data-mal` in them, known whether capture survives the switch. | Black: pictures and clips unavailable on anikoto (text still works). Capture dies on switch: re-arm on the next hotkey. |
 | 0.5 | **Open-ended recording + trim + mux.** WebCodecs, 2-minute lookback, a 3-minute clip to OPFS, stop, trim (start 40 s before the key press), mux to WebM with `mediabunny`, chunked upload to Cloudinary with a signature from a local script. | Plays in Dia and VLC with audio in sync, trim within 1 s, memory flat during recording. | `MediaRecorder` start → stop (no lookback). |
 
 Results go into `spikes.md` next to this file; anikoto fixtures into `Extension/src/sites/__fixtures__/`. Adjust decisions in `README.md` if a spike failed.
@@ -88,17 +88,17 @@ Steps:
 
 1. Manifest, build, load unpacked in Dia; the command logs in the service worker.
 2. Options onboarding: API URL + token + "Test connection" (`GET /api/sessions/current/`); the one-time all-sites grant registers the detector with `all_frames`; the macOS Spaces hint with two displays.
-3. Detector + snapshot: the hotkey on anikoto logs a correct snapshot (show id, title, episode, the player iframe's `currentTime`).
-4. Resolution: `ExternalId` lookup, the "Which show is this?" flow, `POST /api/external-ids/`.
+3. Detector + snapshot: the hotkey on anikoto logs a correct snapshot (MyAnimeList and anikoto ids, names, episode, the player iframe's `currentTime`).
+4. Resolution: `ExternalId` lookup by MyAnimeList id, then anikoto id; the "Which show is this?" flow; `POST /api/external-ids/` for each id.
 5. Panel: picker and Scene/Line/Character forms (text, characters, why, timestamp nudges).
 6. Overlay host with focus restore; second-monitor host; `auto` mode.
 7. Queue-first saving, retries, badge, `needs_show` resolution in the popup.
 
-Tests: `vitest` for both adapters against fixtures, video selection across frames, snapshot merging, the hotkey state machine, search fallbacks for "Which show is this?", queue retry, idempotency, `needs_show` and `401` handling (fake IndexedDB).
+Tests: `vitest` for both adapters against fixtures (including a page whose episode list hasn't loaded, a slug without a random id, and a name containing ` - `), id order and saving a missing MyAnimeList id, video selection across frames, snapshot merging, the hotkey state machine, search fallbacks for "Which show is this?", queue retry, idempotency, `needs_show` and `401` handling (fake IndexedDB).
 
 Also: root `AGENTS.md` gets `Extension/` in the layout, an `extension` row in agent routing, and the stack decision (Chromium MV3 for Dia/Chrome, Vite + TypeScript, React for extension pages only). `.github/workflows/` gets an `extension-build` job (`npm ci`, `tsc --noEmit`, `vitest run`, `vite build`).
 
-Done when: on a real anikoto episode, fullscreen, `Command+Shift+1` → `2` → type a line → `Command+Enter` puts a Line moment on that show and episode in the hosted AnimeLog in under 5 seconds, without leaving fullscreen, in both overlay and second-monitor modes. The first episode of a new show asks once; the next one doesn't. With Wi-Fi off, the moment waits and syncs later.
+Done when: on a real anikoto episode, fullscreen, `Command+Shift+1` → `2` → type a line → `Command+Enter` puts a Line moment on that show and episode in the hosted AnimeLog in under 5 seconds, without leaving fullscreen, in both overlay and second-monitor modes. The first episode of a new season asks once; the next one doesn't, even with anikoto's names switched between EN and JP. With Wi-Fi off, the moment waits and syncs later.
 
 ## Phase 3: SPA additions — S
 
@@ -161,7 +161,8 @@ Done when: with the recorder armed, starting a clip during a scene, letting it r
 | The redesign changes its moment or session API before merging | Phase 1–2 contracts shift | Code waits for the merge; this plan names fields, so re-check them against `main` before Phase 1. |
 | Dia lacks an extension API | That feature doesn't work in Dia | Spike 0.0 first; the same extension runs in Chrome. |
 | anikoto uses DRM, or its embed blocks capture | No pictures or clips there | Known after spike 0.4; text still works. |
-| anikoto changes domain, embed domain, URL pattern or layout | Detection or show ids break | All-sites grant, hostname patterns, selectors in one object, fixtures in tests; `[change]` re-points an `ExternalId`. |
+| anikoto changes domain, embed domain or layout | Detection breaks | All-sites grant, hostname patterns, selectors in one object, fixtures in tests. Saved MyAnimeList ids stay valid. |
+| anikoto drops the MyAnimeList id, or has it wrong for a show | Show not recognised, or filed under the wrong one | Falls back to anikoto's own id, then to asking; the panel always shows the matched show, and `[change]` re-points it. |
 | macOS "Displays have separate Spaces" off | Second monitor goes blank in fullscreen | Onboarding hint. |
 | Hosted API exposed before auth ships | Anyone can read or delete the journal | `API_REQUIRE_AUTH` on for the hosted environment from day one (Phase 1). |
 | Session driving fights manual use in AnimeLog | Duplicate or stray sessions | One open session is enforced by the redesign; `client_id` per episode; the 409 prompt; a setting to turn driving off. |
