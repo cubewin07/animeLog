@@ -91,7 +91,7 @@ export function PanelApp() {
             if (!res.capture.resolved) setLinking("asked");
           }
           if (res?.draft) {
-            setMode(res.draft.mode);
+            setMode(res.draft.mode === "clip" ? null : res.draft.mode);
             setText(res.draft.text);
             setWho(res.draft.who);
             setWhy(res.draft.why);

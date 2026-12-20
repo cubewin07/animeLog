@@ -1,5 +1,7 @@
-import type { ExternalIdRecord, MomentCreatePayload, WatchSessionRecord } from "../shared/types";
+import type { ExternalIdRecord, MomentCreatePayload, SignedClipUpload, WatchSessionRecord } from "../shared/types";
 import { normalizeApiBaseUrl } from "../shared/settings";
+
+export type ClipUploadSignature = SignedClipUpload & { resource_type: string };
 
 export class ApiError extends Error {
   readonly status: number;
@@ -146,6 +148,10 @@ export class ApiClient {
 
   async discardSession(id: number): Promise<void> {
     await this.request<unknown>(`/api/sessions/${id}/`, { method: "DELETE" });
+  }
+
+  async signClipUpload(): Promise<ClipUploadSignature> {
+    return this.request<ClipUploadSignature>("/api/moments/clip-upload/", { method: "POST" });
   }
 
   async createMoment(payload: MomentCreatePayload, frameBlob?: Blob | null): Promise<Record<string, unknown>> {

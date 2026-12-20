@@ -9,6 +9,9 @@ export interface ExtensionSettings {
   sessionTracking: SessionTrackingMode;
   displayMode: DisplayMode;
   pauseOnPanel: boolean;
+  lookbackSec: number;
+  clipMaxMb: number;
+  videoBitrate: number;
 }
 
 export interface VideoState {
@@ -144,11 +147,57 @@ export interface CaptureSnapshot {
 }
 
 export interface PanelDraft {
-  mode: "scene" | "line" | "character" | null;
+  mode: "scene" | "line" | "character" | "clip" | null;
   text: string;
   who: string;
   why: string;
   attachFrame: boolean;
   timestampOffsetSec: number;
   updatedAt: string;
+}
+
+export interface ClipPacketEntry {
+  kind: "video" | "audio";
+  key: boolean;
+  ts: number;
+  dur: number;
+  offset: number;
+  size: number;
+}
+
+export interface RecordedClipMeta {
+  name: string;
+  index: ClipPacketEntry[];
+  pressTs: number;
+  stopTs: number;
+  firstTs: number;
+  bytes: number;
+  lookbackSec: number;
+  recordedSec: number;
+  videoCodec: "vp9" | "vp8";
+  audioCodec: "opus" | null;
+  decoderConfig: {
+    video: VideoDecoderConfig | null;
+    audio: AudioDecoderConfig | null;
+  };
+}
+
+export interface RecorderStatus {
+  state: "idle" | "armed" | "clipping";
+  tabId: number | null;
+  bufferSec: number;
+  clipSec: number;
+  clipBytes: number;
+  maxBytes: number;
+  ceilingHit: boolean;
+}
+
+export interface SignedClipUpload {
+  cloud_name: string;
+  api_key: string;
+  timestamp: number;
+  folder: string;
+  signature: string;
+  resource_type?: string;
+  upload_url: string;
 }

@@ -9,6 +9,9 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   sessionTracking: "prompt",
   displayMode: "auto",
   pauseOnPanel: false,
+  lookbackSec: 120,
+  clipMaxMb: 85,
+  videoBitrate: 2_000_000,
 };
 
 export function normalizeApiBaseUrl(raw: string): string {
