@@ -27,7 +27,7 @@ While an episode plays fullscreen, press **one hotkey** (`Command+Shift+1`). A s
 | `3` | Character | What the character did, who, and optionally why it matters |
 | `4` | Clip | Recording that **you** start and stop (no fixed length), able to reach back to before you pressed. After you stop and trim it, you pick Scene, Line or Character and write the text. |
 
-In modes 1–3, the frame from the moment you pressed is attached as a picture with one keystroke (`P`), when the site allows capture. Lessons go in **why it matters** (the moment's `why` field); the thought about the whole episode is still asked when you finish the episode.
+In modes 1–3, the frame from the moment you pressed fills the panel and is kept as the picture unless you turn it off, when the site allows capture. Lessons go in **why it matters** (the moment's `why` field); the thought about the whole episode is still asked when you finish the episode.
 
 Save with `Command+Enter`. The panel disappears and the video never left fullscreen. The moment is saved through the redesign's `/api/moments/` with `source: EXTENSION`, the exact video time and the episode, so it shows up on the show, character and gallery pages like any other moment.
 

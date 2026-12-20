@@ -25,6 +25,6 @@
   "host_permissions": ["https://api.cloudinary.com/*"],
   "optional_host_permissions": ["<all_urls>"],
   "web_accessible_resources": [
-    { "resources": ["panel.html", "panel.js", "style.css"], "matches": ["<all_urls>"] }
+    { "resources": ["panel.html", "panel-host.js", "panel.js", "panel.css"], "matches": ["<all_urls>"] }
   ]
 }

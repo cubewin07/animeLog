@@ -8,7 +8,7 @@ Throwaway test extension for the Phase 0 spikes in `docs/plans/watch-capture/imp
 |---|---|
 | `manifest.json` | MV3 manifest: the `Command+Shift+1` global hotkey, tab capture, offscreen, displays, optional all-sites access |
 | `sw.js` | Service worker: hotkey, finding the watch tab, frame grab at key press, overlay (modal `<dialog>` + iframe) or popup on the other display, the results log |
-| `panel.html`, `panel.js` | The capture panel used by both hosts: context, frame thumbnail, mode picker, a text box, and the keys it received |
+| `panel.html`, `panel.css`, `panel.js`, `panel-host.js` | The capture panel used by both hosts. It is the moment card being made: the frozen frame, with the line or the character's name typed onto it. Saves to the lab's log only; the keys it received are in the log and the report. |
 | `lab.html`, `lab.js` | The lab: runs each spike, shows the live log, builds the report |
 | `lib/recorder.js` | WebCodecs recorder: VP9 + Opus, rolling lookback, open-ended clip to OPFS, trim + mux to WebM |
 | `lib/synthetic.js` | Test pattern for 0.5: a flash and a beep on every whole second |

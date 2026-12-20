@@ -164,6 +164,7 @@ function summarize(e) {
       if (o.state === 'error') bits.push(`<span class="bad">${escapeHtml(o.error)}</span>`);
       if (e.frameCapture?.error) bits.push(`<span class="warn">frame grab: ${escapeHtml(e.frameCapture.error)}</span>`);
       bits.push(`video ${e.videoTime != null ? e.videoTime.toFixed(1) + ' s' : 'not found'}`);
+      if (e.show) bits.push(`${escapeHtml(e.show.name)}, episode ${escapeHtml(e.show.episode ?? '?')}, MyAnimeList ${escapeHtml(e.show.ids.myanimelist ?? 'not found')}, anikoto ${escapeHtml(e.show.ids.anikoto ?? 'not found')}`);
       return bits.join(' · ');
     }
     case 'panel-close':
@@ -564,9 +565,10 @@ async function buildReport() {
     (e.mode === 'window' ? `, landed on ${e.opened?.landedDisplay} (other display: ${e.opened?.onOtherDisplay})` : '') +
     (e.opened?.error ? `, error: ${e.opened.error}` : '') +
     `, tab via "${e.hotkey?.why}"` +
+    (e.show ? `, show "${e.show.name}" ep ${e.show.episode} (MyAnimeList ${e.show.ids.myanimelist}, anikoto ${e.show.ids.anikoto})` : '') +
     (e.frameCapture?.error ? `, frame grab error: ${e.frameCapture.error}` : '');
   const closes = log.filter((e) => e.type === 'panel-close').map((e) => `  - ${e.at.slice(11, 19)} ${e.reason}: fullscreen after close ${e.after?.page?.fullscreen} (window ${e.after?.window?.state})`);
-  const saves = log.filter((e) => e.type === 'panel-save').map((e) => `  - keys the panel received: ${e.keysSeenByPanel}`);
+  const saves = log.filter((e) => e.type === 'panel-save').map((e) => `  - saved ${e.text}; keys the panel received: ${e.keysSeenByPanel}`);
 
   const section = (id, name, evidence) =>
     `## ${id} ${name}\n\n**Result:** ${results.status[id] || 'not run'}\n\n${results.notes[id] ? `**Notes:** ${results.notes[id]}\n\n` : ''}${evidence ? `**Evidence:**\n\n${evidence}\n\n` : ''}`;

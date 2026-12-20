@@ -33,8 +33,8 @@ sequenceDiagram
     Tab-->>SW: show ids, names, episode (top frame), currentTime (player iframe)
     SW->>SW: grab current frame, resolve show (ExternalId cache)
     SW->>Panel: open with captureId
-    You->>Panel: 2 (Line), type, P (attach frame), Command+Enter
-    Panel->>SW: save(captureId, kind, text, why, characters, attachFrame)
+    You->>Panel: 2 (Line), type, Command+Enter
+    Panel->>SW: save(captureId, kind, text, why, characters, keepPicture)
     SW->>SW: enqueue in IndexedDB
     SW->>API: POST /api/moments/ (multipart, Authorization: Token …)
     API-->>SW: 201, or 200 if client_id already saved
@@ -107,7 +107,7 @@ type CaptureSnapshot = {
 
     It does **not** use the URL slug (only some end in a random id) or parse the page title (its wording changes from show to show).
   - `generic.ts`: JSON-LD `TVEpisode` / `Episode`, then `og:title`, then `document.title` patterns (`Title - Episode 5`, `Title Ep. 5`, `Title S2E5`). The patterns only match an episode marker at the end; they never split on a bare ` - `, which can be part of a name (*Bleach: Thousand-Year Blood War - The Calamity*). No `ids`, so moments from other sites always ask for the show.
-- **Frame grab:** `chrome.tabs.captureVisibleTab(windowId, { format: "jpeg", quality: 90 })` **before** any UI appears, so the panel is never in it. While the recorder is armed, the frame comes from the live video track instead (exact frame, no rate limit). A few sampled pixels set `frameLooksBlack`. Discarded unless you attach it.
+- **Frame grab:** `chrome.tabs.captureVisibleTab(windowId, { format: "jpeg", quality: 90 })` **before** any UI appears, so the panel is never in it. While the recorder is armed, the frame comes from the live video track instead (exact frame, no rate limit). A few sampled pixels set `frameLooksBlack`. Attached unless you turn it off (§6). Not used when no video was found.
 
 ## 4. Recognising the show (`ExternalId`)
 
@@ -127,7 +127,7 @@ type CaptureSnapshot = {
 | | Overlay (same screen) | Second-monitor popup |
 |---|---|---|
 | Host | A `<dialog>` opened with `showModal()` in the top frame, inside a closed shadow root (`::backdrop` transparent, `cancel` prevented), containing `<iframe src="chrome-extension://…/panel.html?capture=…&host=overlay">` | `chrome.windows.create({ type: "popup", url: panel.html?…&host=window, left, top, width: 420, height: 600, focused: true })` |
-| Placement | Bottom-right card, 420 px wide, no backdrop, the video stays clickable | On a display that doesn't contain the watch window (`chrome.system.display.getInfo()` vs `chrome.windows.get(windowId)`). The position you drag it to is remembered per display layout. |
+| Placement | Bottom-right card, 440 px wide, no backdrop | On a display that doesn't contain the watch window (`chrome.system.display.getInfo()` vs `chrome.windows.get(windowId)`). The position you drag it to is remembered per display layout. |
 | Fullscreen | Stays: the modal dialog joins the top layer after the fullscreen element (on anikoto, the player iframe) and is the only thing there that takes input. The player can't be clicked while the panel is open. Verified in Chromium for a player in the page and in a cross-origin iframe (`spikes.md`). | Stays, **if "Displays have separate Spaces" is on**. Onboarding shows this setting once when two displays are attached. |
 | `Esc` | Never used (exits fullscreen) | Allowed, closes the window |
 | After save | Dialog closed and removed, focus returned to the previously focused element so player shortcuts work again | Window closes, or stays as a "moment pad" listing this episode's moments (setting). Watch window refocused. |
@@ -139,29 +139,43 @@ type CaptureSnapshot = {
 
 Keyboard-first. `Command+Enter` saves everywhere.
 
-**Step 1: picker.** Big choices with their digit, the context underneath:
+**The panel is the moment card you are making.** It opens small, so it covers little of the video, and grows only when you write. The frozen frame is cropped to the video. The show, episode and × stay in the same place in both steps. Working version: `Extension/spikes/panel.*`.
 
 ```
- Frieren · S1 · Ep 5 · 12:34                     [change]
- ┌─────────┬────────┬─────────────┬────────┐
- │1 Scene  │2 Line  │3 Character  │4 Clip  │
- └─────────┴────────┴─────────────┴────────┘
- Enter = Line (last used)                 A = arm recorder
+ Step 1                                     Step 2
+ ┌────────────────────────────────────────┐ ┌────────────────────────────────────────┐
+ │ Frieren                              × │ │ Frieren                              × │
+ │ Episode 5 · 12:34            [change]  │ │ Episode 5                    [change]  │
+ │ ┌──────────┐ ┌──────────┐ ┌──────────┐ │ ├────────────────────────────────────────┤
+ │ │ (frame)  │ │  ──────  │ │ ▬▬▬▬     │ │ │            (frozen frame)              │
+ │ └──────────┘ └──────────┘ └──────────┘ │ │      It's the small things that        │
+ │  Scene 1      Line 2       Character 3 │ ├────────────────────────────────────────┤
+ ├────────────────────────────────────────┤ │ Scene  Line  Character   −5s 12:34 +5s │
+ │ ◉ Record a clip  4                     │ ├────────────────────────────────────────┤
+ └────────────────────────────────────────┘ │ Who said it      Optional              │
+                                            │ Why it matters   Optional              │
+                                            │ ☑ Keep the picture      [Save line ⌘↵] │
+                                            └────────────────────────────────────────┘
 ```
+
+**Step 1: pick.** The frame is shown three times, drawn as each kind of card, so you see what you are making. `1`–`4` pick; the kind you used last has focus, ringed in its colour, so `Enter` picks it. The card you pick grows into the one you write on (no animation with reduced motion). A clip is a different action, so it has its own row.
 
 - Clip is disabled with "Press A to arm the recorder" until the recorder is armed for this tab (`A` counts as the invocation from constraint 7).
-- If the show is unknown, "Which show is this?" (§4) sits above the picker. You can skip it.
+- If the show is unknown, "Which show is this?" (§4) takes the place of the show's name. You can skip it.
 
-**Step 2: form**, matching the redesign's moment cards:
+**Step 2: write.** Focus goes to the main field. The save button takes the kind's colour.
 
-| Field | Scene | Line | Character |
+| | Scene | Line | Character |
 |---|---|---|---|
-| `text` (required) | What happens | The line | What they did |
-| `characters` | — | Who said it | Who it's about |
-| `why` | Why it matters (optional) | same | same |
-| Picture | `P` attaches the grabbed frame (thumbnail shown); disabled with a hint if it looked black | same | same |
-| Timestamp | `−5s` / `+5s` nudges (you usually press after the moment) | same | same |
+| On the frame | Blue top edge | `text`, as a subtitle | `characters`, on the nameplate, ochre outline |
+| Below it | `text`: What happens | `characters`: Who said it (optional) | `text`: What they did |
+| | `why`: Why it matters (optional) | same | same |
 
+- **Picture:** kept by default, since it is already on the card. "Keep the picture" turns it off: a line or name stands alone on a plain card, and a scene is only its words. No video, a black frame or a refused grab is said in step 1, and the picture is left out.
+- **Time:** `−5s` / `+5s` beside the kinds (you usually press after the moment).
+- Changing the kind keeps what you typed.
+- The picture is blurred behind a typed line or name, so the player's own subtitle can't be read through it.
+- Over the video the panel is always dark, so it doesn't light up a dark room. On the second monitor it follows the system.
 - Characters: type-ahead over the series' `FavoriteCharacter` names; a new name is sent in `character_names` and the redesign creates the character.
 - × or the hotkey closes. Saving shows "Saved" or "Saved offline, will sync" for a second.
 
@@ -174,7 +188,7 @@ Keyboard-first. `Command+Enter` saves everywhere.
 
 **Finish episode** (when session driving is on, §7): at 85% of the duration or when the adapter sees the credits/next-episode marker, a small "Finish episode 5?" pill appears (overlay corner or popup). Pressing the hotkey while it shows opens score 1–10 and one thought, then `Command+Enter`.
 
-Visual direction: the redesign's tokens (`design/tokens.css` from #31/#33) at panel scale, light and dark following the system. Respect `prefers-reduced-motion`. Every control has a label and visible focus.
+Visual direction: the redesign's tokens (`design/tokens.css` from #31/#33) at panel scale; dark over the video, following the system on the second monitor. Respect `prefers-reduced-motion`. Every control has a label and visible focus.
 
 ## 7. Driving the watch session (`/api/sessions/`)
 

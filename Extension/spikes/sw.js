@@ -2,8 +2,9 @@
 // Throwaway Phase 0 code (docs/plans/watch-capture/implementation.md). Not the real extension.
 
 const PANEL_W = 440;
-const PANEL_H = 540;
+const PANEL_H = 290; // the panel then fits the window to its content
 const SETTLE_MS = 800;
+const SAVED_MS = 700; // how long "Saved" stays up before the panel closes
 
 // ---------- results log (shown live in the lab) ----------
 
@@ -95,6 +96,14 @@ function collectFrame(full) {
     (a, b) => Number(!b.paused) - Number(!a.paused) || b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight,
   );
   const v = usable[0];
+  // Where the picture itself is (without letterbox bars), as fractions of this frame's viewport.
+  const pictureRect = (el) => {
+    const box = el.getBoundingClientRect();
+    const ratio = el.videoWidth && el.videoHeight ? el.videoWidth / el.videoHeight : box.width / box.height;
+    const w = Math.min(box.width, box.height * ratio);
+    const h = Math.min(box.height, box.width / ratio);
+    return { x: (box.left + (box.width - w) / 2) / innerWidth, y: (box.top + (box.height - h) / 2) / innerHeight, w: w / innerWidth, h: h / innerHeight };
+  };
   const out = {
     isTop: window === window.top,
     frameUrl: location.href,
@@ -106,6 +115,7 @@ function collectFrame(full) {
           paused: v.paused,
           width: v.clientWidth,
           height: v.clientHeight,
+          rect: pictureRect(v),
           src: (v.currentSrc || (v.srcObject ? '[MediaStream]' : '')).slice(0, 160),
         }
       : null,
@@ -117,8 +127,46 @@ function collectFrame(full) {
     out.headings = [...document.querySelectorAll('h1, h2')].slice(0, 4).map((h) => h.textContent.trim().slice(0, 120));
     out.jsonLd = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent.slice(0, 1500));
     out.iframes = [...document.querySelectorAll('iframe')].map((f) => (f.src || '').slice(0, 200));
+    out.iframeRects = [...document.querySelectorAll('iframe')].map((f) => {
+      const b = f.getBoundingClientRect();
+      return { src: f.src || '', x: b.left / innerWidth, y: b.top / innerHeight, w: b.width / innerWidth, h: b.height / innerHeight };
+    });
+    // anikoto: ids first, names only for display and search (design.md §3).
+    const active = document.querySelector('#w-episodes a.active');
+    const name = document.querySelector('h1.d-title')?.textContent.trim();
+    if (name) {
+      out.show = {
+        name,
+        episode: active?.dataset.num || location.pathname.match(/\/ep-(\d+)/)?.[1] || null,
+        ids: { myanimelist: active?.dataset.mal || null, anikoto: document.querySelector('#watch-main')?.dataset.id || null },
+      };
+    }
   }
   return out;
+}
+
+// The video's place in the visible tab, as fractions, or null when it can't be worked out.
+function cropFor(top, videoFrame) {
+  if (!videoFrame) return null;
+  let { x, y, w, h } = videoFrame.video.rect;
+  if (!videoFrame.isTop) {
+    const sameHost = (src) => {
+      try {
+        return new URL(src).host === new URL(videoFrame.frameUrl).host;
+      } catch {
+        return false;
+      }
+    };
+    const frames = top?.iframeRects || [];
+    const f = frames.find((r) => r.src === videoFrame.frameUrl) || frames.find((r) => sameHost(r.src));
+    if (!f) return null;
+    [x, y, w, h] = [f.x + x * f.w, f.y + y * f.h, w * f.w, h * f.h];
+  }
+  const right = Math.min(1, x + w);
+  const bottom = Math.min(1, y + h);
+  x = Math.max(0, x);
+  y = Math.max(0, y);
+  return right - x > 0.1 && bottom - y > 0.1 ? { x, y, w: right - x, h: bottom - y } : null;
 }
 
 async function inspectTab(tabId, full) {
@@ -130,7 +178,7 @@ async function inspectTab(tabId, full) {
     withVideo.sort(
       (a, b) => Number(!b.video.paused) - Number(!a.video.paused) || b.video.width * b.video.height - a.video.width * a.video.height,
     );
-    return { ok: true, top, videoFrame: withVideo[0] || null, frameCount: frames.length };
+    return { ok: true, top, videoFrame: withVideo[0] || null, crop: cropFor(top, withVideo[0]), frameCount: frames.length };
   } catch (e) {
     return { ok: false, error: String(e) };
   }
@@ -220,16 +268,16 @@ function overlayToggle(panelUrl, action) {
   const root = host.attachShadow({ mode: 'closed' });
   const style = document.createElement('style');
   style.textContent = `
-    dialog { position: fixed; inset: auto 24px 24px auto; width: 440px; height: 540px;
-      max-width: calc(100vw - 48px); max-height: calc(100vh - 48px); margin: 0; padding: 0;
+    dialog { position: fixed; inset: auto 0 0 auto; width: 488px; height: 660px;
+      max-width: 100vw; max-height: 100vh; margin: 0; padding: 0;
       border: 0; background: transparent; overflow: visible; color-scheme: normal; }
     dialog::backdrop { background: transparent; }
-    iframe { width: 100%; height: 100%; border: 0; border-radius: 14px; background: transparent;
-      box-shadow: 0 12px 40px rgba(0, 0, 0, .45); color-scheme: normal; }`;
+    /* Same scheme as the panel's own document, or Chromium paints an opaque page behind it. */
+    iframe { width: 100%; height: 100%; border: 0; background: transparent; color-scheme: dark; }`;
   const dialog = document.createElement('dialog');
   const frame = document.createElement('iframe');
   frame.src = panelUrl;
-  frame.title = 'AnimeLog capture (spike)';
+  frame.title = 'AnimeLog capture';
   dialog.append(frame);
   // Esc exits fullscreen at browser level anyway; don't let it also silently close the panel.
   dialog.addEventListener('cancel', (e) => e.preventDefault());
@@ -318,6 +366,10 @@ async function handleHotkey(tabArg) {
     frameCapture: frame.error ? { error: frame.error } : { ok: true, ms: frame.ms },
     snapshotOk: snapshot.ok,
     videoTime: snapshot.videoFrame?.video?.currentTime ?? null,
+    show: snapshot.top?.show ?? null,
+    pageTitle: snapshot.top?.title ?? null,
+    ogTitle: snapshot.top?.ogTitle ?? null,
+    crop: snapshot.crop ?? null,
     videoFrameUrl: snapshot.videoFrame?.frameUrl?.slice(0, 120) ?? null,
     opened,
     before,
@@ -438,6 +490,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return true;
     case 'panel-save':
       log('panel-save', { host: msg.host, text: msg.text, keysSeenByPanel: msg.keys, captureId: msg.captureId })
+        .then(() => sleep(SAVED_MS))
         .then(() => closePanel({ host: msg.host, tabId: msg.tabId, reason: 'saved' }))
         .then(() => sendResponse({ ok: true }));
       return true;
