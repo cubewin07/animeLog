@@ -249,6 +249,36 @@ export function OptionsApp() {
           Pause video while capture panel is open
         </label>
       </section>
+
+      <section className="opt-card">
+        <h2>Clip recording</h2>
+        <div className="opt-field">
+          <label htmlFor="lookback-sec">Rolling lookback buffer (seconds)</label>
+          <input
+            id="lookback-sec"
+            className="opt-input"
+            type="number"
+            min={15}
+            max={300}
+            value={settings.lookbackSec}
+            onChange={(e) => setSettings({ ...settings, lookbackSec: Number(e.target.value) || 120 })}
+            onBlur={() => void persist({ lookbackSec: settings.lookbackSec })}
+          />
+        </div>
+        <div className="opt-field">
+          <label htmlFor="clip-max-mb">Clip size ceiling (MB, stays under Cloudinary 100 MB limit)</label>
+          <input
+            id="clip-max-mb"
+            className="opt-input"
+            type="number"
+            min={10}
+            max={95}
+            value={settings.clipMaxMb}
+            onChange={(e) => setSettings({ ...settings, clipMaxMb: Number(e.target.value) || 85 })}
+            onBlur={() => void persist({ clipMaxMb: settings.clipMaxMb })}
+          />
+        </div>
+      </section>
     </main>
   );
 }
