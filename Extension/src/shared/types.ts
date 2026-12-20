@@ -128,3 +128,27 @@ export interface PendingQueueItem {
   attempts: number;
   lastError: string | null;
 }
+
+export interface CaptureSnapshot {
+  captureId: string;
+  capturedAt: string;
+  tabId: number;
+  windowId: number;
+  url: string;
+  detected: DetectedShow | null;
+  video: VideoState | null;
+  fullscreen: boolean;
+  frameKey: string | null;
+  frameDataUrl: string | null;
+  resolved: ResolvedShow | null;
+}
+
+export interface PanelDraft {
+  mode: "scene" | "line" | "character" | null;
+  text: string;
+  who: string;
+  why: string;
+  attachFrame: boolean;
+  timestampOffsetSec: number;
+  updatedAt: string;
+}
