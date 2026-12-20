@@ -1,6 +1,6 @@
 import type { RuntimeMessage } from "../shared/messages";
 import { getSettings } from "../shared/settings";
-import type { CaptureSnapshot, MomentCreatePayload, PanelDraft, ResolvedShow } from "../shared/types";
+import type { CaptureSnapshot, MomentCreatePayload, PanelDraft, RecorderStatus, ResolvedShow } from "../shared/types";
 import { isUrlAllowed } from "./allowlist";
 import { ApiClient, ApiError } from "./api";
 import { chooseHostMode, closeOpenPanel, openPanelOverlay, openPanelPopup, savePopupPosition } from "./display";
@@ -76,11 +76,57 @@ async function bootstrapAllowlistedTabs(): Promise<void> {
   await injectDetectorIntoOpenTabs(settings.allowlist);
 }
 
+const IDLE_RECORDER: RecorderStatus = {
+  state: "idle",
+  tabId: null,
+  bufferSec: 0,
+  clipSec: 0,
+  clipBytes: 0,
+  maxBytes: 0,
+  ceilingHit: false,
+};
+
+async function ensureOffscreenDocument(): Promise<void> {
+  const hasDoc = await chrome.offscreen?.hasDocument?.();
+  if (hasDoc) return;
+  await chrome.offscreen.createDocument({
+    url: "offscreen.html",
+    reasons: [chrome.offscreen.Reason.USER_MEDIA],
+    justification: "Capture tab video/audio, encode with WebCodecs, and mux clips to WebM.",
+  });
+}
+
+async function getRecorderStatus(): Promise<RecorderStatus> {
+  const hasDoc = await chrome.offscreen?.hasDocument?.().catch(() => false);
+  if (!hasDoc) return IDLE_RECORDER;
+  try {
+    const res = (await chrome.runtime.sendMessage({ type: "offscreen-status" })) as { status?: RecorderStatus };
+    if (res?.status) return res.status;
+  } catch {
+    // Offscreen not responding.
+  }
+  return IDLE_RECORDER;
+}
+
 async function toggleCapturePanel(tabArg?: chrome.tabs.Tab): Promise<void> {
+  // If a clip is currently recording, the hotkey stops it and transitions the panel to trim mode.
+  const recStatus = await getRecorderStatus();
+  const stoppedClip = recStatus.state === "clipping";
+  if (stoppedClip) {
+    const stopped = (await chrome.runtime.sendMessage({ type: "offscreen-stop-clip" }).catch(() => null)) as {
+      ok?: boolean;
+      clip?: { name: string; bytes: number; lookbackSec: number; recordedSec: number };
+    } | null;
+    if (stopped?.ok && stopped.clip) {
+      await chrome.storage.session.set({ pendingClipTrim: stopped.clip });
+    }
+  }
+
   const sess = await chrome.storage.session.get(["popupWindowId", "overlayTabId"]);
   if (sess.popupWindowId != null) {
     const win = await chrome.windows.get(sess.popupWindowId).catch(() => null);
     if (win) {
+      if (stoppedClip) return;
       await closeOpenPanel("window");
       return;
     }
@@ -88,6 +134,7 @@ async function toggleCapturePanel(tabArg?: chrome.tabs.Tab): Promise<void> {
   if (sess.overlayTabId != null) {
     const tab = await chrome.tabs.get(sess.overlayTabId).catch(() => null);
     if (tab) {
+      if (stoppedClip) return;
       await closeOpenPanel("overlay", tab.id);
       return;
     }
@@ -265,15 +312,19 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, sender, sendResponse)
           "drafts",
           "sessionConflict",
           "finishPrompt",
+          "pendingClipTrim",
         ]);
         const capture = (sess.activeCapture as CaptureSnapshot | undefined) ?? null;
         const drafts = (sess.drafts as Record<string, PanelDraft> | undefined) ?? {};
         const draft = capture ? drafts[String(capture.tabId)] ?? null : null;
+        const recorder = await getRecorderStatus();
         sendResponse({
           capture: capture && (!msg.captureId || capture.captureId === msg.captureId) ? capture : null,
           draft,
           sessionConflict: sess.sessionConflict ?? null,
           finishPrompt: sess.finishPrompt ?? null,
+          recorder,
+          pendingClipTrim: sess.pendingClipTrim ?? null,
         });
       })();
       return true;
@@ -521,6 +572,165 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, sender, sendResponse)
         const items = await listPending();
         sendResponse({ ok: true, remaining: items.length });
       });
+      return true;
+    }
+
+    case "recorder-status": {
+      void getRecorderStatus().then((status) => sendResponse({ ok: true, status }));
+      return true;
+    }
+
+    case "recorder-arm": {
+      void (async () => {
+        try {
+          const settings = await getSettings();
+          await ensureOffscreenDocument();
+          const streamId = await new Promise<string>((resolve, reject) => {
+            chrome.tabCapture.getMediaStreamId({ targetTabId: msg.tabId }, (id) => {
+              if (chrome.runtime.lastError || !id) {
+                reject(new Error(chrome.runtime.lastError?.message || "Could not get tab media stream ID."));
+              } else {
+                resolve(id);
+              }
+            });
+          });
+          const res = (await chrome.runtime.sendMessage({
+            type: "offscreen-arm",
+            streamId,
+            tabId: msg.tabId,
+            lookbackSec: settings.lookbackSec,
+            clipMaxMb: settings.clipMaxMb,
+            videoBitrate: settings.videoBitrate,
+          })) as { ok: boolean; status?: RecorderStatus; error?: string };
+          if (res?.ok) {
+            await chrome.action.setBadgeText({ text: "REC" });
+            await chrome.action.setBadgeBackgroundColor({ color: "#c4302a" });
+          }
+          sendResponse(res);
+        } catch (err) {
+          sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+      })();
+      return true;
+    }
+
+    case "recorder-disarm": {
+      void (async () => {
+        await chrome.runtime.sendMessage({ type: "offscreen-disarm" }).catch(() => {});
+        await chrome.storage.session.remove("pendingClipTrim");
+        await refreshBadge();
+        sendResponse({ ok: true });
+      })();
+      return true;
+    }
+
+    case "recorder-start-clip": {
+      void chrome.runtime
+        .sendMessage({ type: "offscreen-start-clip" })
+        .then((res) => sendResponse(res))
+        .catch((err) => sendResponse({ ok: false, error: String(err) }));
+      return true;
+    }
+
+    case "recorder-stop-clip": {
+      void (async () => {
+        try {
+          const res = (await chrome.runtime.sendMessage({ type: "offscreen-stop-clip" })) as {
+            ok: boolean;
+            clip?: { name: string; bytes: number; lookbackSec: number; recordedSec: number };
+            status?: RecorderStatus;
+            error?: string;
+          };
+          if (res?.ok && res.clip) {
+            await chrome.storage.session.set({ pendingClipTrim: res.clip });
+          }
+          sendResponse(res);
+        } catch (err) {
+          sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+      })();
+      return true;
+    }
+
+    case "recorder-save-clip": {
+      void (async () => {
+        try {
+          const settings = await getSettings();
+          const api = new ApiClient(settings.apiBaseUrl, settings.token);
+          const signature = await api.signClipUpload();
+          const uploaded = (await chrome.runtime.sendMessage({
+            type: "offscreen-mux-upload",
+            startSec: msg.startSec,
+            endTrimSec: msg.endTrimSec,
+            signature,
+          })) as { ok: boolean; public_id?: string; bytes?: number; duration?: number; error?: string };
+          if (!uploaded?.ok || !uploaded.public_id) {
+            sendResponse({ ok: false, error: uploaded?.error || "Clip upload failed." });
+            return;
+          }
+
+          const sess = await chrome.storage.session.get(["activeCapture", "drafts"]);
+          const capture = sess.activeCapture as CaptureSnapshot | undefined;
+          const resolved = msg.resolved ?? capture?.resolved ?? null;
+          const detected = capture?.detected ?? null;
+
+          const payload: MomentCreatePayload = {
+            kind: "SCENE",
+            series: resolved?.series ?? null,
+            season: resolved?.season ?? null,
+            movie: resolved?.movie ?? null,
+            episode_number: resolved?.season ? (detected?.episode ?? null) : null,
+            timestamp_seconds: msg.timestampSeconds != null ? Math.max(0, Math.round(msg.timestampSeconds)) : null,
+            text: msg.text.trim() || "Saved clip",
+            why: msg.why.trim(),
+            character_names: [],
+            source: "EXTENSION",
+            client_id: msg.captureId,
+            source_meta: {
+              provider: detected?.provider ?? null,
+              adapter: detected?.adapter ?? null,
+              url: capture?.url ?? "",
+              page_title: detected?.pageTitle ?? "",
+              detected_title: detected?.title ?? null,
+              detected_episode: detected?.episode ?? null,
+              external_ids: detected?.externalIds ?? [],
+            },
+            clip_public_id: uploaded.public_id,
+            clip_bytes: uploaded.bytes,
+            clip_duration_seconds: uploaded.duration,
+          };
+
+          await enqueuePending({
+            id: msg.captureId,
+            kind: "moment",
+            createdAt: new Date().toISOString(),
+            payload: payload as unknown as Record<string, unknown>,
+            needsShow: !resolved,
+            detected: detected ?? undefined,
+            attempts: 0,
+            lastError: null,
+          });
+          await chrome.storage.session.remove("pendingClipTrim");
+          if (msg.tabId != null) {
+            const drafts = { ...((sess.drafts as Record<string, PanelDraft> | undefined) ?? {}) };
+            delete drafts[String(msg.tabId)];
+            await chrome.storage.session.set({ drafts });
+          }
+
+          if (resolved) {
+            await runSync();
+          } else {
+            await refreshBadge();
+          }
+
+          setTimeout(() => {
+            void closeOpenPanel(msg.host, msg.tabId);
+          }, 550);
+          sendResponse({ ok: true, queuedNeedsShow: !resolved });
+        } catch (err) {
+          sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+      })();
       return true;
     }
 
