@@ -4,10 +4,13 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from .models import (
+    CLIENT_TOKEN_SCOPES,
+    DEFAULT_EXTENSION_SCOPES,
     AnimeMovie,
     AnimeSeason,
     AnimeSeries,
     CaptureSource,
+    ClientToken,
     FavoriteCharacter,
     Genre,
     Image,
@@ -470,3 +473,36 @@ class GalleryUploadSerializer(serializers.Serializer):
             raise serializers.ValidationError({"character": "That character is from another show."})
         attrs["series"] = series
         return attrs
+
+
+class ClientTokenSerializer(serializers.ModelSerializer):
+    is_active = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = ClientToken
+        fields = [
+            "id",
+            "name",
+            "prefix",
+            "scopes",
+            "is_active",
+            "created_at",
+            "last_used_at",
+            "revoked_at",
+        ]
+        read_only_fields = fields
+
+
+class ClientTokenCreateSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=120)
+    scopes = serializers.ListField(
+        child=serializers.ChoiceField(choices=CLIENT_TOKEN_SCOPES),
+        required=False,
+        default=lambda: list(DEFAULT_EXTENSION_SCOPES),
+    )
+
+    def validate_name(self, value):
+        cleaned = (value or "").strip()
+        if not cleaned:
+            raise serializers.ValidationError("Give this token a name.")
+        return cleaned
