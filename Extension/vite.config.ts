@@ -11,6 +11,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         options: resolve(import.meta.dirname, "options.html"),
+        panel: resolve(import.meta.dirname, "panel.html"),
+        popup: resolve(import.meta.dirname, "popup.html"),
         "service-worker": resolve(import.meta.dirname, "src/background/service-worker.ts"),
       },
       output: {
