@@ -32,6 +32,8 @@ Source of truth: `Backend/animeLog/models.py`.
 | `Genre` | Tag on a series. |
 | `Studio` | Anime-only production studio. |
 | `ActivityEvent` | Timestamped journal progress and writing milestones powering streaks and XP. Events for removed books (`target_type="book"`) are kept on purpose: XP still counts them. Progress a season or movie is added with is `backfilled` (watched before today): no streak, no activity grid, not in *This week*. |
+| `ClientToken` | Scoped personal API token for the browser extension, MCP server, or other clients (`Authorization: Token <key>`). Stored SHA-256 hashed; raw key shown once on creation. |
+| `ExternalId` | Maps an external provider ID (e.g. `myanimelist`, `anikoto`) to a series and optionally a season or movie. Unique on `(provider, value)`. |
 
 Do not add quote/highlight/tag models unless asked. Extend the existing ones. (`Moment` is the one exception, asked for in the moments redesign: lines live there, not in a separate quote model.)
 
@@ -68,6 +70,7 @@ Spawn `backend` / `frontend` for independent slices. Keep contract work (seriali
 - Logging an episode is one call, `POST /api/sessions/log/`, and must stay undoable through `POST /api/sessions/{id}/unlog/`, which restores the progress it replaced.
 - Rating is 1–10 or null. Progress is a count (episodes, or a movie's minutes), not a percentage.
 - CORS is required once the SPA talks to Django; configure it in Django, not by disabling the browser.
+- API & MCP auth is gated by `API_REQUIRE_AUTH` (default `False` locally; set `True` when hosted). Clients such as the watch-capture browser extension authenticate with scoped `ClientToken`s via `Authorization: Token <key>`; token management (`/api/client-tokens/`) is session-only.
 - Do not commit `.venv`, `__pycache__`, `node_modules`, or `db.sqlite3` going forward.
 - Do not treat the checked-in `SECRET_KEY` as production-ready.
 
