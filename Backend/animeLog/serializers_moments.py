@@ -11,6 +11,7 @@ from .models import (
     AnimeSeries,
     CaptureSource,
     ClientToken,
+    ExternalId,
     FavoriteCharacter,
     Genre,
     Image,
@@ -472,6 +473,59 @@ class GalleryUploadSerializer(serializers.Serializer):
         if character is not None and character.series_id != series.pk:
             raise serializers.ValidationError({"character": "That character is from another show."})
         attrs["series"] = series
+        return attrs
+
+
+class ExternalIdSerializer(serializers.ModelSerializer):
+    series_title = serializers.CharField(source="series.title", read_only=True)
+    season_title = serializers.SerializerMethodField()
+    movie_title = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ExternalId
+        fields = [
+            "id",
+            "provider",
+            "value",
+            "series",
+            "series_title",
+            "season",
+            "season_title",
+            "movie",
+            "movie_title",
+            "created_at",
+        ]
+        read_only_fields = ["id", "series_title", "season_title", "movie_title", "created_at"]
+
+    def get_season_title(self, obj):
+        return str(obj.season) if obj.season_id else None
+
+    def get_movie_title(self, obj):
+        return obj.movie.title if obj.movie_id else None
+
+    def validate_provider(self, value):
+        cleaned = (value or "").strip().lower()
+        if not cleaned:
+            raise serializers.ValidationError("Provider is required.")
+        return cleaned
+
+    def validate_value(self, value):
+        cleaned = (value or "").strip()
+        if not cleaned:
+            raise serializers.ValidationError("External id value is required.")
+        return cleaned
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        series = attrs.get("series") or (self.instance.series if self.instance else None)
+        season = attrs["season"] if "season" in attrs else (self.instance.season if self.instance else None)
+        movie = attrs["movie"] if "movie" in attrs else (self.instance.movie if self.instance else None)
+        if season is not None and movie is not None:
+            raise serializers.ValidationError({"movie": "An external id can point to a season or a movie, not both."})
+        if season is not None and series is not None and season.series_id != series.pk:
+            raise serializers.ValidationError({"season": "This season belongs to a different series."})
+        if movie is not None and series is not None and movie.series_id != series.pk:
+            raise serializers.ValidationError({"movie": "This movie belongs to a different series."})
         return attrs
 
 

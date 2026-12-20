@@ -62,7 +62,7 @@ class ClientTokenTests(APITestCase):
 
     @override_settings(API_REQUIRE_AUTH=True)
     def test_require_auth_blocks_anonymous_across_new_and_old_endpoints(self):
-        for url in ("/api/moments/", "/api/series/", "/api/sessions/current/", "/api/client-tokens/"):
+        for url in ("/api/moments/", "/api/series/", "/api/sessions/current/", "/api/external-ids/", "/api/client-tokens/"):
             res = self.client.get(url)
             self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED, f"Expected 401 on {url}, got {res.status_code}")
 
@@ -110,9 +110,11 @@ class ClientTokenTests(APITestCase):
     @override_settings(API_REQUIRE_AUTH=True)
     def test_scopes_are_enforced_per_resource(self):
         _, read_only = ClientToken.create_token("Read only", scopes=["read"])
-        _, writer = ClientToken.create_token("Writer", scopes=["read", "moments:write", "sessions:write"])
+        _, writer = ClientToken.create_token(
+            "Writer", scopes=["read", "moments:write", "sessions:write", "external-ids:write"]
+        )
 
-        # Read-only cannot write moments or sessions.
+        # Read-only cannot write moments, sessions, or external-ids.
         res = self.client.post(
             "/api/moments/",
             {"kind": "line", "series": self.series.pk, "text": "Beyond journey's end."},
@@ -124,6 +126,14 @@ class ClientTokenTests(APITestCase):
         res = self.client.post(
             "/api/sessions/",
             {"season": self.season.pk, "episode_number": 1, "source": "EXTENSION"},
+            format="json",
+            **self._auth(read_only),
+        )
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+
+        res = self.client.post(
+            "/api/external-ids/",
+            {"provider": "myanimelist", "value": "52991", "series": self.series.pk},
             format="json",
             **self._auth(read_only),
         )
@@ -141,6 +151,14 @@ class ClientTokenTests(APITestCase):
         res = self.client.post(
             "/api/sessions/",
             {"season": self.season.pk, "episode_number": 1, "source": "EXTENSION"},
+            format="json",
+            **self._auth(writer),
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+
+        res = self.client.post(
+            "/api/external-ids/",
+            {"provider": "myanimelist", "value": "52991", "series": self.series.pk},
             format="json",
             **self._auth(writer),
         )

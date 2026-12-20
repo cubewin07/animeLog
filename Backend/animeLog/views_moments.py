@@ -16,6 +16,7 @@ from .auth import SessionOnlyPermission
 from .models import (
     AnimeSeries,
     ClientToken,
+    ExternalId,
     FavoriteCharacter,
     Moment,
     MomentKind,
@@ -30,6 +31,7 @@ from .serializers_moments import (
     AmendSessionSerializer,
     ClientTokenCreateSerializer,
     ClientTokenSerializer,
+    ExternalIdSerializer,
     FinishSessionSerializer,
     GalleryUploadSerializer,
     LogSessionSerializer,
@@ -44,6 +46,7 @@ from .serializers_moments import (
     rank_kind_from,
     rank_target_ref,
 )
+from .services import external_ids as external_id_service
 from .services import gallery as gallery_service
 from .services import undo
 from .views_undo import UndoableDestroyMixin
@@ -513,6 +516,42 @@ class SearchView(APIView):
 
     def get(self, request):
         return Response(search(request.query_params.get("q", "")))
+
+
+class ExternalIdViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
+    """Maps external provider IDs (myanimelist, anikoto, …) to AnimeLog shows/releases.
+
+    GET /external-ids/?provider=X&value=Y returns the single match or 404.
+    GET /external-ids/?series=&season=&movie=&provider= lists matching links.
+    POST / PATCH / DELETE manage links (DELETE is undoable).
+    """
+
+    serializer_class = ExternalIdSerializer
+    scope_write = "external-ids:write"
+
+    def get_queryset(self):
+        queryset = ExternalId.objects.select_related("series", "season", "movie")
+        provider = (self.request.query_params.get("provider") or "").strip().lower()
+        if provider:
+            queryset = queryset.filter(provider=provider)
+        value = (self.request.query_params.get("value") or "").strip()
+        if value:
+            queryset = queryset.filter(value=value)
+        for name, field in (("series", "series_id"), ("season", "season_id"), ("movie", "movie_id")):
+            pk = _int_param(self.request, name)
+            if pk is not None:
+                queryset = queryset.filter(**{field: pk})
+        return queryset
+
+    def list(self, request, *args, **kwargs):
+        provider = (request.query_params.get("provider") or "").strip()
+        value = (request.query_params.get("value") or "").strip()
+        if provider and value:
+            found = external_id_service.lookup(provider, value)
+            if found is None:
+                return Response({"detail": "External ID not found."}, status=status.HTTP_404_NOT_FOUND)
+            return Response(self.get_serializer(found).data, status=status.HTTP_200_OK)
+        return super().list(request, *args, **kwargs)
 
 
 class ClientTokenViewSet(
