@@ -77,6 +77,29 @@
   font-size: var(--text-sm);
 }
 
+.mc-clip {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--frame);
+  object-fit: cover;
+}
+
+.mc-caption-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mc-origin {
+  font-variant-numeric: tabular-nums;
+}
+
 /* Scene: blue top edge. */
 .moment-card.is-scene .mc-frame {
   border-top: 3px solid var(--blue);
