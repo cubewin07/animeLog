@@ -1,3 +1,5 @@
+import hashlib
+import secrets
 import uuid
 
 from django.contrib.contenttypes.fields import GenericForeignKey, GenericRelation
@@ -603,6 +605,18 @@ class Moment(models.Model):
         unique=True,
         help_text="Idempotency key sent by the extension or another app",
     )
+    clip_public_id = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        help_text="Cloudinary video public_id under anime_log/clips/",
+    )
+    clip_bytes = models.PositiveBigIntegerField(null=True, blank=True)
+    clip_duration_seconds = models.FloatField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0.0)],
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     rank_entries = GenericRelation("RankEntry", related_query_name="moment")
@@ -646,8 +660,22 @@ class Moment(models.Model):
             errors["episode_number"] = (
                 f"Episode number ({self.episode_number}) cannot exceed season total episodes ({self.season.total_episodes})."
             )
+        if self.clip_public_id:
+            from .services.clips import CLIP_PREFIX, is_valid_clip_public_id
+
+            if not is_valid_clip_public_id(self.clip_public_id):
+                errors["clip_public_id"] = f"Clip public_id must live under '{CLIP_PREFIX}'."
         if errors:
             raise ValidationError(errors)
+
+    def delete(self, *args, **kwargs):
+        clip_id = self.clip_public_id
+        result = super().delete(*args, **kwargs)
+        if clip_id:
+            from .services.clips import destroy_clip
+
+            destroy_clip(clip_id)
+        return result
 
     @property
     def ordered_images(self):
@@ -962,3 +990,149 @@ class DeletedBatch(models.Model):
 
     def __str__(self):
         return f"Deleted {self.label}"
+
+
+CLIENT_TOKEN_SCOPES = (
+    "read",
+    "moments:write",
+    "sessions:write",
+    "external-ids:write",
+    "mcp",
+)
+
+DEFAULT_EXTENSION_SCOPES = [
+    "read",
+    "moments:write",
+    "sessions:write",
+    "external-ids:write",
+]
+
+
+class ClientToken(models.Model):
+    """Scoped personal API token for the browser extension, MCP, or other clients.
+
+    Only the SHA-256 hash is stored; the raw token is returned once at creation.
+    """
+
+    name = models.CharField(max_length=120)
+    key_hash = models.CharField(max_length=64, unique=True)
+    prefix = models.CharField(max_length=12, db_index=True)
+    scopes = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Client token"
+        verbose_name_plural = "Client tokens"
+        ordering = ["-created_at", "-id"]
+
+    @staticmethod
+    def hash_key(raw_key: str) -> str:
+        return hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def generate_key() -> str:
+        return f"al_{secrets.token_urlsafe(32)}"
+
+    @classmethod
+    def create_token(cls, name: str, scopes=None):
+        raw_key = cls.generate_key()
+        token = cls(
+            name=(name or "").strip(),
+            key_hash=cls.hash_key(raw_key),
+            prefix=raw_key[:8],
+            scopes=list(dict.fromkeys(scopes if scopes is not None else DEFAULT_EXTENSION_SCOPES)),
+        )
+        token.full_clean()
+        token.save()
+        return token, raw_key
+
+    @property
+    def is_active(self) -> bool:
+        return self.revoked_at is None
+
+    def has_scope(self, scope: str) -> bool:
+        return scope in (self.scopes or [])
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if not (self.name or "").strip():
+            errors["name"] = "Give this token a name."
+        if not isinstance(self.scopes, list):
+            errors["scopes"] = "Scopes must be a list."
+        else:
+            invalid = [s for s in self.scopes if not isinstance(s, str) or s not in CLIENT_TOKEN_SCOPES]
+            if invalid:
+                errors["scopes"] = f"Unknown scopes: {', '.join(map(str, invalid))}."
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        state = "revoked" if self.revoked_at else "active"
+        return f"{self.name} ({self.prefix}…, {state})"
+
+
+class ExternalId(models.Model):
+    """Maps an external provider's show/season id (e.g. myanimelist, anikoto) to AnimeLog."""
+
+    provider = models.CharField(max_length=64)
+    value = models.CharField(max_length=255)
+    series = models.ForeignKey(
+        AnimeSeries,
+        on_delete=models.CASCADE,
+        related_name="external_ids",
+    )
+    season = models.ForeignKey(
+        AnimeSeason,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="external_ids",
+    )
+    movie = models.ForeignKey(
+        AnimeMovie,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="external_ids",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "External ID"
+        verbose_name_plural = "External IDs"
+        ordering = ["provider", "value"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["provider", "value"],
+                name="unique_external_id_provider_value",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(season__isnull=True) | models.Q(movie__isnull=True),
+                name="external_id_season_or_movie",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        self.provider = (self.provider or "").strip().lower()
+        self.value = (self.value or "").strip()
+        errors = {}
+        if not self.provider:
+            errors["provider"] = "Provider is required."
+        if not self.value:
+            errors["value"] = "External id value is required."
+        if self.season_id and self.movie_id:
+            errors["movie"] = "An external id can point to a season or a movie, not both."
+        if self.season_id and self.series_id and self.season.series_id != self.series_id:
+            errors["season"] = "This season belongs to a different series."
+        if self.movie_id and self.series_id and self.movie.series_id != self.series_id:
+            errors["movie"] = "This movie belongs to a different series."
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        target = self.season or self.movie or self.series
+        return f"{self.provider}:{self.value} -> {target}"
