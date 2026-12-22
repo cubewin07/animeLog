@@ -195,6 +195,8 @@ test('a picked-up card jumps to the first or last place with Home and End', asyn
   await page.keyboard.press('Home');
   await page.keyboard.press('Space');
   await expect.poll(() => order(page)).toEqual(['Ping Pong', 'Frieren', 'Mushishi']);
+  // The row lands before the server has answered, and nothing can be picked up until it has.
+  await expect(page.getByText('Ping Pong is now #1 all-time')).toBeVisible();
 
   await page.locator('.ranking .rank-row').nth(0).focus();
   await page.keyboard.press('Space');

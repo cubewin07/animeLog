@@ -2,7 +2,7 @@
 
 Personal anime journal. The product is not a catalog of titles — it is a place to keep **memories and lessons** from watching. Catalog fields (title, status, progress, rating) exist so each lesson has a home.
 
-This is also a Django learning project. Prefer the Django/DRF way over clever Python or a second backend framework.
+This is one of my personal projects, built to be used daily and kept long-term. Prefer idiomatic Django/DRF over clever Python or a second backend framework, so the codebase stays consistent and easy to maintain.
 
 ## Layout
 
@@ -31,6 +31,7 @@ Source of truth: `Backend/animeLog/models.py`.
 | `RankEntry` / `RankList` / `RankListItem` | One all-time order per kind (anime, scenes, lines, character moments, characters) plus your own lists. Change positions only through `animeLog/services/rankings.py`. |
 | `Genre` | Tag on a series. |
 | `Studio` | Anime-only production studio. |
+| `Folder` / `Image` | Media library (Cloudinary-backed covers and galleries). |
 | `ActivityEvent` | Timestamped journal progress and writing milestones powering streaks and XP. Events for removed books (`target_type="book"`) are kept on purpose: XP still counts them. Progress a season or movie is added with is `backfilled` (watched before today): no streak, no activity grid, not in *This week*. |
 | `ClientToken` | Scoped personal API token for the browser extension, MCP server, or other clients (`Authorization: Token <key>`). Stored SHA-256 hashed; raw key shown once on creation. |
 | `ExternalId` | Maps an external provider ID (e.g. `myanimelist`, `anikoto`) to a series and optionally a season or movie. Unique on `(provider, value)`. |
@@ -54,14 +55,9 @@ Spawn `backend` / `frontend` for independent slices. Keep contract work (seriali
 - API JSON: DRF serializer output. Do **not** wrap in a JSON:API `{ data: { type, attributes } }` envelope (the `rest-api-design` skill suggests that; this repo overrides it).
 - API prefix: `/api/` with no version segment until a breaking change actually needs one.
 
-## Learning mode
-
-- Teach in the chat reply or commit message, not in code comments.
-- Introduce one new Django concept per change when possible (migrations, QuerySets, serializers, viewsets, permissions).
-- Use Context7 (`/context7`) for Django 6.1 / DRF / React docs. Do not guess APIs from older Django.
-
 ## Cross-cutting rules
 
+- Use Context7 (`/context7`) for Django 6.1 / DRF / React docs. Do not guess APIs from older Django.
 - Python 3.14, venv at `Backend/.venv`. Deps file is `Backend/requirement.txt` (filename is a typo; do not rename unless asked).
 - Keep `AnimeStatus` values identical on the frontend.
 - Deleting anything the app shows must be undoable: use `services/undo.py` on the backend and `useDeletedToast` on the frontend.

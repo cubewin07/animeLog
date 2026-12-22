@@ -52,6 +52,38 @@ describe('store', () => {
     stop();
   });
 
+  it('stays stale when invalidated mid-request with nothing on screen', async () => {
+    const first = deferred<string>();
+    const fetcher = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue('new');
+    const loading = load('/k/', fetcher);
+    await invalidate('/k/');
+    first.resolve('old');
+    await loading;
+    await load('/k/', fetcher);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(peek('/k/').data).toBe('new');
+  });
+
+  it('invalidate waits for the refetch, not only the request already under way', async () => {
+    const first = deferred<string>();
+    const stop = subscribe('/k/', () => {});
+    void load('/k/', vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue('new'));
+    const refreshed = invalidate('/k/');
+    first.resolve('old');
+    await refreshed;
+    expect(peek('/k/').data).toBe('new');
+    stop();
+  });
+
+  it('an answer to an older request does not replace a value set since', async () => {
+    const first = deferred<string>();
+    const loading = load('/k/', () => first.promise);
+    setData('/k/', 'moved');
+    first.resolve('before the move');
+    await loading;
+    expect(peek('/k/')).toEqual({ data: 'moved', error: undefined, loading: false });
+  });
+
   it('setData notifies listeners and counts as fresh', async () => {
     const listener = vi.fn();
     const stop = subscribe('/rankings/anime/', listener);

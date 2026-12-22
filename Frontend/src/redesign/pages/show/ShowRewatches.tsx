@@ -6,7 +6,7 @@ import type { Rewatch, Series } from '../../api/types';
 import { releaseOf, releasesOf, type Release } from '../../data/library';
 import { formatWatchDate, originalForRewatch, rewatchTargetPayload } from '../../data/rewatches';
 import { releaseKey } from '../../data/showReleases';
-import { invalidate } from '../../data/store';
+import { refreshAfterWrite } from '../../data/refresh';
 import { useApi } from '../../data/useApi';
 import { useDeletedToast } from '../../data/useUndo';
 import { today } from '../../titles/titles';
@@ -26,7 +26,7 @@ interface RewatchDraft {
 const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
 function refreshRewatches() {
-  return invalidate('/rewatches/', '/series/', '/journal/', '/activity/', '/stats/');
+  return refreshAfterWrite('/rewatches/', '/series/');
 }
 
 function RewatchForm({

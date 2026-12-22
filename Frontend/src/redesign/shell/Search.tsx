@@ -78,7 +78,9 @@ export function Search() {
       }),
     [pathname, shows.data, currentShow.data, currentCharacter.data]
   );
-  const actions = useMemo(() => toActions(term, { watching, activeTarget }), [term, watching, activeTarget]);
+  // Actions are worked out here, so they follow every key; only what the server finds waits for a pause.
+  const typed = query.trim();
+  const actions = useMemo(() => toActions(typed, { watching, activeTarget }), [typed, watching, activeTarget]);
   const options = useMemo(
     () => [...actions, ...(term && results.data ? toOptions(results.data) : [])],
     [actions, term, results.data]
@@ -186,7 +188,11 @@ export function Search() {
     if (option.href) navigate(option.href);
   };
 
+  // Found shows and notes lag the typing by a moment: until they catch up, Enter would open an answer to something else.
+  const settled = term === typed;
+
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (!options.length) return;
       event.preventDefault();
@@ -195,7 +201,7 @@ export function Search() {
       setActive((activeIndex + step + options.length) % options.length);
     } else if (event.key === 'Enter' && showing && options[activeIndex]) {
       event.preventDefault();
-      go(options[activeIndex]);
+      if (settled || activeIndex < actions.length) go(options[activeIndex]);
     } else if (event.key === 'Escape') {
       // The first Esc clears the field; with nothing typed it closes.
       event.preventDefault();
