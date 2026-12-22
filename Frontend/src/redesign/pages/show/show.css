@@ -399,6 +399,24 @@
   margin: var(--space-5) 0;
 }
 
+.linked-sites {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  max-width: 640px;
+  border-top: 1px solid var(--rule);
+}
+
+.linked-site-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .episode-tile {
     transition: transform var(--base) var(--ease);

@@ -11,6 +11,9 @@ import type {
   EpisodeNote,
   Character,
   CharacterOverview,
+  ClientToken,
+  CreatedClientToken,
+  ExternalId,
   FinishedSession,
   Gallery,
   GallerySource,
@@ -77,6 +80,8 @@ export const paths = {
   rankLists: (kind?: RankKindSlug) => withQuery('/rank-lists/', { kind }),
   gallery: (filters: { series?: number; source?: GallerySource; limit?: number } = {}) =>
     withQuery('/gallery/', filters as Query),
+  clientTokens: () => '/client-tokens/',
+  externalIds: (series?: number) => withQuery('/external-ids/', { series }),
   series: () => '/series/',
   oneSeries: (id: number | string) => `/series/${id}/`,
   seriesGallery: (id: number | string) => `/series/${id}/gallery/`,
@@ -242,12 +247,26 @@ export const api = {
   recap: {
     get: (year: number | string, signal?: AbortSignal) => http.get<Recap>(paths.recap(year), undefined, signal),
   },
+
+  clientTokens: {
+    list: () => http.get<ClientToken[]>(paths.clientTokens()),
+    create: (input: { name: string; scopes: string[] }) => http.post<CreatedClientToken>('/client-tokens/', input),
+    revoke: (id: number) => http.post<ClientToken>(`/client-tokens/${id}/revoke/`),
+  },
+
+  externalIds: {
+    list: (series?: number) => http.get<ExternalId[]>(paths.externalIds(series)),
+    remove: (id: number) => http.delete<Undoable>(`/external-ids/${id}/`),
+  },
 };
 
 export type {
   AmendedSession,
   Character,
   CharacterOverview,
+  ClientToken,
+  CreatedClientToken,
+  ExternalId,
   Gallery,
   Genre,
   JournalEntry,

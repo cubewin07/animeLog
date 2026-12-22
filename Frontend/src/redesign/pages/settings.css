@@ -17,3 +17,91 @@
   margin: var(--space-3) 0 0;
   color: var(--ink);
 }
+
+.token-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 var(--space-4);
+}
+
+.token-form-row {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.token-form-row .input {
+  flex: 1 1 220px;
+}
+
+.token-scopes {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.token-scope-chip {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.token-reveal {
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  border: 1px solid var(--field);
+  background: var(--paper);
+}
+
+.token-reveal p {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.token-reveal-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.token-reveal-row code {
+  flex: 1 1 240px;
+  word-break: break-all;
+  font-size: var(--text-xs);
+}
+
+.token-list {
+  list-style: none;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.token-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.token-row.is-revoked {
+  opacity: 0.6;
+}
+
+.token-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.token-meta {
+  font-size: var(--text-sm);
+}
