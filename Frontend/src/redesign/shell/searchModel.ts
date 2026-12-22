@@ -186,7 +186,8 @@ function placeOption(place: { label: string; to: string }): SearchOption {
 /**
  * Pure action items for ⌘K:
  * - Empty query: contextual actions for `activeTarget` (else the first watching release) plus routed places.
- * - Non-empty query: matching watching shows and routed places (case-insensitive substring).
+ * - Non-empty query: matching watching shows and routed places (case-insensitive substring),
+ *   and actions typed as words: "log frieren", "go to journal".
  */
 export function toActions(
   query: string,
@@ -229,22 +230,28 @@ export function toActions(
   const options: SearchOption[] = [];
   const seenSeries = new Set<number>();
 
+  const words = needle.split(/\s+/);
+  const typedAsWords = (option: SearchOption) => {
+    if (words.length < 2) return false;
+    const title = option.title.toLowerCase().split(/\s+/);
+    return words.every((word) => title.some((part) => part.startsWith(word)));
+  };
+
   for (const release of context.watching) {
-    if (!release.series.title.toLowerCase().includes(needle)) continue;
+    const found = release.series.title.toLowerCase().includes(needle);
     const firstForSeries = !seenSeries.has(release.series.id);
-    if (firstForSeries) {
-      seenSeries.add(release.series.id);
-      options.push(openShowAction(release.series.id, release.series.title));
-    }
-    options.push(...releaseLogWatchActions(release));
-    if (firstForSeries) {
-      options.push(...momentActions(targetFromRelease(release)));
-    }
+    seenSeries.add(release.series.id);
+    const candidates = [
+      ...(firstForSeries ? [openShowAction(release.series.id, release.series.title)] : []),
+      ...releaseLogWatchActions(release),
+      ...(firstForSeries ? momentActions(targetFromRelease(release)) : []),
+    ];
+    options.push(...candidates.filter((option) => found || typedAsWords(option)));
   }
 
   for (const place of places) {
-    if (!place.label.toLowerCase().includes(needle)) continue;
-    options.push(placeOption(place));
+    const option = placeOption(place);
+    if (place.label.toLowerCase().includes(needle) || typedAsWords(option)) options.push(option);
   }
 
   return options;

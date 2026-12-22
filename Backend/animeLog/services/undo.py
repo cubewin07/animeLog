@@ -46,8 +46,7 @@ def _prune():
         from . import clips
 
         still_used = set(Moment.objects.filter(clip_public_id__in=clip_ids).values_list("clip_public_id", flat=True))
-        for clip_id in clip_ids - still_used:
-            clips.destroy_clip(clip_id)
+        clips.destroy_clips_later(sorted(clip_ids - still_used))
 
 
 @transaction.atomic

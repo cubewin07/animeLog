@@ -256,4 +256,4 @@ npm run e2e:visual   # screenshot comparison (macOS)
 
 ## 📄 License
 
-This project is open-source for personal use and learning.
+This project is open-source for personal use.

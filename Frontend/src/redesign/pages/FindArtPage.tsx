@@ -13,6 +13,7 @@ import {
   type ArtTarget,
 } from '../data/findArt';
 import { invalidate } from '../data/store';
+import { refreshAfterWrite } from '../data/refresh';
 import { useApi } from '../data/useApi';
 import { ErrorState, Loading } from '../ui/states';
 import { GeneratedCover } from '../ui/GeneratedCover';
@@ -101,7 +102,7 @@ export function FindArtPage() {
       if (target.kind === 'show') await api.series.setCover(target.id, image.id);
       else await api.characters.setPortrait(target.id, image.id);
       setResults((current) => ({ ...current, [target.key]: { state: 'used' } }));
-      void invalidate('/series/', '/characters/', '/search/', '/gallery/');
+      void refreshAfterWrite('/series/', '/characters/', '/gallery/', '/sessions/', '/rankings/');
     } catch (error) {
       setResults((current) => ({ ...current, [target.key]: { state: 'error', message: describeError(error) } }));
     }

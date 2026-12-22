@@ -1,12 +1,13 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { api } from '../../api/endpoints';
 import { describeError } from '../../api/http';
 import type { EpisodeNote } from '../../api/types';
 import { invalidate } from '../../data/store';
+import { refreshAfterWrite } from '../../data/refresh';
 import { useDeletedToast } from '../../data/useUndo';
 import { useToast } from '../../ui/Toast';
 
-const refresh = () => invalidate('/series/', '/journal/', '/search/', '/activity/', '/stats/');
+const refresh = () => refreshAfterWrite('/series/');
 
 /**
  * An episode's thought inside its dialog: read it, or write, edit and delete it after the fact
@@ -27,6 +28,8 @@ export function EpisodeThought({
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(note?.note ?? '');
   const [saving, setSaving] = useState(false);
+  // ⌘Enter can come twice before the button is disabled.
+  const busy = useRef(false);
   const [failure, setFailure] = useState<string | null>(null);
   // The dialog keeps the page behind it out of reach, so Undo is offered here as well as in the toast.
   const [undoToken, setUndoToken] = useState<string | null>(null);
@@ -38,10 +41,12 @@ export function EpisodeThought({
   };
 
   const save = async () => {
+    if (busy.current) return;
     if (!text.trim()) {
       setFailure('Write something first, or use Delete thought.');
       return;
     }
+    busy.current = true;
     setSaving(true);
     try {
       if (note) await api.episodeNotes.update(note.id, { note: text.trim() });
@@ -52,6 +57,7 @@ export function EpisodeThought({
     } catch (error) {
       setFailure(describeError(error));
     } finally {
+      busy.current = false;
       setSaving(false);
     }
   };
