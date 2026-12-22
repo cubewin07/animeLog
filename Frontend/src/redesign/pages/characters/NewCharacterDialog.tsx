@@ -4,7 +4,7 @@ import { api, paths } from '../../api/endpoints';
 import { describeError } from '../../api/http';
 import type { Series } from '../../api/types';
 import { coverOf } from '../../data/library';
-import { invalidate } from '../../data/store';
+import { refreshAfterWrite } from '../../data/refresh';
 import { useApi } from '../../data/useApi';
 import { Dialog } from '../../ui/Dialog';
 import { Dropzone } from '../../ui/Dropzone';
@@ -74,7 +74,7 @@ export function NewCharacterDialog({ series: initialSeries, onClose }: { series?
         const first = saved.results[0];
         if (first) await api.characters.setPortrait(person.id, first.id);
       }
-      await invalidate('/characters/', '/series/', '/rankings/', '/gallery/', '/search/');
+      await refreshAfterWrite('/characters/', '/series/', '/rankings/', '/gallery/', '/moments/');
       toast(`${person.name} added`);
       onClose();
       navigate(`/character/${person.id}`);

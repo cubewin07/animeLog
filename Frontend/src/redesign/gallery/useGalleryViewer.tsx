@@ -4,6 +4,7 @@ import { api, paths } from '../api/endpoints';
 import { describeError } from '../api/http';
 import type { GalleryItem, Series } from '../api/types';
 import { invalidate } from '../data/store';
+import { refreshAfterWrite } from '../data/refresh';
 import { useApi } from '../data/useApi';
 import { ImageViewer, type ViewerImage } from '../ui/ImageViewer';
 import { KIND_INFO } from '../ui/kinds';
@@ -33,7 +34,7 @@ function nickname(name: string) {
 
 /** Re-read everything a new cover or portrait shows up in. */
 export function refreshPictures() {
-  return invalidate('/series/', '/characters/', '/gallery/', '/search/', '/rankings/', '/sessions/');
+  return refreshAfterWrite('/series/', '/characters/', '/gallery/', '/rankings/', '/sessions/');
 }
 
 function ItemActions({ item, onDeleted }: { item: GalleryItem; onDeleted: (id: number) => void }) {

@@ -16,7 +16,7 @@ import {
 } from '../../data/library';
 import { useLogEpisode, useStartWatching } from '../../data/sessions';
 import { releaseKey, releaseTabLabel, selectRelease, withReleaseParam } from '../../data/showReleases';
-import { invalidate } from '../../data/store';
+import { refreshAfterWrite } from '../../data/refresh';
 import { useApi } from '../../data/useApi';
 import { CoverPicker } from '../../gallery/CoverPicker';
 import { useMomentOpener } from '../../moments/useMomentOpener';
@@ -113,7 +113,7 @@ function ReleaseActions({
         status: 'WATCHING',
         ...(item.start_date ? {} : { start_date: today() }),
       });
-      await invalidate('/series/', '/search/');
+      await refreshAfterWrite('/series/');
       toast(`Started watching ${item.title}`);
     } catch (error) {
       toast(describeError(error));
