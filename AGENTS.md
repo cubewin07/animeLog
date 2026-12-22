@@ -11,7 +11,6 @@ anime_log/
   AGENTS.md              # this file — full-stack / repo-wide
   Backend/               # Django 6.1 + SQLite (see Backend/AGENTS.md)
   Frontend/              # Vite + React + TypeScript SPA (see Frontend/AGENTS.md)
-  Extension/             # Chromium MV3 watch-capture extension (see Extension/AGENTS.md); spikes/ is the Phase 0 test extension
   .grok/agents/          # spawnable agent types: backend, frontend, fullstack
   .grok/skills/          # project skills
 ```
