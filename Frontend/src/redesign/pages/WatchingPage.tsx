@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, paths } from "../api/endpoints";
 import { describeError } from "../api/http";
@@ -460,6 +460,7 @@ function StatusShelfSection({
   showAll,
   busyKey,
   onAction,
+  headAction,
 }: {
   title: string;
   count: number;
@@ -469,6 +470,8 @@ function StatusShelfSection({
   showAll: boolean;
   busyKey: string | null;
   onAction?: (release: Release) => void;
+  /** A button for the whole section, beside its title. */
+  headAction?: ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false);
   if (releases.length === 0) return null;
@@ -526,6 +529,7 @@ function StatusShelfSection({
             {libraryStatus && (
               <Link to={`/library?status=${libraryStatus}`}>View in Library</Link>
             )}
+            {headAction}
           </span>
         </h2>
       </div>
@@ -613,9 +617,16 @@ export function WatchingPage() {
   });
 
   const seriesList = shows.data ?? [];
+  const sittings = useApi<WatchSession[]>(paths.finishedSessions());
   const groups = useMemo(
-    () => watchingGroups(seriesList, session),
-    [seriesList, session],
+    // The episode you just logged doesn't move its card until you're done with its bar.
+    () =>
+      watchingGroups(
+        seriesList,
+        session,
+        (sittings.data ?? []).filter((s) => s.id !== logged?.id),
+      ),
+    [seriesList, session, sittings.data, logged],
   );
   const onHold = useMemo(() => releasesByStatus(seriesList, ON_HOLD), [seriesList]);
   const finished = useMemo(() => releasesByStatus(seriesList, COMPLETED), [seriesList]);
@@ -686,6 +697,50 @@ export function WatchingPage() {
       setBusyKey(null);
     }
   };
+
+  const [finishingAll, setFinishingAll] = useState(false);
+
+  /** Catching up: everything fully watched becomes Finished. No finish date is made up. */
+  const finishAllWatched = async () => {
+    const ids = groups.allWatched.map((release) => releaseOf(release).id);
+    const refresh = () => refreshAfterWrite("/series/");
+    setFinishingAll(true);
+    try {
+      const { seasons } = await api.releases.finishWatched(ids);
+      await refresh();
+      const many = `${seasons.length} season${seasons.length === 1 ? "" : "s"}`;
+      if (!seasons.length) {
+        toast("Nothing left to mark finished");
+        return;
+      }
+      toast(`${many} marked finished`, {
+        label: "Undo",
+        undo: true,
+        run: () => {
+          void api.releases
+            .reopen(seasons)
+            .then(refresh)
+            .then(() => toast(`${many} back in Watching`))
+            .catch((error: unknown) => toast(describeError(error)));
+        },
+      });
+    } catch (error) {
+      toast(describeError(error));
+    } finally {
+      setFinishingAll(false);
+    }
+  };
+
+  const finishAllButton = groups.allWatched.length > 1 && (
+    <button
+      type="button"
+      className="btn"
+      disabled={finishingAll || busyKey !== null}
+      onClick={() => void finishAllWatched()}
+    >
+      {finishingAll ? "Finishing…" : `Mark all ${groups.allWatched.length} finished`}
+    </button>
+  );
 
   const renderContinueCards = (releases: readonly Release[]) => (
     <div className="cw-grid">
@@ -844,6 +899,7 @@ export function WatchingPage() {
                 count={groups.allWatched.length}
                 releases={groups.allWatched}
                 kind="all_watched"
+                headAction={finishAllButton}
                 showAll={false}
                 busyKey={busyKey}
                 onAction={(release) =>
@@ -878,6 +934,7 @@ export function WatchingPage() {
           count={groups.allWatched.length}
           releases={groups.allWatched}
           kind="all_watched"
+          headAction={finishAllButton}
           showAll
           busyKey={busyKey}
           onAction={(release) =>

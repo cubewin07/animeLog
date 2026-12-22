@@ -5,7 +5,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
-from rest_framework import status, viewsets
+from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -47,6 +47,7 @@ from .services.activity import (
     record_release_activity,
     record_rewatch_activity,
 )
+from .services.finishing import finish_watched, reopen_finished
 from .services.progress import ProgressError, apply_progress_delta
 from .services.stats import journal_stats
 from .views_moments import CharacterPageActions, SeriesGalleryActions
@@ -280,6 +281,25 @@ class SeasonViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
             response_field="progress",
             total_label="total episodes",
         )
+
+    @action(detail=False, methods=["post"], url_path="finish-watched")
+    def finish_watched(self, request):
+        """Mark these fully watched seasons Finished. Answers with the ids that changed, for Undo."""
+        return Response({"seasons": finish_watched(self._season_ids(request))})
+
+    @action(detail=False, methods=["post"], url_path="reopen")
+    def reopen(self, request):
+        """Undo for finish-watched: these seasons go back to Watching."""
+        return Response({"seasons": reopen_finished(self._season_ids(request))})
+
+    @staticmethod
+    def _season_ids(request):
+        field = serializers.ListField(child=serializers.IntegerField(min_value=1), allow_empty=False, max_length=5000)
+        sent = request.data.get("seasons", serializers.empty) if isinstance(request.data, dict) else serializers.empty
+        try:
+            return field.run_validation(sent)
+        except serializers.ValidationError as error:
+            raise serializers.ValidationError({"seasons": error.detail}) from error
 
 
 class MovieViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):

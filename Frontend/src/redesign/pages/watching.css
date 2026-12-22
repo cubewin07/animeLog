@@ -54,6 +54,12 @@
   gap: var(--space-4);
 }
 
+/* Buttons here sit inside the heading: they keep the size of a button. */
+.watching-section-links .btn {
+  font: 700 var(--text-sm) / 1.4 var(--font-ui);
+  white-space: nowrap;
+}
+
 /* ---------- compact status shelves (All episodes watched, On hold, Finished, Dropped) ----------
    Named status-shelf-*: .shelf-card belongs to the ranking shelf (rankings/shelf.css). */
 

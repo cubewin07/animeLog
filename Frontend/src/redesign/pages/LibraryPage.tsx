@@ -21,12 +21,15 @@ import {
   type LibraryFilter,
   type LibrarySort,
 } from "../data/library";
+import { matches } from "../data/find";
 import { useApi } from "../data/useApi";
 import { AddShowDialog } from "../titles/AddShowDialog";
+import { FindBox } from "../ui/FindBox";
 import { GeneratedCover } from "../ui/GeneratedCover";
 import { Select } from "../ui/Select";
 import { Async } from "../ui/states";
 import { StatusDot } from "../ui/StatusDot";
+import { useUrlText } from "../ui/useUrlText";
 import "./library.css";
 import { SLOT, sized, useLazyBackground } from "../ui/images";
 import { tidyMeta } from "../ui/metaText";
@@ -137,6 +140,12 @@ export function LibraryPage() {
   const [adding, setAdding] = useState(false);
   const filter = parseLibraryFilter(params.get("status") ?? params.get("show"));
   const sort = parseLibrarySort(params.get("sort"));
+  const [query, setQuery] = useUrlText(params.get("q") ?? "", (text) => {
+    const next = new URLSearchParams(params);
+    if (text) next.set("q", text);
+    else next.delete("q");
+    setParams(next, { replace: true });
+  });
   const shows = useApi<Series[]>(paths.series());
   const ranking = useApi<Ranking>(paths.ranking("anime"));
   const moments = useApi<Moment[]>(paths.moments());
@@ -205,7 +214,10 @@ export function LibraryPage() {
       >
         {(list) => {
           const byStatus = statusCounts(list);
-          const visible = filterAndSortShows(list, {
+          const found = list.filter((s) =>
+            matches(query, s.title, s.japanese_title),
+          );
+          const visible = filterAndSortShows(found, {
             filter,
             sort,
             ranks,
@@ -231,7 +243,9 @@ export function LibraryPage() {
                     </button>
                   ))}
                 </div>
-                <div className="library-sort">
+                <div className="library-tools">
+                  <FindBox label="Find a show" value={query} onChange={setQuery} />
+                  <div className="library-sort">
                   <label className="dim" htmlFor="library-sort">
                     Sort
                   </label>
@@ -255,17 +269,24 @@ export function LibraryPage() {
                               : "Alphabetical",
                     }))}
                   />
+                  </div>
                 </div>
               </div>
               {visible.length === 0 ? (
                 <p className="empty">
-                  No shows with this status.{" "}
+                  {!query
+                    ? "No shows with this status."
+                    : found.length
+                      ? `No shows with this status match “${query}”.`
+                      : `No show matches “${query}”.`}{" "}
                   <button
                     type="button"
                     className="link-btn"
-                    onClick={() => setFilter("all")}
+                    onClick={() =>
+                      query && !found.length ? setQuery("") : setFilter("all")
+                    }
                   >
-                    Show all
+                    {query && !found.length ? "Clear the search" : "Show all statuses"}
                   </button>
                 </p>
               ) : (

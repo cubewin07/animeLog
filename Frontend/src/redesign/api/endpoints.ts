@@ -203,6 +203,10 @@ export const api = {
       http.patch<Season | Movie>(`/${type === 'season' ? 'seasons' : 'movies'}/${id}/`, input),
     remove: (type: 'season' | 'movie', id: number) =>
       http.delete<Undoable>(`/${type === 'season' ? 'seasons' : 'movies'}/${id}/`),
+    /** Finishes the fully watched seasons among these, all or none. Answers with the ones that changed. */
+    finishWatched: (seasons: number[]) => http.post<{ seasons: number[] }>('/seasons/finish-watched/', { seasons }),
+    /** Undo for `finishWatched`: back to Watching. */
+    reopen: (seasons: number[]) => http.post<{ seasons: number[] }>('/seasons/reopen/', { seasons }),
   },
 
   series: {

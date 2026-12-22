@@ -38,6 +38,15 @@
   font-size: var(--text-sm);
 }
 
+.shelf .find-box {
+  margin-bottom: var(--space-3);
+}
+
+.shelf-more {
+  display: grid;
+  place-items: center;
+}
+
 .shelf-cards {
   display: grid;
   gap: var(--space-2);

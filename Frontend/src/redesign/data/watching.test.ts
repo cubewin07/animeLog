@@ -360,6 +360,27 @@ describe('watchingGroups', () => {
   });
 });
 
+describe('watchingGroups order', () => {
+  const watching = (id: number, progress: number) =>
+    makeSeries(id, `Show ${id}`, [makeSeason({ id, series: id, status: 'WATCHING', progress, total_episodes: 12 })]);
+  const sitting = (season: number, finished_at: string) => ({
+    season,
+    movie: null,
+    started_at: finished_at,
+    finished_at,
+  });
+
+  it('puts what you sat down with last first, then the nearest to done', () => {
+    const list = [watching(1, 11), watching(2, 3), watching(3, 5), watching(4, 9)];
+    const groups = watchingGroups(list, null, [
+      sitting(2, '2026-12-20T10:00:00Z'),
+      sitting(3, '2026-12-21T10:00:00Z'),
+      sitting(2, '2026-12-01T10:00:00Z'),
+    ]);
+    expect(groups.active.map((r) => r.series.id)).toEqual([3, 2, 1, 4]);
+  });
+});
+
 describe('releasesByStatus', () => {
   it('filters releases by status and orders newest first', () => {
     const list: Series[] = [

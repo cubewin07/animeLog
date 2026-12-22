@@ -3,14 +3,17 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { paths } from '../api/endpoints';
 import type { Gallery, GallerySource, Series } from '../api/types';
 import { coverOf } from '../data/library';
+import { matches } from '../data/find';
 import { useApi } from '../data/useApi';
 import { NotFound } from '../pages/PlacePage';
 import { Dropzone } from '../ui/Dropzone';
+import { FindBox } from '../ui/FindBox';
 import { GeneratedCover } from '../ui/GeneratedCover';
 import { imageFiles } from '../ui/files';
 import { Async } from '../ui/states';
 import { AddImagesDialog } from './AddImagesDialog';
-import { altOf, ownerOf, useGalleryViewer } from './useGalleryViewer';
+import { GalleryWall } from './GalleryWall';
+import { useGalleryViewer } from './useGalleryViewer';
 import './gallery.css';
 import { SLOT, bg, sized } from '../ui/images';
 
@@ -37,6 +40,9 @@ export function GalleryPage() {
   const picker = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const current = shows.data?.find((s) => s.id === series);
+  const [query, setQuery] = useState('');
+  // The show you're looking at stays in the strip whatever you type.
+  const picks = (shows.data ?? []).filter((s) => s.id === series || matches(query, s.title, s.japanese_title));
 
   if (!valid) return <NotFound />;
 
@@ -89,12 +95,17 @@ export function GalleryPage() {
         />
       </div>
 
+      {(shows.data?.length ?? 0) > 8 && (
+        <div className="picker-find">
+          <FindBox label="Find a show" value={query} onChange={setQuery} />
+        </div>
+      )}
       <nav className="picker" aria-label="Show">
         <Link className="picker-item" to="/gallery" aria-current={series === undefined ? 'page' : undefined}>
           <span className="picker-cover picker-all">All</span>
           <span className="picker-name">All shows</span>
         </Link>
-        {(shows.data ?? []).map((s) => {
+        {picks.map((s) => {
           const cover = coverOf(s);
           return (
             <Link
@@ -118,6 +129,7 @@ export function GalleryPage() {
             </Link>
           );
         })}
+        {query && picks.length === 0 && <p className="empty">No show matches “{query}”.</p>}
       </nav>
 
       <Async resource={gallery}>
@@ -151,41 +163,13 @@ export function GalleryPage() {
                 </Dropzone>
               </div>
               {items.length ? (
-                <div className="masonry">
-                  {items.map((item, i) => {
-                    const owner = ownerOf(item);
-                    const isCover = shows.data?.some((s) => s.cover_image === item.id && s.id === item.series?.id);
-                    return (
-                      <button
-                        key={`${item.id}-${i}`}
-                        type="button"
-                        className="masonry-item"
-                        aria-label={`${altOf(item)}${owner ? `, from ${owner.label}` : ''}`}
-                        onClick={() => viewer.show(items, i)}
-                      >
-                        {item.thumb_url ? (
-                          <img
-                            src={sized(item.thumb_url, SLOT.tile) ?? undefined}
-                            alt=""
-                            loading="lazy"
-                            decoding="async"
-                          />
-                        ) : (
-                          <span className="masonry-missing hold">No file</span>
-                        )}
-                        {owner && (
-                          <span className="masonry-label" aria-hidden="true">
-                            {owner.label}
-                            {series === undefined && item.series && !owner.label.includes(item.series.title)
-                              ? ` · ${item.series.title}`
-                              : ''}
-                          </span>
-                        )}
-                        {isCover && <span className="tile-badge masonry-badge">Cover</span>}
-                      </button>
-                    );
-                  })}
-                </div>
+                <GalleryWall
+                  key={`${series ?? 'all'}-${source}`}
+                  items={items}
+                  shows={shows.data ?? []}
+                  allShows={series === undefined}
+                  onOpen={(i) => viewer.show(items, i)}
+                />
               ) : (
                 <p className="empty">No images here yet.</p>
               )}

@@ -39,6 +39,19 @@ function firstReleaseImage(series: Series): string | null {
   return null;
 }
 
+/** A season's own name: "Frieren: Season 2" is "Season 2" under the Frieren title. */
+export function shortName(title: string, seriesTitle: string): string {
+  const own = title.trim();
+  const series = seriesTitle.trim();
+  if (!own.toLowerCase().startsWith(series.toLowerCase())) return own;
+  const after = own.slice(series.length);
+  // Only cut at a break between words: "Gate Keepers" is not "Keepers" under "Gate".
+  if (!/^[\s:–—·-]/.test(after)) return own;
+  const rest = after.replace(/^[\s:–—·-]+/, '').trim();
+  // A bare "2" says nothing on its own: "Edgerunners 2" keeps its full name.
+  return !rest || /^\d+$/.test(rest) ? own : rest;
+}
+
 /** "Frieren" for a one-season show, "Frieren · Season 2" when there are more. */
 export function releaseName(release: Release): string {
   const many = release.series.seasons.length + release.series.movies.length > 1;
@@ -254,11 +267,11 @@ export function seasonLine(series: Series): string {
   const watching = releasesOf(series).find((release) => statusOf(release) === WATCHING);
   if (watching?.type === 'season') {
     const { title, progress, total_episodes: total } = watching.season;
-    return `${title} · Ep ${progress}${total ? ` of ${total}` : ''}`;
+    return `${shortName(title, series.title)} · Ep ${progress}${total ? ` of ${total}` : ''}`;
   }
   const parts: string[] = [];
   const seasons = series.seasons.length;
-  if (seasons) parts.push(seasons === 1 ? series.seasons[0].title : plural(seasons, 'season'));
+  if (seasons) parts.push(seasons === 1 ? shortName(series.seasons[0].title, series.title) : plural(seasons, 'season'));
   if (series.movies.length) parts.push(plural(series.movies.length, 'movie'));
   const { total } = episodeCounts(series);
   if (total) parts.push(plural(total, 'episode'));

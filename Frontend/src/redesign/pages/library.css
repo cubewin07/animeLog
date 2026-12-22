@@ -11,6 +11,27 @@
   border-bottom: 1px solid var(--rule);
 }
 
+.library-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.library-tools .find-box {
+  width: 240px;
+}
+
+@media (max-width: 820px) {
+  .library-tools {
+    width: 100%;
+  }
+
+  .library-tools .find-box {
+    flex: 1 1 100%;
+  }
+}
+
 .library-sort {
   display: inline-flex;
   align-items: center;

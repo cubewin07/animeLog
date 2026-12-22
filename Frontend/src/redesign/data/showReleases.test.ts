@@ -109,4 +109,14 @@ describe('releaseTabLabel and withReleaseParam', () => {
     expect(withReleaseParam('/show/1/rewatches?start=1', m)).toBe('/show/1/rewatches?start=1&release=movie-5');
     expect(withReleaseParam('/show/1', null)).toBe('/show/1');
   });
+
+  it('leaves the show title off a season named after it', () => {
+    const own = series();
+    const named = season({ title: `${own.title}: Season 2`, total_episodes: 12 });
+    expect(releaseTabLabel({ type: 'season', series: own, season: named })).toBe('Season 2 · 12 ep');
+    const numbered = season({ title: `${own.title} 2`, total_episodes: 12 });
+    expect(releaseTabLabel({ type: 'season', series: own, season: numbered })).toBe(`${own.title} 2 · 12 ep`);
+    const same = season({ title: own.title, total_episodes: 12 });
+    expect(releaseTabLabel({ type: 'season', series: own, season: same })).toBe(`${own.title} · 12 ep`);
+  });
 });

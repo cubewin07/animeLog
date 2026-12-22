@@ -61,3 +61,19 @@ test('a new character whose images failed is finished on the next try, not added
   await expect(page.getByRole('heading', { name: 'Himmel', level: 1 })).toBeVisible();
   expect(await journal.get<unknown[]>('/characters/')).toHaveLength(1);
 });
+
+test('the Library box follows the address when a link clears it', async ({ page, journal }) => {
+  await journal.show({ title: 'Frieren' });
+  await journal.show({ title: 'Mushishi' });
+  await page.goto('/library');
+  const box = page.getByRole('searchbox');
+  await box.pressSequentially('mushi');
+  await expect(page).toHaveURL(/q=mushi$/);
+  await expect(page.locator('.show-card')).toHaveCount(1);
+
+  await page.getByRole('link', { name: 'Library', exact: true }).first().click();
+  await expect(box).toHaveValue('');
+  await expect(page.locator('.show-card')).toHaveCount(2);
+  await page.waitForTimeout(400); // Longer than the box waits before it writes the address.
+  await expect(page).toHaveURL(/library$/);
+});

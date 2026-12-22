@@ -6,6 +6,7 @@ import {
   progressOf,
   releaseOf,
   releasesOf,
+  shortName,
   statusOf,
   type Release,
 } from './library';
@@ -53,13 +54,30 @@ function releaseActivityTimestamp(release: Release): string {
   return latest;
 }
 
+type Sitting = Pick<WatchSession, 'season' | 'movie' | 'finished_at' | 'started_at'>;
+
+/** When each season or movie was last sat down with, keyed like `season-3`. */
+function lastSittings(sessions: readonly Sitting[]): Map<string, string> {
+  const latest = new Map<string, string>();
+  for (const sitting of sessions) {
+    const key = sitting.season != null ? `season-${sitting.season}` : `movie-${sitting.movie}`;
+    const at = sitting.finished_at ?? sitting.started_at;
+    if (at > (latest.get(key) ?? '')) latest.set(key, at);
+  }
+  return latest;
+}
+
 function compareWatchingReleases(
   a: Release,
   b: Release,
+  sittings: Map<string, string>,
   session?: WatchSession | null
 ): number {
   const liveDiff = Number(isLiveRelease(b, session)) - Number(isLiveRelease(a, session));
   if (liveDiff !== 0) return liveDiff;
+  const lastOf = (r: Release) => sittings.get(`${r.type}-${releaseOf(r).id}`) ?? '';
+  const sittingDiff = lastOf(b).localeCompare(lastOf(a));
+  if (sittingDiff !== 0) return sittingDiff;
   const ratioDiff = progressOf(b) - progressOf(a);
   if (Math.abs(ratioDiff) > 0.001) return ratioDiff;
   const tsDiff = releaseActivityTimestamp(b).localeCompare(releaseActivityTimestamp(a));
@@ -72,10 +90,13 @@ function compareWatchingReleases(
  * - `active`: live session, or genuinely mid-watch (2+ episodes or movie in progress)
  * - `justStarted`: episode 0–1 (or 0 min movie), not yet done
  * - `allWatched`: every known episode is already logged, ready to mark Finished
+ *
+ * Each group starts with what you sat down with last (`sittings`: your finished sessions).
  */
 export function watchingGroups(
   seriesList: readonly Series[],
-  session?: WatchSession | null
+  session?: WatchSession | null,
+  sittings: readonly Sitting[] = []
 ): WatchingGroups {
   const active: Release[] = [];
   const justStarted: Release[] = [];
@@ -96,9 +117,10 @@ export function watchingGroups(
     }
   }
 
-  active.sort((a, b) => compareWatchingReleases(a, b, session));
-  justStarted.sort((a, b) => compareWatchingReleases(a, b, session));
-  allWatched.sort((a, b) => compareWatchingReleases(a, b, session));
+  const last = lastSittings(sittings);
+  for (const group of [active, justStarted, allWatched]) {
+    group.sort((a, b) => compareWatchingReleases(a, b, last, session));
+  }
 
   return { active, justStarted, allWatched };
 }
@@ -125,13 +147,8 @@ export function releaseSubtitle(release: Release): string | null {
   const only = release.series.seasons.length + release.series.movies.length <= 1;
   if (only && !(release.type === 'season' && (release.season.season_number ?? 1) > 1)) return null;
   const own = releaseOf(release).title.trim();
-  const seriesTitle = release.series.title.trim();
-  if (!own || own.toLowerCase() === seriesTitle.toLowerCase()) return null;
-  if (own.toLowerCase().startsWith(seriesTitle.toLowerCase())) {
-    const rest = own.slice(seriesTitle.length).replace(/^[\s:–—·-]+/, '').trim();
-    if (rest) return rest;
-  }
-  return own;
+  if (!own || own.toLowerCase() === release.series.title.trim().toLowerCase()) return null;
+  return shortName(own, release.series.title);
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
