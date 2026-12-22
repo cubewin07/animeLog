@@ -403,7 +403,7 @@ function LinkedSites({ series }: { series: Series }) {
       <section>
         <h2>Linked sites</h2>
         <p className="field-error" role="alert">
-          {links.error}
+          {describeError(links.error)}
         </p>
       </section>
     );
