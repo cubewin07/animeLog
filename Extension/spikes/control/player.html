@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Control player</title>
+  <style>
+    :root { color-scheme: dark; font: 14px/1.4 -apple-system, system-ui, sans-serif; }
+    body { margin: 0; background: #111; color: #eee; }
+    #wrap { position: relative; background: #000; }
+    video { width: 100%; display: block; aspect-ratio: 16 / 9; background: #000; }
+    #bar { display: flex; gap: 8px; align-items: center; padding: 8px; flex-wrap: wrap; }
+    #keys { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,.7); padding: 6px 10px; border-radius: 8px; font-size: 16px; }
+    button, input { font: inherit; }
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <video id="v" playsinline></video>
+    <div id="keys">Keys received by this player: <strong id="count">0</strong> <span id="last"></span></div>
+  </div>
+  <div id="bar">
+    <button id="play">Play / pause (space)</button>
+    <button id="fs">Fullscreen (f)</button>
+    <button id="mute">Mute (m)</button>
+    <label>Use a real video file: <input type="file" id="file" accept="video/*" /></label>
+    <span id="where"></span>
+  </div>
+  <script src="player.js"></script>
+</body>
+</html>

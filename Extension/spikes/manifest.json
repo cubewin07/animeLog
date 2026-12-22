@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "AnimeLog capture spikes",
+  "description": "Throwaway Phase 0 tests for watch capture. Not the real extension.",
+  "version": "0.0.1",
+  "minimum_chrome_version": "116",
+  "background": { "service_worker": "sw.js", "type": "module" },
+  "action": { "default_title": "AnimeLog spikes: open the lab" },
+  "commands": {
+    "open-capture": {
+      "suggested_key": { "default": "Ctrl+Shift+1", "mac": "Command+Shift+1" },
+      "description": "Open or close the capture panel",
+      "global": true
+    }
+  },
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "scripting",
+    "activeTab",
+    "tabCapture",
+    "offscreen",
+    "system.display"
+  ],
+  "host_permissions": ["https://api.cloudinary.com/*"],
+  "optional_host_permissions": ["<all_urls>"],
+  "web_accessible_resources": [
+    { "resources": ["panel.html", "panel-host.js", "panel.js", "panel.css"], "matches": ["<all_urls>"] }
+  ]
+}

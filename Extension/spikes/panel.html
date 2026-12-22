@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>AnimeLog capture</title>
+  <script src="panel-host.js"></script>
+  <link rel="stylesheet" href="panel.css" />
+  <!-- Same fonts as AnimeLog. Falls back to Hiragino Mincho and the system font offline. -->
+  <link rel="stylesheet" media="print" id="fonts" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" />
+</head>
+<body>
+  <main class="panel" id="panel" aria-label="Capture a moment">
+    <header>
+      <div>
+        <h1 id="show">Finding the episode…</h1>
+        <p id="episode"></p>
+      </div>
+      <button type="button" class="close" id="close" aria-label="Close" title="Close (or press the hotkey again)">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+      </button>
+    </header>
+
+    <!-- Step 1: the frame, as each kind of card -->
+    <section id="pick">
+      <div class="cards" id="cards" role="group" aria-label="What do you want to keep?">
+        <button type="button" data-pick="scene">
+          <span class="card shot"></span>
+          <span class="word">Scene <kbd>1</kbd></span>
+        </button>
+        <button type="button" data-pick="line">
+          <span class="card shot"><i></i><i></i></span>
+          <span class="word">Line <kbd>2</kbd></span>
+        </button>
+        <button type="button" data-pick="character">
+          <span class="card shot"><i></i></span>
+          <span class="word">Character <kbd>3</kbd></span>
+        </button>
+      </div>
+      <p class="note" id="note" hidden></p>
+      <button type="button" class="clip" disabled>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><circle cx="8" cy="8" r="2" fill="currentColor" /></svg>
+        Record a clip <span>In the lab for now</span>
+      </button>
+    </section>
+
+    <!-- Step 2: the card itself -->
+    <section id="write" hidden>
+      <div class="frame shot" id="frame" role="group" aria-label="The frame when you pressed the hotkey">
+        <div class="on-frame for-line">
+          <textarea id="line" rows="1" aria-label="The line" placeholder="Type the line"></textarea>
+        </div>
+        <div class="on-frame for-character">
+          <i></i>
+          <input id="name" aria-label="Character's name" placeholder="Who is it?" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="bar">
+        <div class="kinds" id="kinds" role="group" aria-label="Kind">
+          <button type="button" data-kind="scene" aria-pressed="false">Scene</button>
+          <button type="button" data-kind="line" aria-pressed="false">Line</button>
+          <button type="button" data-kind="character" aria-pressed="false">Character</button>
+        </div>
+        <div class="time" id="time" role="group" aria-label="Time in the episode" hidden>
+          <button type="button" data-nudge="-5" aria-label="5 seconds earlier">−5s</button>
+          <output id="timeValue"></output>
+          <button type="button" data-nudge="5" aria-label="5 seconds later">+5s</button>
+        </div>
+      </div>
+
+      <form id="form" novalidate>
+        <label class="field for-scene"><span>What happens</span><textarea id="scene" rows="1"></textarea></label>
+        <label class="field for-character"><span>What they did</span><textarea id="deed" rows="1"></textarea></label>
+        <label class="field for-line"><span>Who said it</span><input id="speaker" autocomplete="off" placeholder="Optional" /></label>
+        <label class="field"><span>Why it matters</span><textarea id="why" rows="1" placeholder="Optional"></textarea></label>
+
+        <footer>
+          <label class="keep" id="keepRow"><input type="checkbox" id="keep" checked /> Keep the picture</label>
+          <p id="status" role="status"></p>
+          <button type="submit" id="save"><span id="saveWord">Save</span> <kbd>⌘↵</kbd></button>
+        </footer>
+      </form>
+    </section>
+  </main>
+  <script src="panel.js" type="module"></script>
+</body>
+</html>
