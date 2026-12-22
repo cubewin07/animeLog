@@ -2,9 +2,9 @@ import type { RuntimeMessage } from "../shared/messages";
 import { getSettings } from "../shared/settings";
 import { isUrlAllowed } from "./allowlist";
 import { ApiClient, ApiError } from "./api";
-import { drainQueue, enqueuePending, listPending } from "./queue";
+import { drainQueue, dropQueuedPauses, enqueuePending, listPending } from "./queue";
 import { ChromeExternalIdCache } from "./resolve";
-import { WatchSessionDriver } from "./session-driver";
+import { ChromeTabSessionStore, WatchSessionDriver } from "./session-driver";
 import { injectDetectorIntoOpenTabs, injectDetectorIntoTab, readTopFrameDetection } from "./watch-tab";
 
 const SYNC_ALARM = "animelog-sync-queue";
@@ -25,6 +25,13 @@ export const sessionDriver = new WatchSessionDriver({
   getSettings,
   getApi: (settings) => new ApiClient(settings.apiBaseUrl, settings.token),
   cache,
+  store: new ChromeTabSessionStore(),
+  async onSessionRunning(sessionId) {
+    await dropQueuedPauses(sessionId);
+    // Only one session can be open, so any earlier conflict is over.
+    await chrome.storage.session.remove("sessionConflict");
+    await refreshBadge();
+  },
   async onConflict(conflict) {
     await chrome.storage.session.set({ sessionConflict: conflict });
     await chrome.action.setBadgeText({ text: "!" });
@@ -46,12 +53,22 @@ export const sessionDriver = new WatchSessionDriver({
   },
 });
 
-async function runSync(): Promise<void> {
+let syncing: Promise<void> = Promise.resolve();
+
+/** One sync at a time, or the same moment could be sent twice. */
+function runSync(): Promise<void> {
+  const next = syncing.then(syncOnce);
+  syncing = next.catch(() => {});
+  return next;
+}
+
+async function syncOnce(): Promise<void> {
   const settings = await getSettings();
   const api = new ApiClient(settings.apiBaseUrl, settings.token);
   const result = await drainQueue(api);
   await chrome.storage.session.set({ authError: result.authError });
   await refreshBadge(result.authError);
+  if (!result.authError) await sessionDriver.sync();
 }
 
 async function ensureSyncAlarm(): Promise<void> {
@@ -104,19 +121,24 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 
+/** Kept in the order they came: a play must not overtake the pause before it. */
+let videoEvents: Promise<void> = Promise.resolve();
+
 chrome.runtime.onMessage.addListener((msg: RuntimeMessage, sender, sendResponse) => {
   switch (msg?.type) {
     case "video-event": {
       const tabId = sender.tab?.id;
       const tabUrl = sender.tab?.url;
       if (tabId == null || !tabUrl) return false;
-      void (async () => {
+      const handle = async () => {
         const settings = await getSettings();
         if (!isUrlAllowed(tabUrl, settings.allowlist)) return;
-        await chrome.storage.session.set({
-          lastPlaying: { tabId, tabUrl, at: Date.now(), event: msg.event },
-        });
-        const detected = await readTopFrameDetection(tabId);
+        if (msg.event === "play") {
+          await chrome.storage.session.set({
+            lastPlaying: { tabId, tabUrl, at: Date.now(), event: msg.event },
+          });
+        }
+        const detected = msg.event === "play" ? await readTopFrameDetection(tabId) : null;
         await sessionDriver.handleVideoEvent({
           tabId,
           tabUrl,
@@ -124,7 +146,8 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, sender, sendResponse)
           video: msg.video,
           detected,
         });
-      })();
+      };
+      videoEvents = videoEvents.then(handle).catch(() => {});
       return false;
     }
 

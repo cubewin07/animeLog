@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DetectedShow, ExternalIdRecord } from "../shared/types";
-import { MemoryExternalIdCache, resolveDetectedShow } from "./resolve";
+import { cacheKey, MemoryExternalIdCache, resolveDetectedShow, toCached, toResolvedShow } from "./resolve";
 
 function makeDetected(externalIds: DetectedShow["externalIds"]): DetectedShow {
   return {
@@ -80,5 +80,35 @@ describe("resolveDetectedShow", () => {
     const lookupExternalId = vi.fn();
     expect(await resolveDetectedShow(makeDetected([]), { lookupExternalId }, cache)).toBeNull();
     expect(lookupExternalId).not.toHaveBeenCalled();
+  });
+
+  it("notices a link that changed or went away, and keeps the last match while offline", async () => {
+    const cache = new MemoryExternalIdCache();
+    const detected = makeDetected([{ provider: "myanimelist", value: "52991" }]);
+    const lookupExternalId = vi.fn(async (): Promise<ExternalIdRecord | null> => sampleRecord);
+    const at = (minutes: number) => resolveDetectedShow(detected, { lookupExternalId }, cache, minutes * 60_000);
+
+    expect((await at(100))?.series).toBe(12);
+    lookupExternalId.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    expect(await at(200)).toEqual(await at(100));
+    lookupExternalId.mockResolvedValueOnce({ ...sampleRecord, series: 13 });
+    expect((await at(300))?.series).toBe(13);
+    lookupExternalId.mockResolvedValue(null);
+    expect((await at(301))?.series).toBe(13);
+    expect(await at(400)).toBeNull();
+    expect(await at(401)).toBeNull();
+  });
+
+  it("sends a link made offline when the server answers again", async () => {
+    const cache = new MemoryExternalIdCache();
+    const id = { provider: "myanimelist", value: "52991" };
+    await cache.set(cacheKey(id), toCached(toResolvedShow(sampleRecord), 0, true));
+    const createExternalId = vi.fn(async () => sampleRecord);
+    const api = { lookupExternalId: async () => null, createExternalId };
+
+    expect((await resolveDetectedShow(makeDetected([id]), api, cache, 1000))?.series).toBe(12);
+    expect(createExternalId).toHaveBeenCalledWith({ ...id, series: 12, season: 31, movie: null });
+    await resolveDetectedShow(makeDetected([id]), api, cache, 2000);
+    expect(createExternalId).toHaveBeenCalledTimes(1);
   });
 });

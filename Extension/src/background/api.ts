@@ -125,6 +125,20 @@ export class ApiClient {
     });
   }
 
+  async logSession(body: {
+    season?: number | null;
+    movie?: number | null;
+    episode_number?: number | null;
+    source: "EXTENSION";
+    client_id: string;
+  }): Promise<WatchSessionRecord> {
+    return this.request<WatchSessionRecord>("/api/sessions/log/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
   async pauseSession(id: number): Promise<WatchSessionRecord> {
     return this.request<WatchSessionRecord>(`/api/sessions/${id}/pause/`, { method: "POST" });
   }
