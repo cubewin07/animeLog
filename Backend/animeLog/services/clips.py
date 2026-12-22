@@ -1,10 +1,14 @@
 """Cloudinary clip helpers: signed direct uploads, delivery URLs, and cleanup."""
 
+import logging
 import time
 
 import cloudinary.uploader
 import cloudinary.utils
 from django.conf import settings
+from django.db import transaction
+
+logger = logging.getLogger(__name__)
 
 CLIP_FOLDER = "anime_log/clips"
 CLIP_PREFIX = f"{CLIP_FOLDER}/"
@@ -80,3 +84,23 @@ def destroy_clip(public_id: str | None) -> bool:
         api_secret=cfg["api_secret"],
     )
     return True
+
+
+def destroy_clips_later(public_ids) -> None:
+    """Delete these videos once the database change is really saved.
+
+    Deleting a video can't be rolled back, so it never happens inside the transaction. And a
+    Cloudinary that doesn't answer must not turn a finished delete into an error: at worst the
+    video stays in storage.
+    """
+    ids = [public_id for public_id in public_ids if public_id]
+
+    def destroy():
+        for public_id in ids:
+            try:
+                destroy_clip(public_id)
+            except Exception:
+                logger.warning("Couldn't delete clip %s from Cloudinary", public_id, exc_info=True)
+
+    if ids:
+        transaction.on_commit(destroy)

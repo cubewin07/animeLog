@@ -13,6 +13,7 @@ Ranked items that aren't ranked here yet go to the bottom, in the backup's order
 import uuid
 from typing import Any, Optional
 
+from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from ..models import (
@@ -20,6 +21,7 @@ from ..models import (
     AnimeSeason,
     AnimeSeries,
     CaptureSource,
+    ExternalId,
     FavoriteCharacter,
     Image,
     Moment,
@@ -31,6 +33,7 @@ from ..models import (
     WatchSession,
 )
 from . import rankings
+from .clips import is_valid_clip_public_id
 
 
 # --- Export -----------------------------------------------------------------
@@ -85,6 +88,12 @@ def export_data() -> dict[str, Any]:
                 "characters": sorted(c.name for c in m.characters.all()),
                 "images": [_image(link.image) for link in sorted(m.image_links.all(), key=lambda l: l.position)],
                 "source": m.source,
+                "source_meta": m.source_meta,
+                "clip": (
+                    {"public_id": m.clip_public_id, "bytes": m.clip_bytes, "duration_seconds": m.clip_duration_seconds}
+                    if m.clip_public_id
+                    else None
+                ),
                 "client_id": m.client_id,
                 "created_at": m.created_at.isoformat(),
             }
@@ -116,10 +125,27 @@ def export_data() -> dict[str, Any]:
             for s in sessions
             if s.season or s.movie
         ],
+        "external_ids": [
+            {"provider": link.provider, "value": link.value, "target": _ref(link.season or link.movie or link.series)}
+            for link in ExternalId.objects.select_related("series", "season__series", "movie__series")
+        ],
     }
 
 
 # --- Import -----------------------------------------------------------------
+
+
+def restore_created_at(obj: Any, value: Any) -> None:
+    """Keep the day something was written: `auto_now_add` would date the whole backup today."""
+    try:
+        created = parse_datetime(value) if isinstance(value, str) else None
+    except ValueError:
+        created = None
+    if created is not None:
+        if timezone.is_naive(created):
+            created = timezone.make_aware(created)
+        type(obj).objects.filter(pk=obj.pk).update(created_at=created)
+        obj.created_at = created
 
 
 def _series(title) -> Optional[AnimeSeries]:
@@ -169,6 +195,20 @@ def _whole(value, low: int, high: Optional[int] = None) -> Optional[int]:
     return number
 
 
+def _clip_fields(clip) -> dict[str, Any]:
+    """The clip's fields, or none: the video itself stays in Cloudinary, the backup only points to it."""
+    public_id = clip.get("public_id") if isinstance(clip, dict) else None
+    if not isinstance(public_id, str) or not public_id or not is_valid_clip_public_id(public_id):
+        return {}
+    seconds = clip.get("duration_seconds")
+    is_number = isinstance(seconds, (int, float)) and not isinstance(seconds, bool)
+    return {
+        "clip_public_id": public_id[:255],
+        "clip_bytes": _whole(clip.get("bytes"), 0),
+        "clip_duration_seconds": seconds if is_number and seconds >= 0 else None,
+    }
+
+
 def _import_moments(items, counts):
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict) or not _valid_uuid(item.get("uuid")):
@@ -199,8 +239,11 @@ def _import_moments(items, counts):
             text=text,
             why=item.get("why") or "",
             source=item.get("source") if item.get("source") in CaptureSource.values else CaptureSource.IMPORT,
+            source_meta=item["source_meta"] if isinstance(item.get("source_meta"), dict) else {},
             client_id=client_id,
+            **_clip_fields(item.get("clip")),
         )
+        restore_created_at(moment, item.get("created_at"))
         for name in item.get("characters") or []:
             if isinstance(name, str) and name.strip():
                 character, _ = FavoriteCharacter.objects.get_or_create(series=series, name=name.strip())
@@ -290,9 +333,35 @@ def _import_sessions(items, counts):
         counts["sessions"] = counts.get("sessions", 0) + 1
 
 
+def _import_external_ids(items, counts):
+    """Links from sites to shows. One that's already here keeps pointing where it does now."""
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        target = _resolve(item.get("target"))
+        provider, value = item.get("provider"), item.get("value")
+        if not isinstance(provider, str) or not isinstance(value, str):
+            continue
+        provider, value = provider.strip().lower()[:64], value.strip()[:255]
+        if not provider or not value or not isinstance(target, (AnimeSeries, AnimeSeason, AnimeMovie)):
+            continue
+        _, created = ExternalId.objects.get_or_create(
+            provider=provider,
+            value=value,
+            defaults={
+                "series": target if isinstance(target, AnimeSeries) else target.series,
+                "season": target if isinstance(target, AnimeSeason) else None,
+                "movie": target if isinstance(target, AnimeMovie) else None,
+            },
+        )
+        if created:
+            counts["external_ids"] = counts.get("external_ids", 0) + 1
+
+
 def import_data(data: dict[str, Any], counts: dict[str, int]) -> None:
     """Merge moments, rankings, lists and sessions from a backup. Run after shows and characters."""
     _import_moments(data.get("moments"), counts)
     _import_rankings(data.get("rankings"), counts)
     _import_lists(data.get("rank_lists"), counts)
     _import_sessions(data.get("sessions"), counts)
+    _import_external_ids(data.get("external_ids"), counts)

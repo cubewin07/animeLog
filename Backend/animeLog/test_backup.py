@@ -1,4 +1,7 @@
+from datetime import timedelta
+
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from .models import (
@@ -6,6 +9,7 @@ from .models import (
     AnimeSeason,
     AnimeSeries,
     EpisodeNote,
+    ExternalId,
     FavoriteCharacter,
     Genre,
     Image,
@@ -14,6 +18,7 @@ from .models import (
     RankEntry,
     RankKind,
     RankList,
+    Studio,
     WatchSession,
 )
 from .services import rankings
@@ -28,11 +33,17 @@ class BackupRoundTripTests(APITestCase):
         frieren = AnimeSeries.objects.create(title="Frieren")
         frieren.genres.add(Genre.objects.create(name="Fantasy"))
         season = AnimeSeason.objects.create(series=frieren, title="Season 1", season_number=1, total_episodes=28)
+        season.studios.add(Studio.objects.create(name="Madhouse"))
         EpisodeNote.objects.create(season=season, episode_number=1, note="Time passes.", rating=9)
         movie = AnimeMovie.objects.create(series=AnimeSeries.objects.create(title="Mushishi"), title="Drops of Bells")
         himmel = FavoriteCharacter.objects.create(series=frieren, name="Himmel")
         line = Moment.objects.create(kind=MomentKind.LINE, series=frieren, season=season, episode_number=1, text="Hmm.")
         line.characters.add(himmel)
+        line.source_meta = {"site": "anikoto", "url": "https://example.com/watch/1"}
+        line.clip_public_id, line.clip_bytes, line.clip_duration_seconds = "anime_log/clips/ep1", 2048, 12.5
+        line.save()
+        for value, target in (("52991", {}), ("frieren-s1", {"season": season})):
+            ExternalId.objects.create(provider="anikoto", value=value, series=frieren, **target)
         line.image_links.create(image=self.image, position=0)
         Moment.objects.create(kind=MomentKind.SCENE, series=frieren, text="The flower field.")
         rankings.place(RankKind.ANIME, movie)
@@ -44,6 +55,10 @@ class BackupRoundTripTests(APITestCase):
         session, _ = session_service.start(season=season, episode_number=2)
         session_service.finish(session, episode_score=8, thought="Quiet.")
         session_service.start(movie=movie)  # still open: not in the backup
+        # Written long ago: a restored journal must not say everything happened today.
+        long_ago = timezone.now() - timedelta(days=400)
+        for model in (Moment, EpisodeNote, AnimeSeason):
+            model.objects.update(created_at=long_ago)
 
     def export(self):
         res = self.client.get("/api/export/")
@@ -67,6 +82,16 @@ class BackupRoundTripTests(APITestCase):
             "lists": [(rl.name, [str(i.content_object) for i in rl.items.all()]) for rl in RankList.objects.all()],
             "sessions": [(s.episode_number, s.episode_score, s.thought) for s in WatchSession.objects.filter(finished_at__isnull=False)],
             "notes": [(n.episode_number, n.note, n.rating) for n in EpisodeNote.objects.all()],
+            "written": sorted(
+                [("moment", str(m.uuid), m.created_at) for m in Moment.objects.all()]
+                + [("note", str(n.episode_number), n.created_at) for n in EpisodeNote.objects.all()]
+                + [("season", s.title, s.created_at) for s in AnimeSeason.objects.all()]
+            ),
+            "clips": sorted(
+                (m.clip_public_id, m.clip_bytes, m.clip_duration_seconds, str(m.source_meta)) for m in Moment.objects.all()
+            ),
+            "links": [(e.value, e.series.title, e.season and e.season.title) for e in ExternalId.objects.all()],
+            "studios": [s.name for s in AnimeSeason.objects.get(series__title="Frieren").studios.all()],
             "genres": [g.name for g in AnimeSeries.objects.get(title="Frieren").genres.all()],
         }
 
@@ -80,6 +105,7 @@ class BackupRoundTripTests(APITestCase):
         AnimeSeries.objects.all().delete()
         RankList.objects.all().delete()
         Genre.objects.all().delete()
+        Studio.objects.all().delete()
         self.assertFalse(Moment.objects.exists())
 
         imported = self.restore(data)
@@ -95,9 +121,17 @@ class BackupRoundTripTests(APITestCase):
         data = self.export()
         before = self.snapshot()
         imported = self.restore(data)
-        for key in ("series", "characters", "episode_notes", "moments", "ranked", "lists", "sessions"):
+        for key in ("series", "characters", "episode_notes", "moments", "ranked", "lists", "sessions", "external_ids"):
             self.assertEqual(imported.get(key, 0), 0, key)
         self.assertEqual(self.snapshot(), before)
+
+    def test_a_clip_that_is_not_one_of_ours_is_left_out(self):
+        data = self.export()
+        for moment in data["moments"]:
+            moment["clip"] = {"public_id": "someone-else/video", "bytes": 1}
+        AnimeSeries.objects.all().delete()
+        self.assertEqual(self.restore(data)["moments"], 2)
+        self.assertFalse(Moment.objects.exclude(clip_public_id="").exists())
 
     def test_missing_images_and_unknown_shows_are_skipped_not_fatal(self):
         data = self.export()

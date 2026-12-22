@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { api, paths } from '../api/endpoints';
 import { describeError } from '../api/http';
 import type { Character, Moment, MomentKind } from '../api/types';
-import { invalidate } from '../data/store';
+import { refreshAfterWrite } from '../data/refresh';
 import { useDeletedToast } from '../data/useUndo';
 import { useApi } from '../data/useApi';
 import { Dialog } from '../ui/Dialog';
@@ -23,7 +23,7 @@ function kindWord(kind: MomentKind) {
 
 /** Everything a save changes: moments, rankings, galleries, characters, search, show pages. */
 export function refreshAfterMoment() {
-  return invalidate('/moments/', '/rankings/', '/gallery/', '/characters/', '/search/', '/series/');
+  return refreshAfterWrite('/moments/', '/rankings/', '/gallery/', '/characters/', '/series/');
 }
 
 interface MomentEditorProps {
@@ -44,6 +44,10 @@ export function MomentEditor({ initial, onClose, onSaved }: MomentEditorProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const characters = useApi<Character[]>(paths.characters(draft.series));
   const objectUrls = useRef<string[]>([]);
+  // ⌘Enter can come twice before the button is disabled; one press, one moment.
+  const busy = useRef(false);
+  // Images already uploaded by a save that then failed, so trying again doesn't add them twice.
+  const uploaded = useRef(new Map<string, number>());
   const editing = draft.id !== undefined;
 
   useEffect(() => {
@@ -57,25 +61,31 @@ export function MomentEditor({ initial, onClose, onSaved }: MomentEditorProps) {
   };
 
   const addFiles = (files: File[]) => {
-    const added: DraftImage[] = files.map((file, i) => {
+    const added: DraftImage[] = files.map((file) => {
       const preview = URL.createObjectURL(file);
       objectUrls.current.push(preview);
-      return { key: `new-${Date.now()}-${i}`, preview, file };
+      return { key: `new-${objectUrls.current.length}`, preview, file };
     });
     setDraft((current) => ({ ...current, images: [...current.images, ...added] }));
   };
 
   const save = async () => {
+    if (busy.current) return;
     const found = checkDraft(draft);
     setErrors(found);
     if (Object.values(found).some(Boolean)) return;
+    busy.current = true;
     setSaving(true);
     setFailure(null);
     try {
       const imageIds: number[] = [];
       for (const image of draft.images) {
         if (image.id !== undefined) imageIds.push(image.id);
-        else if (image.file) imageIds.push((await api.images.upload(image.file)).id);
+        else if (image.file) {
+          const id = uploaded.current.get(image.key) ?? (await api.images.upload(image.file)).id;
+          uploaded.current.set(image.key, id);
+          imageIds.push(id);
+        }
       }
       const input = draftToInput(draft, imageIds);
       const saved = editing ? await api.moments.update(draft.id!, input) : await api.moments.create(input);
@@ -85,12 +95,14 @@ export function MomentEditor({ initial, onClose, onSaved }: MomentEditorProps) {
       onClose();
     } catch (error) {
       setFailure(describeError(error));
+      busy.current = false;
       setSaving(false);
     }
   };
 
   const remove = async () => {
-    if (!editing) return;
+    if (!editing || busy.current) return;
+    busy.current = true;
     setSaving(true);
     try {
       const { undo } = await api.moments.remove(draft.id!);
@@ -100,6 +112,7 @@ export function MomentEditor({ initial, onClose, onSaved }: MomentEditorProps) {
       onClose();
     } catch (error) {
       setFailure(describeError(error));
+      busy.current = false;
       setSaving(false);
     }
   };

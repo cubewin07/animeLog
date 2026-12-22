@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../../api/endpoints';
 import { describeError } from '../../api/http';
 import type { CharacterOverview } from '../../api/types';
-import { invalidate } from '../../data/store';
+import { refreshAfterWrite } from '../../data/refresh';
 import { useDeletedToast } from '../../data/useUndo';
 import { Dialog } from '../../ui/Dialog';
 import { useToast } from '../../ui/Toast';
@@ -11,7 +11,7 @@ import '../../moments/editor.css';
 import '../../titles/titles.css';
 
 const refreshCharacters = () =>
-  invalidate('/characters/', '/series/', '/rankings/', '/moments/', '/gallery/', '/journal/', '/search/');
+  refreshAfterWrite('/characters/', '/series/', '/rankings/', '/moments/', '/gallery/');
 
 /** Edit character: their name and why they matter. Delete asks once, and Undo brings them back. */
 export function EditCharacterDialog({ person, onClose }: { person: CharacterOverview; onClose: () => void }) {

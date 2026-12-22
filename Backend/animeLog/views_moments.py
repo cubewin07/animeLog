@@ -1,7 +1,7 @@
 """API views for the moments redesign."""
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.http import Http404
 from django.utils import timezone
@@ -100,11 +100,24 @@ class MomentViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
 
     def create(self, request, *args, **kwargs):
         client_id = request.data.get("client_id")
-        if client_id:
-            existing = self.get_queryset().filter(client_id=client_id).first()
-            if existing is not None:
-                return Response(self.get_serializer(existing).data, status=status.HTTP_200_OK)
-        return super().create(request, *args, **kwargs)
+        if not client_id:
+            return super().create(request, *args, **kwargs)
+        existing = self._sent_before(client_id)
+        if existing is not None:
+            return existing
+        try:
+            with transaction.atomic():
+                return super().create(request, *args, **kwargs)
+        except (IntegrityError, serializers.ValidationError):
+            # The same moment, sent twice at once: the other request got there first.
+            existing = self._sent_before(client_id)
+            if existing is None:
+                raise
+            return existing
+
+    def _sent_before(self, client_id):
+        moment = self.get_queryset().filter(client_id=client_id).first()
+        return None if moment is None else Response(self.get_serializer(moment).data, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=["post"], url_path="clip-upload")
     def clip_upload(self, request):
