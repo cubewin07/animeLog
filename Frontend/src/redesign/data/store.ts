@@ -20,8 +20,12 @@ interface Entry<T> {
   snapshot: Snapshot<T>;
   listeners: Set<() => void>;
   fetcher?: Fetcher<T>;
+  /** The request under way, including the refetch that follows it when one was asked for. */
   inflight?: Promise<void>;
   stale: boolean;
+  /** Goes up whenever the entry is invalidated or set, so an answer to an older request can be told apart. */
+  version: number;
+  requestedVersion: number;
   refetchAfter: boolean;
 }
 
@@ -34,6 +38,8 @@ function entryFor<T>(key: string): Entry<T> {
       snapshot: { data: undefined, error: undefined, loading: false },
       listeners: new Set(),
       stale: true,
+      version: 0,
+      requestedVersion: 0,
       refetchAfter: false,
     };
     cache.set(key, entry as Entry<unknown>);
@@ -63,32 +69,39 @@ export function load<T>(key: string, fetcher?: Fetcher<T>, force = false): Promi
   const entry = entryFor<T>(key);
   if (fetcher) entry.fetcher = fetcher;
   if (entry.inflight) {
-    if (force) entry.refetchAfter = true;
+    // Invalidated since that request left: its answer is already out of date.
+    if (force || (entry.stale && entry.version !== entry.requestedVersion)) entry.refetchAfter = true;
     return entry.inflight;
   }
   if (!force && !entry.stale) return Promise.resolve();
   const run = entry.fetcher;
   if (!run) return Promise.resolve();
 
+  const version = entry.version;
+  entry.requestedVersion = version;
   update(entry, { loading: true });
-  entry.inflight = run().then(
-    (data) => {
-      entry.stale = false;
+  entry.inflight = run()
+    .then(
+      (data) => {
+        // Set by hand while this was on its way: what was set is newer.
+        if (entry.version !== version && !entry.stale) return update(entry, { loading: false });
+        // Invalidated while this was on its way: show it, but it still counts as stale.
+        if (entry.version === version) entry.stale = false;
+        update(entry, { data, error: undefined, loading: false });
+      },
+      (error: unknown) => {
+        // Keep whatever was shown before; the error sits next to it.
+        update(entry, { error, loading: false });
+      }
+    )
+    .then(() => {
       entry.inflight = undefined;
-      update(entry, { data, error: undefined, loading: false });
-    },
-    (error: unknown) => {
-      entry.inflight = undefined;
-      // Keep whatever was shown before; the error sits next to it.
-      update(entry, { error, loading: false });
-    }
-  );
-  return entry.inflight.then(() => {
-    if (entry.refetchAfter) {
-      entry.refetchAfter = false;
-      return load(key, undefined, true);
-    }
-  });
+      if (entry.refetchAfter) {
+        entry.refetchAfter = false;
+        return load(key, undefined, true);
+      }
+    });
+  return entry.inflight;
 }
 
 /** Mark every key starting with one of `prefixes` stale; refetch the ones on screen. */
@@ -97,6 +110,7 @@ export function invalidate(...prefixes: string[]): Promise<void> {
   for (const [key, entry] of cache) {
     if (!prefixes.some((prefix) => key.startsWith(prefix))) continue;
     entry.stale = true;
+    entry.version += 1;
     if (entry.listeners.size > 0) pending.push(load(key, undefined, true));
   }
   return Promise.all(pending).then(() => undefined);
@@ -106,6 +120,7 @@ export function invalidate(...prefixes: string[]): Promise<void> {
 export function setData<T>(key: string, data: T): void {
   const entry = entryFor<T>(key);
   entry.stale = false;
+  entry.version += 1;
   update(entry, { data, error: undefined, loading: false });
 }
 

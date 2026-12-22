@@ -32,6 +32,8 @@ export function NewCharacterDialog({ series: initialSeries, onClose }: { series?
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<{ name?: string; series?: string; save?: string }>({});
   const urls = useRef<string[]>([]);
+  // Added by an attempt whose images then failed: trying again finishes them, not a second copy.
+  const halfSaved = useRef<number | null>(null);
 
   useEffect(() => {
     const created = urls.current;
@@ -58,7 +60,12 @@ export function NewCharacterDialog({ series: initialSeries, onClose }: { series?
     if (found.name || found.series || !series) return;
     setSaving(true);
     try {
-      const person = await api.characters.create({ series, name: name.trim(), why: why.trim() });
+      const input = { series, name: name.trim(), why: why.trim() };
+      const person =
+        halfSaved.current === null
+          ? await api.characters.create(input)
+          : await api.characters.update(halfSaved.current, input);
+      halfSaved.current = person.id;
       if (images.length) {
         const saved = await api.gallery.upload(
           images.map((i) => i.file),
