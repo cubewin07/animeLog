@@ -52,3 +52,14 @@ test('Show page → Linked sites unlink with undo and Moment provenance caption'
   await expect(page.getByRole('heading', { name: 'Linked sites' })).toBeVisible();
   await expect(page.locator('.linked-site-row').first()).toContainText('52991');
 });
+
+test('a show page still opens when its linked sites fail to load', async ({ page, journal }) => {
+  const show = await journal.show({ title: 'Frieren' });
+  await page.route('**/api/external-ids/**', (route) =>
+    route.fulfill({ status: 500, json: { detail: 'Linked sites are unavailable.' } })
+  );
+
+  await page.goto(`/show/${show.id}`);
+  await expect(page.getByRole('alert')).toHaveText('Linked sites are unavailable.');
+  await expect(page.getByRole('heading', { name: 'Frieren', level: 1 })).toBeVisible();
+});
