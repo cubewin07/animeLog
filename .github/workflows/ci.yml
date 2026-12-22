@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, feature/*, design/*]
   pull_request:
-    branches: [main, feature/*, design/*]
+    branches: [main, feature/*, feat/*, design/*]
 
 jobs:
   backend-tests:
