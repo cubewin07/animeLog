@@ -30,7 +30,9 @@
     "activeTab",
     "alarms",
     "tabs",
-    "system.display"
+    "system.display",
+    "tabCapture",
+    "offscreen"
   ],
   "host_permissions": [
     "https://api.cloudinary.com/*"

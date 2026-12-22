@@ -198,6 +198,19 @@ export async function openPanelPopup(
   return false;
 }
 
+/** Whether the panel is still on the page; a reload takes it away without telling anyone. */
+export async function overlayIsOpen(tabId: number): Promise<boolean> {
+  try {
+    const [res] = await chrome.scripting.executeScript({
+      target: { tabId, frameIds: [0] },
+      func: () => Boolean(document.getElementById("__animelog_capture_overlay__")),
+    });
+    return Boolean(res?.result);
+  } catch {
+    return false;
+  }
+}
+
 /** Close the panel. Returns whether there was one to close. */
 export async function closeOpenPanel(host?: "overlay" | "window" | "tab", tabId?: number | null): Promise<boolean> {
   const sess = await chrome.storage.session.get(["popupWindowId", "overlayTabId", "watchWindowId"]);

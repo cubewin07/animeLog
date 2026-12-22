@@ -1,4 +1,4 @@
-import type { DetectedShow, MomentKind, PanelDraft, ResolvedShow, VideoState } from "./types";
+import type { DetectedShow, MomentKind, PanelDraft, ResolvedShow, SignedClipUpload, VideoState } from "./types";
 
 export type VideoEventName = "play" | "pause" | "ended";
 
@@ -91,6 +91,70 @@ export type RuntimeMessage =
     }
   | {
       type: "retry-queue";
+    }
+  | {
+      type: "recorder-status";
+    }
+  | {
+      type: "recorder-arm";
+      tabId: number;
+    }
+  | {
+      type: "recorder-disarm";
+    }
+  | {
+      type: "recorder-start-clip";
+    }
+  | {
+      type: "recorder-stop-clip";
+    }
+  | {
+      type: "recorder-discard-clip";
+    }
+  | {
+      /** From the offscreen page: the recorder stopped by itself, e.g. because its tab was closed. */
+      type: "recorder-ended";
+    }
+  | {
+      type: "recorder-save-clip";
+      captureId: string;
+      host: "overlay" | "window" | "tab";
+      tabId: number | null;
+      startSec: number;
+      endTrimSec: number;
+      text: string;
+      why: string;
+      timestampSeconds: number | null;
+      resolved: ResolvedShow | null;
+    }
+  | {
+      type: "offscreen-arm";
+      streamId: string;
+      tabId: number;
+      lookbackSec: number;
+      clipMaxMb: number;
+      videoBitrate: number;
+    }
+  | {
+      type: "offscreen-disarm";
+    }
+  | {
+      type: "offscreen-start-clip";
+    }
+  | {
+      type: "offscreen-stop-clip";
+    }
+  | {
+      type: "offscreen-discard-clip";
+    }
+  | {
+      type: "offscreen-status";
+    }
+  | {
+      type: "offscreen-mux-upload";
+      startSec: number;
+      endTrimSec: number;
+      signature: SignedClipUpload;
     };
 
 export interface FrameCollectionResult {

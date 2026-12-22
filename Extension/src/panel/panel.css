@@ -36,7 +36,7 @@ kbd { font: 500 12px/1 var(--font-ui); }
 .panel svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 .panel :focus-visible { border-radius: 2px; }
 [data-kind="scene"] { --kind: var(--blue); --kind-on-image: #8cb0ec; }
-[data-kind="line"] { --kind: var(--red); --kind-on-image: #ff6d60; }
+[data-kind="line"], [data-kind="clip"] { --kind: var(--red); --kind-on-image: #ff6d60; }
 [data-kind="character"] { --kind: var(--ochre); --kind-on-image: #e5a955; }
 .is-missing { color: var(--red); }
 
@@ -109,7 +109,8 @@ kbd { font: 500 12px/1 var(--font-ui); }
 .clip-row svg { color: var(--red); }
 .clip-row kbd { margin-left: -2px; color: var(--ink-2); }
 .clip-row span { margin-left: auto; color: var(--ink-2); font-size: 13px; font-weight: 500; }
-.panel .clip-row:disabled { opacity: 0.6; cursor: default; }
+.panel .clip-row:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.panel .clip-row:focus-visible { outline-offset: -3px; }
 
 /* ---------- step 2: on the picture ---------- */
 
@@ -199,6 +200,41 @@ kbd { font: 500 12px/1 var(--font-ui); }
 .panel .solid:disabled { opacity: 0.55; cursor: default; }
 .saved #status { text-align: left; min-height: 40px; align-content: center; font-size: 15px; font-weight: 700; color: var(--kind); }
 
+/* ---------- clips ---------- */
+
+.setup { padding: 16px var(--pad) 18px; }
+.setup p { margin: 0 0 16px; text-wrap: pretty; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; }
+.panel .quiet { height: 40px; padding: 0 12px; border-radius: 3px; color: var(--ink-2); }
+.panel .quiet:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 9%, transparent); }
+
+/* While recording the panel is one strip, so the video stays in view. */
+.rec { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px var(--pad); }
+.rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
+.rec output { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rec-size { flex: 1; color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+.trim { padding: 14px var(--pad) 16px; border-bottom: 1px solid var(--rule); }
+.trim p { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 8px; }
+.trim b { font: 800 22px/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
+.trim p span { color: var(--ink-2); font-size: 13px; }
+/* The gap between the two halves is the moment you pressed. */
+.track { display: flex; gap: 2px; }
+.track input {
+  --rest: color-mix(in srgb, var(--ink) 16%, transparent);
+  appearance: none;
+  flex: 1 1 0;
+  min-width: 72px;
+  height: 32px;
+  margin: 0;
+  background: none;
+  cursor: ew-resize;
+}
+.track .from { --fill: linear-gradient(to right, var(--rest) var(--at), var(--kind) var(--at)); }
+.track .to { --fill: linear-gradient(to right, var(--kind) var(--at), var(--rest) var(--at)); }
+.track input::-webkit-slider-runnable-track { height: 6px; background: var(--fill); }
+.track input::-webkit-slider-thumb { appearance: none; width: 8px; height: 26px; margin-top: -10px; border-radius: 2px; background: var(--ink); }
+
 /* ---------- notices and the show picker, shared with the toolbar popup ---------- */
 
 .banner { display: grid; gap: 10px; padding: 12px var(--pad) 14px; border-block: 1px solid var(--rule); font: 14px/1.45 var(--font-ui); }
@@ -246,5 +282,7 @@ kbd { font: 500 12px/1 var(--font-ui); }
   [data-host="overlay"] .panel { animation: arrive 0.18s ease-out; }
   .bar, .panel > form { animation: arrive 0.26s ease-out; }
   .card { transition: opacity 0.15s, box-shadow 0.15s; }
+  .rec-dot { animation: pulse 1.6s ease-in-out infinite; }
   @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes pulse { 50% { opacity: 0.35; } }
 }

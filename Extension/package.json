@@ -10,6 +10,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "mediabunny": "^1.66.8",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },

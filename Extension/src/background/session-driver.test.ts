@@ -12,6 +12,9 @@ function makeSettings(overrides: Partial<ExtensionSettings> = {}): ExtensionSett
     sessionTracking: "prompt",
     displayMode: "auto",
     pauseOnPanel: false,
+    lookbackSec: 120,
+    clipMaxMb: 85,
+    videoBitrate: 2_000_000,
     ...overrides,
   };
 }
