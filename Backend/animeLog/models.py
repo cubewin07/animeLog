@@ -672,9 +672,9 @@ class Moment(models.Model):
         clip_id = self.clip_public_id
         result = super().delete(*args, **kwargs)
         if clip_id:
-            from .services.clips import destroy_clip
+            from .services.clips import destroy_clips_later
 
-            destroy_clip(clip_id)
+            destroy_clips_later([clip_id])
         return result
 
     @property

@@ -9,6 +9,7 @@ from .models import (
     AnimeSeason,
     AnimeSeries,
     EpisodeNote,
+    ExternalId,
     FavoriteCharacter,
     Genre,
     Image,
@@ -38,6 +39,11 @@ class BackupRoundTripTests(APITestCase):
         himmel = FavoriteCharacter.objects.create(series=frieren, name="Himmel")
         line = Moment.objects.create(kind=MomentKind.LINE, series=frieren, season=season, episode_number=1, text="Hmm.")
         line.characters.add(himmel)
+        line.source_meta = {"site": "anikoto", "url": "https://example.com/watch/1"}
+        line.clip_public_id, line.clip_bytes, line.clip_duration_seconds = "anime_log/clips/ep1", 2048, 12.5
+        line.save()
+        for value, target in (("52991", {}), ("frieren-s1", {"season": season})):
+            ExternalId.objects.create(provider="anikoto", value=value, series=frieren, **target)
         line.image_links.create(image=self.image, position=0)
         Moment.objects.create(kind=MomentKind.SCENE, series=frieren, text="The flower field.")
         rankings.place(RankKind.ANIME, movie)
@@ -81,6 +87,10 @@ class BackupRoundTripTests(APITestCase):
                 + [("note", str(n.episode_number), n.created_at) for n in EpisodeNote.objects.all()]
                 + [("season", s.title, s.created_at) for s in AnimeSeason.objects.all()]
             ),
+            "clips": sorted(
+                (m.clip_public_id, m.clip_bytes, m.clip_duration_seconds, str(m.source_meta)) for m in Moment.objects.all()
+            ),
+            "links": [(e.value, e.series.title, e.season and e.season.title) for e in ExternalId.objects.all()],
             "studios": [s.name for s in AnimeSeason.objects.get(series__title="Frieren").studios.all()],
             "genres": [g.name for g in AnimeSeries.objects.get(title="Frieren").genres.all()],
         }
@@ -111,9 +121,17 @@ class BackupRoundTripTests(APITestCase):
         data = self.export()
         before = self.snapshot()
         imported = self.restore(data)
-        for key in ("series", "characters", "episode_notes", "moments", "ranked", "lists", "sessions"):
+        for key in ("series", "characters", "episode_notes", "moments", "ranked", "lists", "sessions", "external_ids"):
             self.assertEqual(imported.get(key, 0), 0, key)
         self.assertEqual(self.snapshot(), before)
+
+    def test_a_clip_that_is_not_one_of_ours_is_left_out(self):
+        data = self.export()
+        for moment in data["moments"]:
+            moment["clip"] = {"public_id": "someone-else/video", "bytes": 1}
+        AnimeSeries.objects.all().delete()
+        self.assertEqual(self.restore(data)["moments"], 2)
+        self.assertFalse(Moment.objects.exclude(clip_public_id="").exists())
 
     def test_missing_images_and_unknown_shows_are_skipped_not_fatal(self):
         data = self.export()
