@@ -3,13 +3,10 @@ import { anikotoAdapter } from "./anikoto";
 import { genericAdapter } from "./generic";
 import type { SiteAdapter } from "./types";
 
-const ADAPTERS: SiteAdapter[] = [anikotoAdapter, genericAdapter];
+const ADAPTERS: readonly SiteAdapter[] = [anikotoAdapter, genericAdapter];
 
-export function selectAdapter(url: URL): SiteAdapter {
-  return ADAPTERS.find((adapter) => adapter.matches(url)) || genericAdapter;
-}
-
-export function detectPage(doc: Document, rawUrl: string): DetectedShow {
-  const url = new URL(rawUrl);
-  return selectAdapter(url).read(doc, url);
+export function detectPage(doc: Document, href: string): DetectedShow {
+  const url = new URL(href);
+  const adapter = ADAPTERS.find((a) => a.matches(url)) ?? genericAdapter;
+  return adapter.read(doc, url);
 }

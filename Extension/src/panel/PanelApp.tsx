@@ -5,11 +5,12 @@ import type {
   FinishPromptState,
   MomentKind,
   PanelDraft,
+  PendingClipTrim,
   RecorderStatus,
   ResolvedShow,
   SessionConflict,
 } from "../shared/types";
-import { RecorderSetup, RecordingStrip, TrimTimeline, type PendingClipTrim } from "./ClipStep";
+import { RecorderSetup, RecordingStrip, TrimTimeline } from "./ClipStep";
 import { ConflictNotice, FinishEpisode } from "./SessionNotices";
 import { useFitWindow } from "./useFitWindow";
 import { WhichShow } from "./WhichShow";
@@ -28,7 +29,16 @@ const MAIN_FIELD: Record<PanelMode, string> = { scene: "text", line: "line", cha
 const TAB_ON: Record<string, string> = { line: "who", name: "text" };
 const TAB_BACK: Record<string, string> = { who: "line", line: "kind", name: "kind" };
 
-const IDLE: RecorderStatus = { state: "idle", tabId: null, bufferSec: 0, clipSec: 0, clipBytes: 0, maxBytes: 0, ceilingHit: false };
+const IDLE: RecorderStatus = {
+  state: "idle",
+  tabId: null,
+  bufferSec: 0,
+  clipSec: 0,
+  clipBytes: 0,
+  maxBytes: 0,
+  ceilingHit: false,
+  clip: null,
+};
 
 const focusOn = (id: string) => document.getElementById(id)?.focus();
 
@@ -87,6 +97,12 @@ export function PanelApp() {
   const growFrom = useRef<DOMRect | null>(null);
   useFitWindow(panelRef, host === "window");
 
+  function showTrim(next: PendingClipTrim) {
+    setClip(next);
+    setTrimStart(0);
+    setTrimEnd(0);
+  }
+
   useEffect(() => {
     void chrome.runtime
       .sendMessage({ type: "get-capture", captureId })
@@ -97,7 +113,6 @@ export function PanelApp() {
           sessionConflict?: SessionConflict | null;
           finishPrompt?: FinishPromptState | null;
           recorder?: RecorderStatus;
-          pendingClipTrim?: PendingClipTrim | null;
         }) => {
           if (res?.capture) {
             setCapture(res.capture);
@@ -112,15 +127,12 @@ export function PanelApp() {
             setKeepPicture(res.draft.attachFrame);
             setOffsetSec(res.draft.timestampOffsetSec);
           }
-          if (res?.sessionConflict) setConflict(res.sessionConflict);
-          if (res?.finishPrompt) setFinishPrompt(res.finishPrompt);
+          setConflict(res?.sessionConflict ?? null);
+          setFinishPrompt(res?.finishPrompt ?? null);
           if (res?.recorder) {
             setRecorder(res.recorder);
-            if (res.recorder.state === "clipping") setMode("clip");
-          }
-          if (res?.pendingClipTrim) {
-            setClip(res.pendingClipTrim);
-            setMode("clip");
+            if (res.recorder.clip) setClip(res.recorder.clip);
+            if (res.recorder.clip || res.recorder.state === "clipping") setMode("clip");
           }
         },
       )
@@ -128,18 +140,24 @@ export function PanelApp() {
       .finally(() => setLoaded(true));
   }, [captureId]);
 
-  // Follow the recorder. The hotkey can stop a clip while the panel is open: then move on to trimming.
+  useEffect(() => {
+    if (!capture?.frameDataUrl) return;
+    const img = new Image();
+    img.onload = () => setPictureBlack(looksBlack(img));
+    img.src = capture.frameDataUrl;
+  }, [capture?.frameDataUrl]);
+
+  // Follow the recorder. Hotkey or size ceiling can stop a clip while the panel is open.
   useEffect(() => {
     if (recorder.state === "idle") return;
-    const timer = setInterval(() => {
+    const timer = window.setInterval(() => {
       void chrome.runtime
         .sendMessage({ type: "recorder-status" })
         .then(async (res: { status?: RecorderStatus }) => {
           if (!res?.status) return;
           if (recorder.state === "clipping" && res.status.state !== "clipping") {
-            const { pendingClipTrim } = await chrome.storage.session.get("pendingClipTrim");
-            if (pendingClipTrim) showTrim(pendingClipTrim as PendingClipTrim);
-            else await stopClip(); // It stopped by itself at the size limit: collect it.
+            if (res.status.clip) showTrim(res.status.clip);
+            else await stopClip();
           }
           setRecorder(res.status);
         })
@@ -148,62 +166,73 @@ export function PanelApp() {
     return () => clearInterval(timer);
   }, [recorder.state]);
 
-  // Keep the draft as you type, so closing with the hotkey loses nothing.
+  // Keep the draft as you type, so closing with the hotkey never loses anything.
   useEffect(() => {
-    if (!loaded || saved || saving || tabId == null || !mode || mode === "clip") return;
-    const draft: PanelDraft | null =
-      text.trim() || who.trim() || why.trim()
-        ? { mode, text, who, why, attachFrame: keepPicture, timestampOffsetSec: offsetSec }
-        : null;
-    void chrome.storage.session.get("drafts").then(({ drafts }) => {
-      const next = { ...((drafts as Record<string, PanelDraft> | undefined) ?? {}) };
-      if (draft) next[String(tabId)] = draft;
-      else delete next[String(tabId)];
-      return chrome.storage.session.set({ drafts: next });
-    });
-  }, [loaded, saved, saving, tabId, mode, text, who, why, keepPicture, offsetSec]);
+    const activeTab = capture?.tabId ?? tabId;
+    if (!loaded || saved || saving || activeTab == null || mode === "clip") return;
+    const timer = window.setTimeout(() => {
+      const draft: PanelDraft = {
+        mode,
+        text,
+        who,
+        why,
+        attachFrame: keepPicture,
+        timestampOffsetSec: offsetSec,
+        updatedAt: new Date().toISOString(),
+      };
+      void chrome.runtime.sendMessage({ type: "save-draft", tabId: activeTab, draft }).catch(() => {});
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [loaded, saved, saving, capture?.tabId, tabId, mode, text, who, why, keepPicture, offsetSec]);
 
-  // Focus: the kind you used last while picking, the main field once you write.
   const recording = recorder.state === "clipping";
   useLayoutEffect(() => {
     if (!loaded) return;
-    if (!mode) focusOn(`pick-${lastKind()}`);
-    else if (recording) focusOn("stop");
-    else if (mode === "clip" && !clip) focusOn("recorder-main");
-    else focusOn(MAIN_FIELD[mode]);
-  }, [loaded, mode, clip, recording, recorder.state === "armed"]);
-
-  // The small card you picked grows into the one you write on.
-  useLayoutEffect(() => {
+    if (!mode) {
+      focusOn(`pick-${lastKind()}`);
+      return;
+    }
+    if (recording) {
+      focusOn("stop");
+      return;
+    }
+    if (mode === "clip" && !clip) {
+      focusOn("recorder-main");
+      return;
+    }
+    const el = frameRef.current;
     const from = growFrom.current;
     growFrom.current = null;
-    const to = frameRef.current?.getBoundingClientRect();
-    if (!from || !to?.width || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    frameRef.current!.animate(
-      [
-        {
-          transformOrigin: "0 0",
-          transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`,
-        },
-        { transformOrigin: "0 0", transform: "none" },
-      ],
-      { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
-    );
-  }, [mode]);
+    if (el && from && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const to = el.getBoundingClientRect();
+      if (to.width) {
+        const s = from.width / to.width;
+        el.animate(
+          [
+            {
+              transformOrigin: "0 0",
+              transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${s})`,
+            },
+            { transformOrigin: "0 0", transform: "none" },
+          ],
+          { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" },
+        );
+      }
+    }
+    focusOn(MAIN_FIELD[mode]);
+  }, [loaded, mode, clip, recording, recorder.state]);
 
   const pictureUrl = capture?.frameDataUrl && !pictureBlack ? capture.frameDataUrl : null;
-  const withPicture = Boolean(pictureUrl) && keepPicture;
-  const pictureNote = !loaded
+  const withPicture = Boolean(pictureUrl && keepPicture);
+  const pictureNote = !capture
     ? null
-    : !capture
-      ? "Press the hotkey while an episode plays."
-      : !capture.video
-        ? "No video found on this page. You can still write it down."
-        : pictureBlack
-          ? "The picture came out black. This player may block screenshots."
-          : !capture.frameDataUrl
-            ? "The browser didn’t allow a picture of this tab."
-            : null;
+    : !capture.video
+      ? "No video found on this tab. Text only."
+      : pictureBlack
+        ? "This frame looks black (the site may block screenshots)."
+        : !capture.frameDataUrl
+          ? "The browser didn’t allow a picture of this tab."
+          : null;
 
   const time =
     capture?.video?.currentTime != null
@@ -220,14 +249,21 @@ export function PanelApp() {
     setMode(next);
   }
 
-  function showTrim(next: PendingClipTrim) {
-    setClip(next);
-    setTrimStart(0);
-    setTrimEnd(0);
-  }
-
   async function close() {
-    await chrome.runtime.sendMessage({ type: "panel-close", host, tabId }).catch(() => {});
+    const activeTab = capture?.tabId ?? tabId;
+    const draft: PanelDraft | null =
+      !saved && activeTab != null && mode !== "clip"
+        ? {
+            mode,
+            text,
+            who,
+            why,
+            attachFrame: keepPicture,
+            timestampOffsetSec: offsetSec,
+            updatedAt: new Date().toISOString(),
+          }
+        : null;
+    await chrome.runtime.sendMessage({ type: "panel-close", host, tabId: activeTab, draft }).catch(() => {});
     if (host === "tab") window.close();
   }
 
@@ -252,15 +288,27 @@ export function PanelApp() {
     }
   }
 
-  const turnOnRecorder = () =>
-    recorderCall({ type: "recorder-arm", tabId: capture?.tabId ?? tabId }, "The recorder couldn’t start on this tab.");
+  const turnOnRecorder = () => {
+    const targetTab = capture?.tabId ?? tabId;
+    if (targetTab == null) return Promise.resolve(null);
+    return recorderCall({ type: "recorder-arm", tabId: targetTab }, "The recorder couldn’t start on this tab.");
+  };
   const startClip = () => recorderCall({ type: "recorder-start-clip" }, "Recording couldn’t start.");
   const stopClip = async () => {
     const res = await recorderCall({ type: "recorder-stop-clip" }, "The recording couldn’t be stopped.");
     if (res?.ok && res.clip) showTrim(res.clip);
   };
+  const discardClip = async () => {
+    const res = await recorderCall({ type: "recorder-discard-clip" }, "The clip couldn’t be discarded.");
+    if (!res?.ok) return;
+    setClip(null);
+    setText("");
+    setWhy("");
+  };
   const turnOffRecorder = async () => {
-    if ((await recorderCall({ type: "recorder-disarm" }, "The recorder couldn’t be turned off."))?.ok) setRecorder(IDLE);
+    if ((await recorderCall({ type: "recorder-disarm" }, "The recorder couldn’t be turned off."))?.ok) {
+      setRecorder(IDLE);
+    }
   };
 
   async function save() {
@@ -281,7 +329,7 @@ export function PanelApp() {
     const common = {
       captureId: capture?.captureId || captureId || crypto.randomUUID(),
       host,
-      tabId,
+      tabId: capture?.tabId ?? tabId,
       text,
       why,
       timestampSeconds: time,
@@ -328,10 +376,9 @@ export function PanelApp() {
       if (e.key === "Escape" && host !== "overlay") return go(() => void close());
       if (e.key === "Tab") {
         const to = (e.shiftKey ? TAB_BACK : TAB_ON)[target.id];
-        if (to) go(() => focusOn(to === "kind" ? `kind-${mode}` : to));
+        if (to) go(() => focusOn(to === "kind" && mode ? `kind-${mode}` : to));
         return;
       }
-      // Enter in a one-line field goes on to the next one.
       if (e.key === "Enter" && !e.isComposing && (target.id === "name" || target.id === "who")) {
         return go(() => focusOn(target.id === "name" ? "text" : "why"));
       }
@@ -339,64 +386,62 @@ export function PanelApp() {
 
       const digit = MODES[Number(e.key) - 1];
       if (digit) return go(() => choose(digit));
-      // Handled here, or the same key press lands in the field that takes focus.
       if (e.key === "Enter" && target.dataset.choose) return go(() => choose(target.dataset.choose as PanelMode));
-      if (e.key.toLowerCase() === "a" && mode === "clip" && recorder.state === "idle" && !clip) return go(() => void turnOnRecorder());
-      if (e.key.toLowerCase() === "p" && mode && mode !== "clip" && pictureUrl) return go(() => setKeepPicture((v) => !v));
-      const row = target.closest("[data-arrows]");
-      if (row && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
-        const all = [...row.querySelectorAll("button")];
-        const step = e.key === "ArrowRight" ? 1 : -1;
-        all[(all.indexOf(target as HTMLButtonElement) + step + all.length) % all.length]?.focus();
+      if (e.key.toLowerCase() === "a" && mode === "clip" && recorder.state === "idle") {
+        return go(() => void turnOnRecorder());
+      }
+      if (e.key.toLowerCase() === "p" && mode && mode !== "clip" && pictureUrl) {
+        return go(() => setKeepPicture((v) => !v));
+      }
+
+      const group = target.closest("[data-arrows]");
+      if (group && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        const buttons = [...group.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+        const i = buttons.indexOf(target as HTMLButtonElement);
+        go(() => buttons[(i + (e.key === "ArrowRight" ? 1 : -1) + buttons.length) % buttons.length]?.focus());
       }
     };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   });
 
-  const title = resolved?.seriesTitle || capture?.detected?.title || (loaded ? "Unknown show" : "");
-  const about = [
-    withoutSeries(resolved?.seasonTitle ?? resolved?.movieTitle, resolved?.seriesTitle),
-    capture?.detected?.episode != null ? `Episode ${capture.detected.episode}` : null,
-    mode || time == null ? null : formatTimestamp(time),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
-  const panelProps = {
-    ref: panelRef,
-    className: `panel${withPicture ? "" : " no-picture"}${saved ? " saved" : ""}`,
-    "data-kind": mode ?? undefined,
-    style: { "--shot": pictureUrl ? `url("${pictureUrl}")` : "none" } as CSSProperties,
-  };
+  /** The same episode can be asked about twice: it ended, and it's in the way of the next one. */
+  function sessionDone(sessionId: number) {
+    if (conflict?.openSession.id === sessionId) setConflict(null);
+    if (finishPrompt?.sessionId === sessionId) setFinishPrompt(null);
+  }
 
   if (recording) {
     return (
-      <main {...panelProps} aria-label="Recording a clip">
+      <main ref={panelRef} className="panel" data-kind="clip">
         <RecordingStrip recorder={recorder} onStop={() => void stopClip()} />
-        {status && (
-          <p className="note is-missing" role="status">
-            {status.text}
-          </p>
-        )}
       </main>
     );
   }
 
-  const writing = mode && (mode !== "clip" || clip);
+  const title = resolved?.seriesTitle || capture?.detected?.title || "New moment";
+  const release = resolved?.seasonTitle || resolved?.movieTitle;
+  const meta = [
+    withoutSeries(release, title),
+    capture?.detected?.episode ? `Episode ${capture.detected.episode}` : null,
+    !mode && time != null ? formatTimestamp(time) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const panelClass = ["panel", mode && mode !== "clip" && !withPicture && "no-picture", saved && "saved"]
+    .filter(Boolean)
+    .join(" ");
+  const shotStyle = pictureUrl ? ({ "--shot": `url("${pictureUrl}")` } as CSSProperties) : undefined;
 
   return (
-    <main {...panelProps} aria-label="Capture a moment">
-      {capture?.frameDataUrl && (
-        <img src={capture.frameDataUrl} alt="" hidden onLoad={(e) => setPictureBlack(looksBlack(e.currentTarget))} />
-      )}
-
+    <main ref={panelRef} className={panelClass} data-kind={mode ?? undefined} style={shotStyle}>
       <header>
         <div>
           <h1>{title}</h1>
           <p>
-            {about}
-            {about && capture && " · "}
+            {meta}
+            {meta && capture ? " · " : ""}
             {capture && (
               <button type="button" className="text-btn" onClick={() => setLinking((v) => (v ? null : "opened"))}>
                 {resolved ? "Change" : "Link show"}
@@ -430,8 +475,8 @@ export function PanelApp() {
           onCancel={() => setLinking(null)}
         />
       )}
-      {!mode && conflict && <ConflictNotice conflict={conflict} onDone={() => setConflict(null)} />}
-      {!mode && finishPrompt && <FinishEpisode prompt={finishPrompt} onDone={() => setFinishPrompt(null)} />}
+      {!mode && conflict && <ConflictNotice conflict={conflict} onDone={() => sessionDone(conflict.openSession.id)} />}
+      {!mode && finishPrompt && <FinishEpisode prompt={finishPrompt} onDone={() => sessionDone(finishPrompt.sessionId)} />}
 
       {!mode && (
         <>
@@ -530,20 +575,21 @@ export function PanelApp() {
                 onStart={() => void startClip()}
               />
               {status && (
-                <p className="note is-missing" role="status">
-                  {status.text}
-                </p>
+                <footer>
+                  <p id="status" role="status" className={status.missing ? "is-missing" : ""}>
+                    {status.text}
+                  </p>
+                </footer>
               )}
             </>
           )}
 
-          {writing && (
+          {(mode !== "clip" || clip) && (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 void save();
               }}
-              onInput={() => status?.missing && setStatus(null)}
             >
               {mode === "clip" && clip && (
                 <TrimTimeline clip={clip} start={trimStart} end={trimEnd} onStart={setTrimStart} onEnd={setTrimEnd} />
@@ -581,6 +627,11 @@ export function PanelApp() {
                 <p id="status" role="status" className={status?.missing ? "is-missing" : ""}>
                   {status?.text}
                 </p>
+                {mode === "clip" && !saved && (
+                  <button type="button" className="quiet" disabled={saving || recorderBusy} onClick={() => void discardClip()}>
+                    Discard
+                  </button>
+                )}
                 {!saved && (
                   <button type="submit" className="solid" id="save" disabled={saving}>
                     {saving ? "Saving…" : `Save ${mode}`} <kbd>⌘↵</kbd>

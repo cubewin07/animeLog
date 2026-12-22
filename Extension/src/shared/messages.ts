@@ -1,4 +1,4 @@
-import type { DetectedShow, MomentKind, PanelDraft, ResolvedShow, VideoState } from "./types";
+import type { DetectedShow, MomentKind, PanelDraft, ResolvedShow, SignedClipUpload, VideoState } from "./types";
 
 export type VideoEventName = "play" | "pause" | "ended";
 
@@ -25,13 +25,12 @@ export type RuntimeMessage =
     }
   | {
       type: "get-capture";
-      captureId: string;
+      captureId?: string;
     }
   | {
-      type: "panel-close";
-      host: "overlay" | "window" | "tab";
-      tabId: number | null;
-      draft?: PanelDraft | null;
+      type: "save-draft";
+      tabId: number;
+      draft: PanelDraft;
     }
   | {
       type: "panel-save-moment";
@@ -42,9 +41,15 @@ export type RuntimeMessage =
       text: string;
       why: string;
       characterNames: string[];
-      attachFrame: boolean;
       timestampSeconds: number | null;
+      attachFrame: boolean;
       resolved: ResolvedShow | null;
+    }
+  | {
+      type: "panel-close";
+      host: "overlay" | "window" | "tab";
+      tabId: number | null;
+      draft?: PanelDraft | null;
     }
   | {
       type: "search-shows";
@@ -57,6 +62,7 @@ export type RuntimeMessage =
   | {
       type: "link-show";
       captureId?: string;
+      pendingItemId?: string;
       detected: DetectedShow | null;
       series: number;
       seriesTitle: string;
@@ -64,24 +70,27 @@ export type RuntimeMessage =
       seasonTitle: string | null;
       movie: number | null;
       movieTitle: string | null;
-      pendingItemId?: string;
     }
   | {
-      type: "finish-session";
+      type: "resolve-conflict";
+      action: "finish" | "discard" | "leave";
+      sessionId: number;
+    }
+  | {
+      type: "finish-episode";
       sessionId: number;
       tabId: number | null;
       episodeScore: number | null;
       thought: string;
     }
   | {
-      type: "resolve-conflict";
-      action: "finish" | "discard" | "leave";
-    }
-  | {
-      type: "retry-queue";
+      type: "dismiss-finish-prompt";
     }
   | {
       type: "list-pending";
+    }
+  | {
+      type: "retry-queue";
     }
   | {
       type: "recorder-status";
@@ -98,6 +107,13 @@ export type RuntimeMessage =
     }
   | {
       type: "recorder-stop-clip";
+    }
+  | {
+      type: "recorder-discard-clip";
+    }
+  | {
+      /** From the offscreen page: the recorder stopped by itself, e.g. because its tab was closed. */
+      type: "recorder-ended";
     }
   | {
       type: "recorder-save-clip";
@@ -129,20 +145,16 @@ export type RuntimeMessage =
       type: "offscreen-stop-clip";
     }
   | {
+      type: "offscreen-discard-clip";
+    }
+  | {
       type: "offscreen-status";
     }
   | {
       type: "offscreen-mux-upload";
       startSec: number;
       endTrimSec: number;
-      signature: {
-        cloud_name: string;
-        api_key: string;
-        timestamp: number;
-        folder: string;
-        signature: string;
-        upload_url: string;
-      };
+      signature: SignedClipUpload;
     };
 
 export interface FrameCollectionResult {

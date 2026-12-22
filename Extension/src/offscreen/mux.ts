@@ -65,7 +65,3 @@ export async function muxClipToWebm(
   };
 }
 
-export async function deleteOpfsFile(name: string): Promise<void> {
-  const dir = await navigator.storage.getDirectory();
-  await dir.removeEntry(name).catch(() => {});
-}

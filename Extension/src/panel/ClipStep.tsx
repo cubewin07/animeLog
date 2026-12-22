@@ -1,13 +1,6 @@
 import type { CSSProperties } from "react";
 import { formatTimestamp } from "../background/snapshot";
-import type { RecorderStatus } from "../shared/types";
-
-export interface PendingClipTrim {
-  name: string;
-  bytes: number;
-  lookbackSec: number;
-  recordedSec: number;
-}
+import type { PendingClipTrim, RecorderStatus } from "../shared/types";
 
 const megabytes = (bytes: number) => `${(bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0)} MB`;
 

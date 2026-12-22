@@ -33,6 +33,7 @@ describe("ApiClient.createMoment", () => {
     const fd = init.body as FormData;
     expect(fd.get("kind")).toBe("LINE");
     expect(fd.get("client_id")).toBe("uuid-123");
+    expect(fd.get("source_meta")).toBe(JSON.stringify({ provider: "anikoto" }));
     expect(fd.getAll("character_names")).toEqual(["Himmel"]);
     expect(fd.get("image_files")).toBeInstanceOf(File);
   });

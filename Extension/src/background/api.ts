@@ -1,15 +1,13 @@
+import type { ExternalIdRecord, MomentCreatePayload, SignedClipUpload, WatchSessionRecord } from "../shared/types";
 import { normalizeApiBaseUrl } from "../shared/settings";
-import type {
-  ExternalIdRecord,
-  MomentCreatePayload,
-  WatchSessionRecord,
-} from "../shared/types";
+
+export type ClipUploadSignature = SignedClipUpload & { resource_type: string };
 
 export class ApiError extends Error {
-  status: number;
-  data: unknown;
+  readonly status: number;
+  readonly data: unknown;
 
-  constructor(status: number, message: string, data?: unknown) {
+  constructor(message: string, status: number, data: unknown = null) {
     super(message);
     this.name = "ApiError";
     this.status = status;
@@ -26,18 +24,9 @@ export interface SearchResults {
 export interface SeriesDetail {
   id: number;
   title: string;
-  seasons: Array<{ id: number; title: string; season_number: number; progress: number; total_episodes: number | null }>;
-  movies: Array<{ id: number; title: string; progress_minutes: number; duration_minutes: number | null }>;
-}
-
-export interface ClipUploadSignature {
-  cloud_name: string;
-  api_key: string;
-  timestamp: number;
-  folder: string;
-  signature: string;
-  resource_type: string;
-  upload_url: string;
+  seasons: Array<{ id: number; title: string; season_number: number; total_episodes: number | null; progress: number }>;
+  movies: Array<{ id: number; title: string }>;
+  favorite_characters: Array<{ id: number; name: string }>;
 }
 
 export class ApiClient {
@@ -66,6 +55,7 @@ export class ApiClient {
       ...init,
       headers: this.headers(init.headers as Record<string, string> | undefined),
     });
+
     const text = await res.text();
     let data: unknown = null;
     if (text) {
@@ -75,17 +65,18 @@ export class ApiClient {
         data = text;
       }
     }
+
     if (!res.ok) {
       const detail =
-        (typeof data === "object" && data !== null && "detail" in data && String((data as { detail: unknown }).detail)) ||
-        res.statusText ||
-        `HTTP ${res.status}`;
-      throw new ApiError(res.status, detail, data);
+        data && typeof data === "object" && "detail" in data
+          ? String((data as { detail: unknown }).detail)
+          : `HTTP ${res.status}`;
+      throw new ApiError(detail, res.status, data);
     }
     return data as T;
   }
 
-  testConnection(): Promise<WatchSessionRecord | null> {
+  async testConnection(): Promise<WatchSessionRecord | null> {
     return this.request<WatchSessionRecord | null>("/api/sessions/current/");
   }
 
@@ -99,7 +90,7 @@ export class ApiClient {
     }
   }
 
-  createExternalId(body: {
+  async createExternalId(body: {
     provider: string;
     value: string;
     series: number;
@@ -113,20 +104,27 @@ export class ApiClient {
     });
   }
 
-  search(q: string): Promise<SearchResults> {
+  async updateExternalId(
+    id: number,
+    body: { series: number; season: number | null; movie: number | null },
+  ): Promise<ExternalIdRecord> {
+    return this.request<ExternalIdRecord>(`/api/external-ids/${id}/`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
+  async search(q: string): Promise<SearchResults> {
     const params = new URLSearchParams({ q });
     return this.request<SearchResults>(`/api/search/?${params}`);
   }
 
-  getSeries(id: number): Promise<SeriesDetail> {
+  async getSeries(id: number): Promise<SeriesDetail> {
     return this.request<SeriesDetail>(`/api/series/${id}/`);
   }
 
-  getCurrentSession(): Promise<WatchSessionRecord | null> {
-    return this.request<WatchSessionRecord | null>("/api/sessions/current/");
-  }
-
-  startSession(body: {
+  async startSession(body: {
     season?: number | null;
     movie?: number | null;
     episode_number?: number | null;
@@ -140,34 +138,48 @@ export class ApiClient {
     });
   }
 
-  pauseSession(id: number): Promise<WatchSessionRecord> {
-    return this.request<WatchSessionRecord>(`/api/sessions/${id}/pause/`, { method: "POST" });
-  }
-
-  resumeSession(id: number): Promise<WatchSessionRecord> {
-    return this.request<WatchSessionRecord>(`/api/sessions/${id}/resume/`, { method: "POST" });
-  }
-
-  finishSession(
-    id: number,
-    body: { episode_score?: number | null; thought?: string; advance_progress?: boolean } = {},
-  ): Promise<WatchSessionRecord> {
-    return this.request<WatchSessionRecord>(`/api/sessions/${id}/finish/`, {
+  async logSession(body: {
+    season?: number | null;
+    movie?: number | null;
+    episode_number?: number | null;
+    source: "EXTENSION";
+    client_id: string;
+  }): Promise<WatchSessionRecord> {
+    return this.request<WatchSessionRecord>("/api/sessions/log/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ advance_progress: true, ...body }),
+      body: JSON.stringify(body),
     });
   }
 
-  discardSession(id: number): Promise<void> {
-    return this.request<void>(`/api/sessions/${id}/`, { method: "DELETE" });
+  async pauseSession(id: number): Promise<WatchSessionRecord> {
+    return this.request<WatchSessionRecord>(`/api/sessions/${id}/pause/`, { method: "POST" });
   }
 
-  signClipUpload(): Promise<ClipUploadSignature> {
+  async resumeSession(id: number): Promise<WatchSessionRecord> {
+    return this.request<WatchSessionRecord>(`/api/sessions/${id}/resume/`, { method: "POST" });
+  }
+
+  async finishSession(
+    id: number,
+    body: { episode_score?: number | null; thought?: string; advance_progress?: boolean },
+  ): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>(`/api/sessions/${id}/finish/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
+  async discardSession(id: number): Promise<void> {
+    await this.request<unknown>(`/api/sessions/${id}/`, { method: "DELETE" });
+  }
+
+  async signClipUpload(): Promise<ClipUploadSignature> {
     return this.request<ClipUploadSignature>("/api/moments/clip-upload/", { method: "POST" });
   }
 
-  createMoment(payload: MomentCreatePayload, frameBlob?: Blob | null): Promise<Record<string, unknown>> {
+  async createMoment(payload: MomentCreatePayload, frameBlob?: Blob | null): Promise<Record<string, unknown>> {
     if (!frameBlob) {
       return this.request<Record<string, unknown>>("/api/moments/", {
         method: "POST",
@@ -175,6 +187,7 @@ export class ApiClient {
         body: JSON.stringify(payload),
       });
     }
+
     const form = new FormData();
     form.append("kind", payload.kind);
     if (payload.series != null) form.append("series", String(payload.series));
@@ -184,18 +197,19 @@ export class ApiClient {
     if (payload.timestamp_seconds != null) form.append("timestamp_seconds", String(payload.timestamp_seconds));
     form.append("text", payload.text);
     form.append("why", payload.why || "");
-    for (const name of payload.character_names || []) {
-      form.append("character_names", name);
-    }
     form.append("source", payload.source);
     form.append("client_id", payload.client_id);
     form.append("source_meta", JSON.stringify(payload.source_meta || {}));
+    for (const name of payload.character_names) {
+      form.append("character_names", name);
+    }
     if (payload.clip_public_id) form.append("clip_public_id", payload.clip_public_id);
     if (payload.clip_bytes != null) form.append("clip_bytes", String(payload.clip_bytes));
     if (payload.clip_duration_seconds != null) {
       form.append("clip_duration_seconds", String(payload.clip_duration_seconds));
     }
-    form.append("image_files", frameBlob, "frame.jpg");
+    const ext = frameBlob.type === "image/png" ? "png" : "jpg";
+    form.append("image_files", new File([frameBlob], `capture.${ext}`, { type: frameBlob.type || "image/jpeg" }));
 
     return this.request<Record<string, unknown>>("/api/moments/", {
       method: "POST",

@@ -2,6 +2,7 @@ import type { DisplayMode } from "../shared/types";
 
 const PANEL_W = 440;
 const PANEL_H = 290; // The panel then fits the window to its content.
+const POPUP_BOUNDS_KEY = "popupBoundsByLayout";
 
 export function displayFor(
   displays: chrome.system.display.DisplayUnitInfo[],
@@ -11,6 +12,13 @@ export function displayFor(
   return displays.find(
     (d) => x >= d.bounds.left && x < d.bounds.left + d.bounds.width && y >= d.bounds.top && y < d.bounds.top + d.bounds.height,
   );
+}
+
+function layoutSignature(displays: chrome.system.display.DisplayUnitInfo[]): string {
+  return displays
+    .map((d) => `${d.id}:${d.bounds.left},${d.bounds.top},${d.bounds.width}x${d.bounds.height}`)
+    .sort()
+    .join("|");
 }
 
 /**
@@ -127,6 +135,23 @@ export async function openPanelOverlay(tab: chrome.tabs.Tab, captureId: string):
   return false;
 }
 
+export async function savePopupPosition(windowId: number): Promise<void> {
+  try {
+    const [win, displays] = await Promise.all([
+      chrome.windows.get(windowId),
+      chrome.system.display.getInfo(),
+    ]);
+    if (win.left == null || win.top == null) return;
+    const sig = layoutSignature(displays);
+    const data = await chrome.storage.local.get(POPUP_BOUNDS_KEY);
+    const map = { ...((data[POPUP_BOUNDS_KEY] || {}) as Record<string, { left: number; top: number }>) };
+    map[sig] = { left: win.left, top: win.top };
+    await chrome.storage.local.set({ [POPUP_BOUNDS_KEY]: map });
+  } catch {
+    // Ignore if window already removed.
+  }
+}
+
 export async function openPanelPopup(
   tab: chrome.tabs.Tab,
   captureId: string,
@@ -142,8 +167,20 @@ export async function openPanelPopup(
   const current = displayFor(displays, cx, cy) || displays[0];
   const other = displays.find((d) => d.id !== current?.id) || current;
   const wa = other?.workArea || { left: 0, top: 0, width: 1280, height: 800 };
-  const left = Math.round(wa.left + wa.width - PANEL_W - 40);
-  const top = Math.round(wa.top + 60);
+
+  let left = Math.round(wa.left + wa.width - PANEL_W - 40);
+  let top = Math.round(wa.top + 60);
+  try {
+    const sig = layoutSignature(displays);
+    const data = await chrome.storage.local.get(POPUP_BOUNDS_KEY);
+    const saved = ((data[POPUP_BOUNDS_KEY] || {}) as Record<string, { left: number; top: number }>)[sig];
+    if (saved && displayFor(displays, saved.left, saved.top)) {
+      left = saved.left;
+      top = saved.top;
+    }
+  } catch {
+    // Fall back to default corner.
+  }
 
   const win = await chrome.windows.create({
     url,
@@ -161,30 +198,54 @@ export async function openPanelPopup(
   return false;
 }
 
-export async function closeOpenPanel(host?: "overlay" | "window" | "tab", tabId?: number | null): Promise<void> {
+/** Whether the panel is still on the page; a reload takes it away without telling anyone. */
+export async function overlayIsOpen(tabId: number): Promise<boolean> {
+  try {
+    const [res] = await chrome.scripting.executeScript({
+      target: { tabId, frameIds: [0] },
+      func: () => Boolean(document.getElementById("__animelog_capture_overlay__")),
+    });
+    return Boolean(res?.result);
+  } catch {
+    return false;
+  }
+}
+
+/** Close the panel. Returns whether there was one to close. */
+export async function closeOpenPanel(host?: "overlay" | "window" | "tab", tabId?: number | null): Promise<boolean> {
   const sess = await chrome.storage.session.get(["popupWindowId", "overlayTabId", "watchWindowId"]);
   const watchWindowId = sess.watchWindowId as number | undefined;
 
   if (host === "window" || (!host && sess.popupWindowId != null)) {
+    let closed = false;
     if (sess.popupWindowId != null) {
-      await chrome.windows.remove(sess.popupWindowId).catch(() => {});
+      await savePopupPosition(sess.popupWindowId);
+      closed = await chrome.windows.remove(sess.popupWindowId).then(
+        () => true,
+        () => false,
+      );
     }
     await chrome.storage.session.remove("popupWindowId");
     if (watchWindowId != null) {
       await chrome.windows.update(watchWindowId, { focused: true }).catch(() => {});
     }
-    return;
+    return closed;
   }
 
+  let closed = false;
   const targetTab = tabId ?? (sess.overlayTabId as number | undefined);
   if (targetTab != null) {
-    await chrome.scripting
+    closed = await chrome.scripting
       .executeScript({
         target: { tabId: targetTab, frameIds: [0] },
         func: toggleOverlayInPage,
         args: [null, "close"],
       })
-      .catch(() => {});
+      .then(
+        ([res]) => res?.result?.state === "closed",
+        () => false,
+      );
   }
   await chrome.storage.session.remove("overlayTabId");
+  return closed;
 }

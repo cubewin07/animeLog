@@ -13,12 +13,6 @@
     "default_title": "AnimeLog Watch Capture",
     "default_popup": "popup.html"
   },
-  "web_accessible_resources": [
-    {
-      "resources": ["panel.html", "assets/*"],
-      "matches": ["<all_urls>"]
-    }
-  ],
   "commands": {
     "open-capture": {
       "suggested_key": {
@@ -34,11 +28,11 @@
     "unlimitedStorage",
     "scripting",
     "activeTab",
-    "tabCapture",
-    "offscreen",
     "alarms",
     "tabs",
-    "system.display"
+    "system.display",
+    "tabCapture",
+    "offscreen"
   ],
   "host_permissions": [
     "https://api.cloudinary.com/*"
@@ -47,5 +41,11 @@
     "https://*/*",
     "http://localhost/*",
     "http://127.0.0.1/*"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["panel.html", "panel-host.js", "assets/*"],
+      "matches": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"]
+    }
   ]
 }

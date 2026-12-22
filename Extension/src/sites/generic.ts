@@ -45,7 +45,7 @@ function parseTitlePattern(raw: string): { title: string | null; episode: number
     };
   }
 
-  // Match "Title - Episode 5", "Title Ep. 5", "Title Episode 12"
+  // Match "Title - Episode 5", "Title Ep. 5", "Title Episode 12" (never splits bare " - ")
   const ep = s.match(/^(.+?)\s*(?:[-|:]\s*)?(?:episode|ep\.?)\s*(\d+)\b/i);
   if (ep) {
     return {

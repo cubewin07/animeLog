@@ -1,19 +1,12 @@
 import type { RuntimeMessage } from "../shared/messages";
 import { getSettings } from "../shared/settings";
-import type {
-  CaptureSnapshot,
-  MomentCreatePayload,
-  PanelDraft,
-  RecorderStatus,
-  ResolvedShow,
-  SessionConflict,
-} from "../shared/types";
+import type { CaptureSnapshot, MomentCreatePayload, PanelDraft, RecorderStatus, ResolvedShow } from "../shared/types";
 import { isUrlAllowed } from "./allowlist";
 import { ApiClient, ApiError } from "./api";
-import { chooseHostMode, closeOpenPanel, openPanelOverlay, openPanelPopup } from "./display";
-import { deleteFrameBlob, drainQueue, enqueuePending, listPending, putFrameBlob } from "./queue";
-import { cacheKey, ChromeExternalIdCache, resolveDetectedShow } from "./resolve";
-import { WatchSessionDriver } from "./session-driver";
+import { chooseHostMode, closeOpenPanel, openPanelOverlay, openPanelPopup, overlayIsOpen, savePopupPosition } from "./display";
+import { deleteFrameBlob, drainQueue, dropQueuedPauses, enqueuePending, listPending, putFrameBlob } from "./queue";
+import { cacheKey, ChromeExternalIdCache, linkExternalId, resolveDetectedShow, toCached } from "./resolve";
+import { ChromeTabSessionStore, WatchSessionDriver } from "./session-driver";
 import { blobToDataUrl, cropPicture, dataUrlToBlob } from "./snapshot";
 import {
   collectTabSnapshot,
@@ -25,29 +18,65 @@ import {
 } from "./watch-tab";
 
 const SYNC_ALARM = "animelog-sync-queue";
-const SAVED_MS = 700; // how long the panel shows "Saved" before it closes
-const delay = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 const cache = new ChromeExternalIdCache();
 
-export async function refreshBadge(authError = false): Promise<void> {
-  if (authError) {
-    await chrome.action.setBadgeText({ text: "!" });
-    await chrome.action.setBadgeBackgroundColor({ color: "#c4302a" });
-    return;
-  }
-  const pending = await listPending();
-  await chrome.action.setBadgeText({ text: pending.length ? String(pending.length) : "" });
-  await chrome.action.setBadgeBackgroundColor({ color: "#2b59a6" });
+/** The badge says the most important thing: a bad token, recording, a question, then what's waiting to be sent. */
+async function refreshBadge(): Promise<void> {
+  const { authError, sessionConflict } = await chrome.storage.session.get(["authError", "sessionConflict"]);
+  const recording = (await getRecorderStatus()).state !== "idle";
+  const waiting = (await listPending()).length;
+  const [text, color] = authError
+    ? ["401", "#c4302a"]
+    : recording
+      ? ["REC", "#c4302a"]
+      : sessionConflict
+        ? ["!", "#955b17"]
+        : [waiting ? String(waiting) : "", "#2b59a6"];
+  await chrome.action.setBadgeText({ text });
+  await chrome.action.setBadgeBackgroundColor({ color });
 }
+
+/** A capture's picture is only kept while a queued moment still needs it. */
+async function releaseFrame(capture: CaptureSnapshot | undefined): Promise<void> {
+  if (!capture?.frameKey) return;
+  const queued = (await listPending()).some((item) => item.frameKey === capture.frameKey);
+  if (!queued) await deleteFrameBlob(capture.frameKey);
+}
+
+async function currentApi(): Promise<ApiClient> {
+  const settings = await getSettings();
+  return new ApiClient(settings.apiBaseUrl, settings.token);
+}
+
+/** This session is over: forget what was asked about it, and start what it was in the way of. */
+async function sessionOver(sessionId: number): Promise<void> {
+  const { sessionConflict, finishPrompt } = await chrome.storage.session.get(["sessionConflict", "finishPrompt"]);
+  if (finishPrompt?.sessionId === sessionId) await chrome.storage.session.remove("finishPrompt");
+  await sessionDriver.markFinished(sessionId);
+  if (sessionConflict?.openSession?.id === sessionId) {
+    await chrome.storage.session.remove("sessionConflict");
+    await sessionDriver.conflictResolved();
+  }
+  await refreshBadge();
+}
+
+/** Finished or discarded somewhere else already, which is what was asked for. */
+const alreadyOver = (err: unknown) => err instanceof ApiError && (err.status === 404 || /already finished/i.test(err.message));
 
 export const sessionDriver = new WatchSessionDriver({
   getSettings,
   getApi: (settings) => new ApiClient(settings.apiBaseUrl, settings.token),
   cache,
+  store: new ChromeTabSessionStore(),
+  async onSessionRunning(sessionId) {
+    await dropQueuedPauses(sessionId);
+    // Only one session can be open, so any earlier conflict is over.
+    await chrome.storage.session.remove("sessionConflict");
+    await refreshBadge();
+  },
   async onConflict(conflict) {
     await chrome.storage.session.set({ sessionConflict: conflict });
-    await chrome.action.setBadgeText({ text: "!" });
-    await chrome.action.setBadgeBackgroundColor({ color: "#955b17" });
+    await refreshBadge();
   },
   async onFinishPrompt(prompt) {
     await chrome.storage.session.set({ finishPrompt: prompt });
@@ -65,12 +94,20 @@ export const sessionDriver = new WatchSessionDriver({
   },
 });
 
-async function runSync(): Promise<void> {
-  const settings = await getSettings();
-  const api = new ApiClient(settings.apiBaseUrl, settings.token);
-  const result = await drainQueue(api);
+let syncing: Promise<void> = Promise.resolve();
+
+/** One sync at a time, or the same moment could be sent twice. */
+function runSync(): Promise<void> {
+  const next = syncing.then(syncOnce);
+  syncing = next.catch(() => {});
+  return next;
+}
+
+async function syncOnce(): Promise<void> {
+  const result = await drainQueue(await currentApi());
   await chrome.storage.session.set({ authError: result.authError });
-  await refreshBadge(result.authError);
+  await refreshBadge();
+  if (!result.authError) await sessionDriver.sync();
 }
 
 async function ensureSyncAlarm(): Promise<void> {
@@ -85,6 +122,17 @@ async function bootstrapAllowlistedTabs(): Promise<void> {
   await injectDetectorIntoOpenTabs(settings.allowlist);
 }
 
+const IDLE_RECORDER: RecorderStatus = {
+  state: "idle",
+  tabId: null,
+  bufferSec: 0,
+  clipSec: 0,
+  clipBytes: 0,
+  maxBytes: 0,
+  ceilingHit: false,
+  clip: null,
+};
+
 async function ensureOffscreenDocument(): Promise<void> {
   const hasDoc = await chrome.offscreen?.hasDocument?.();
   if (hasDoc) return;
@@ -97,48 +145,37 @@ async function ensureOffscreenDocument(): Promise<void> {
 
 async function getRecorderStatus(): Promise<RecorderStatus> {
   const hasDoc = await chrome.offscreen?.hasDocument?.().catch(() => false);
-  if (!hasDoc) {
-    return { state: "idle", tabId: null, bufferSec: 0, clipSec: 0, clipBytes: 0, maxBytes: 0, ceilingHit: false };
-  }
+  if (!hasDoc) return IDLE_RECORDER;
   try {
     const res = (await chrome.runtime.sendMessage({ type: "offscreen-status" })) as { status?: RecorderStatus };
     if (res?.status) return res.status;
   } catch {
     // Offscreen not responding.
   }
-  return { state: "idle", tabId: null, bufferSec: 0, clipSec: 0, clipBytes: 0, maxBytes: 0, ceilingHit: false };
+  return IDLE_RECORDER;
 }
 
 async function toggleCapturePanel(tabArg?: chrome.tabs.Tab): Promise<void> {
-  // If a clip is currently recording, the hotkey stops it and opens the panel in trim mode.
+  // If a clip is currently recording, the hotkey stops it and transitions the panel to trim mode.
   const recStatus = await getRecorderStatus();
   const stoppedClip = recStatus.state === "clipping";
   if (stoppedClip) {
-    const stopped = (await chrome.runtime.sendMessage({ type: "offscreen-stop-clip" }).catch(() => null)) as {
-      ok?: boolean;
-      clip?: { name: string; bytes: number; lookbackSec: number; recordedSec: number };
-    } | null;
-    if (stopped?.ok && stopped.clip) {
-      await chrome.storage.session.set({ pendingClipTrim: stopped.clip });
-    }
+    // The recorder holds on to the clip until it's saved or discarded; the panel asks for it.
+    await chrome.runtime.sendMessage({ type: "offscreen-stop-clip" }).catch(() => null);
   }
 
   const sess = await chrome.storage.session.get(["popupWindowId", "overlayTabId"]);
   if (sess.popupWindowId != null) {
     const win = await chrome.windows.get(sess.popupWindowId).catch(() => null);
     if (win) {
-      if (stoppedClip) return; // The open panel moves on to trimming by itself.
+      if (stoppedClip) return;
       await closeOpenPanel("window");
       return;
     }
   }
+  // After the page has reloaded there is no overlay left to close, and the hotkey opens a new one.
   if (sess.overlayTabId != null) {
-    const tab = await chrome.tabs.get(sess.overlayTabId).catch(() => null);
-    if (tab) {
-      if (stoppedClip) return;
-      await closeOpenPanel("overlay", tab.id);
-      return;
-    }
+    if (stoppedClip ? await overlayIsOpen(sess.overlayTabId) : await closeOpenPanel("overlay", sess.overlayTabId)) return;
   }
 
   const watchTab = await findWatchTab(tabArg);
@@ -149,10 +186,13 @@ async function toggleCapturePanel(tabArg?: chrome.tabs.Tab): Promise<void> {
   let frameKey: string | null = null;
 
   // Pre-capture frame BEFORE any UI opens so the panel never appears in the screenshot.
-  try {
-    frameDataUrl = await chrome.tabs.captureVisibleTab(watchTab.windowId, { format: "jpeg", quality: 90 });
-  } catch {
-    frameDataUrl = null;
+  // Only the tab in front can be photographed; for any other this would be a picture of the wrong page.
+  if (watchTab.active) {
+    try {
+      frameDataUrl = await chrome.tabs.captureVisibleTab(watchTab.windowId, { format: "jpeg", quality: 90 });
+    } catch {
+      frameDataUrl = null;
+    }
   }
 
   const merged = await collectTabSnapshot(watchTab.id);
@@ -174,6 +214,7 @@ async function toggleCapturePanel(tabArg?: chrome.tabs.Tab): Promise<void> {
       frameKey = null;
     }
   }
+
   const settings = await getSettings();
   const api = new ApiClient(settings.apiBaseUrl, settings.token);
 
@@ -198,7 +239,9 @@ async function toggleCapturePanel(tabArg?: chrome.tabs.Tab): Promise<void> {
     resolved,
   };
 
+  const { activeCapture: previous } = await chrome.storage.session.get("activeCapture");
   await chrome.storage.session.set({ activeCapture: snapshot });
+  await releaseFrame(previous);
 
   if (settings.pauseOnPanel) {
     await chrome.scripting
@@ -220,6 +263,63 @@ async function toggleCapturePanel(tabArg?: chrome.tabs.Tab): Promise<void> {
   }
 }
 
+async function linkShow(msg: Extract<RuntimeMessage, { type: "link-show" }>): Promise<ResolvedShow> {
+  const api = await currentApi();
+  const ids = msg.detected?.externalIds ?? [];
+  const { series, seriesTitle, season, seasonTitle, movie, movieTitle } = msg;
+  const resolved: ResolvedShow = {
+    series,
+    seriesTitle,
+    season,
+    seasonTitle,
+    movie,
+    movieTitle,
+    matchedBy: ids[0] ?? { provider: "manual", value: String(series) },
+  };
+
+  for (const candidate of ids) {
+    let sent = true;
+    try {
+      await linkExternalId(candidate, resolved, api);
+    } catch {
+      sent = false; // Kept here, and sent the next time this show is looked up.
+    }
+    await cache.set(cacheKey(candidate), toCached(resolved, Date.now(), !sent));
+  }
+
+  const { activeCapture } = await chrome.storage.session.get("activeCapture");
+  if (activeCapture && msg.captureId && activeCapture.captureId === msg.captureId) {
+    await chrome.storage.session.set({ activeCapture: { ...activeCapture, resolved } });
+    void trackIfPlaying(activeCapture.tabId);
+  }
+
+  const idKeys = new Set(ids.map(cacheKey));
+  for (const item of await listPending()) {
+    if (!item.needsShow) continue;
+    const matchesExt = Boolean(item.detected?.externalIds.some((c) => idKeys.has(cacheKey(c))));
+    if (msg.pendingItemId !== item.id && !matchesExt) continue;
+    // Saved without a show, a moment has no episode either: that needs a season.
+    const episode = season ? (item.detected?.episode ?? item.payload.episode_number ?? null) : null;
+    await enqueuePending({
+      ...item,
+      needsShow: false,
+      lastError: null,
+      payload: { ...item.payload, series, season, movie, episode_number: episode },
+    });
+  }
+  await runSync();
+  return resolved;
+}
+
+/** The episode was already playing when its show got linked, so its play event has come and gone. */
+async function trackIfPlaying(tabId: number): Promise<void> {
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (!tab?.url) return;
+  const { video, detected } = await collectTabSnapshot(tabId);
+  if (!video || video.paused) return;
+  await sessionDriver.handleVideoEvent({ tabId, tabUrl: tab.url, event: "play", video, detected });
+}
+
 chrome.commands.onCommand.addListener((command, tab) => {
   if (command === "open-capture") {
     void toggleCapturePanel(tab);
@@ -227,9 +327,18 @@ chrome.commands.onCommand.addListener((command, tab) => {
 });
 
 chrome.windows.onRemoved.addListener((id) => {
-  void chrome.storage.session.get("popupWindowId").then(({ popupWindowId }) => {
+  void chrome.storage.session.get("popupWindowId").then(async ({ popupWindowId }) => {
     if (popupWindowId === id) {
-      return chrome.storage.session.remove("popupWindowId");
+      await chrome.storage.session.remove("popupWindowId");
+    }
+  });
+});
+
+chrome.windows.onBoundsChanged?.addListener((win) => {
+  if (win.id == null) return;
+  void chrome.storage.session.get("popupWindowId").then(({ popupWindowId }) => {
+    if (popupWindowId === win.id) {
+      void savePopupPosition(win.id!);
     }
   });
 });
@@ -272,19 +381,24 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 
+/** Kept in the order they came: a play must not overtake the pause before it. */
+let videoEvents: Promise<void> = Promise.resolve();
+
 chrome.runtime.onMessage.addListener((msg: RuntimeMessage, sender, sendResponse) => {
   switch (msg?.type) {
     case "video-event": {
       const tabId = sender.tab?.id;
       const tabUrl = sender.tab?.url;
       if (tabId == null || !tabUrl) return false;
-      void (async () => {
+      const handle = async () => {
         const settings = await getSettings();
         if (!isUrlAllowed(tabUrl, settings.allowlist)) return;
-        await chrome.storage.session.set({
-          lastPlaying: { tabId, tabUrl, at: Date.now(), event: msg.event },
-        });
-        const detected = await readTopFrameDetection(tabId);
+        if (msg.event === "play") {
+          await chrome.storage.session.set({
+            lastPlaying: { tabId, tabUrl, at: Date.now(), event: msg.event },
+          });
+        }
+        const detected = msg.event === "play" ? await readTopFrameDetection(tabId) : null;
         await sessionDriver.handleVideoEvent({
           tabId,
           tabUrl,
@@ -292,7 +406,8 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, sender, sendResponse)
           video: msg.video,
           detected,
         });
-      })();
+      };
+      videoEvents = videoEvents.then(handle).catch(() => {});
       return false;
     }
 
@@ -303,7 +418,6 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, sender, sendResponse)
           "drafts",
           "sessionConflict",
           "finishPrompt",
-          "pendingClipTrim",
         ]);
         const capture = (sess.activeCapture as CaptureSnapshot | undefined) ?? null;
         const drafts = (sess.drafts as Record<string, PanelDraft> | undefined) ?? {};
@@ -315,8 +429,18 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, sender, sendResponse)
           sessionConflict: sess.sessionConflict ?? null,
           finishPrompt: sess.finishPrompt ?? null,
           recorder,
-          pendingClipTrim: sess.pendingClipTrim ?? null,
         });
+      })();
+      return true;
+    }
+
+    case "save-draft": {
+      void (async () => {
+        const sess = await chrome.storage.session.get("drafts");
+        const drafts = { ...((sess.drafts as Record<string, PanelDraft> | undefined) ?? {}) };
+        drafts[String(msg.tabId)] = msg.draft;
+        await chrome.storage.session.set({ drafts });
+        sendResponse({ ok: true });
       })();
       return true;
     }
@@ -330,9 +454,7 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, sender, sendResponse)
           drafts[String(msg.tabId)] = msg.draft;
           await chrome.storage.session.set({ drafts });
         }
-        if (capture?.frameKey) {
-          await deleteFrameBlob(capture.frameKey);
-        }
+        await releaseFrame(capture);
         await closeOpenPanel(msg.host, msg.tabId);
         sendResponse({ ok: true });
       })();
@@ -386,26 +508,30 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, sender, sendResponse)
           lastError: null,
         });
 
-        // Clear draft for this tab on save.
+        // Clear draft for this tab after saving.
         if (msg.tabId != null) {
           const drafts = { ...((sess.drafts as Record<string, PanelDraft> | undefined) ?? {}) };
           delete drafts[String(msg.tabId)];
           await chrome.storage.session.set({ drafts });
         }
 
-        await refreshBadge();
-        void runSync();
+        // It's safe in the queue; a sleeping server is no reason to keep the panel waiting.
+        if (resolved) void runSync();
+        else await refreshBadge();
+
+        // Briefly confirm "Saved" before closing the host panel.
+        setTimeout(() => {
+          void closeOpenPanel(msg.host, msg.tabId);
+        }, 550);
+
         sendResponse({ ok: true, queuedNeedsShow: !resolved });
-        await delay(SAVED_MS);
-        await closeOpenPanel(msg.host, msg.tabId);
-      })().catch((err) => sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) }));
+      })();
       return true;
     }
 
     case "search-shows": {
       void (async () => {
-        const settings = await getSettings();
-        const api = new ApiClient(settings.apiBaseUrl, settings.token);
+        const api = await currentApi();
         try {
           const results = await api.search(msg.query);
           sendResponse({ ok: true, results });
@@ -418,8 +544,7 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, sender, sendResponse)
 
     case "get-series-detail": {
       void (async () => {
-        const settings = await getSettings();
-        const api = new ApiClient(settings.apiBaseUrl, settings.token);
+        const api = await currentApi();
         try {
           const series = await api.getSeries(msg.seriesId);
           sendResponse({ ok: true, series });
@@ -432,78 +557,25 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, sender, sendResponse)
 
     case "link-show": {
       void (async () => {
-        const settings = await getSettings();
-        const api = new ApiClient(settings.apiBaseUrl, settings.token);
-        const ids = msg.detected?.externalIds ?? [];
-        const resolved: ResolvedShow = {
-          series: msg.series,
-          seriesTitle: msg.seriesTitle,
-          season: msg.season,
-          seasonTitle: msg.seasonTitle,
-          movie: msg.movie,
-          movieTitle: msg.movieTitle,
-          matchedBy: ids[0] ?? { provider: "manual", value: String(msg.series) },
-        };
-
-        for (const candidate of ids) {
-          try {
-            await api.createExternalId({
-              provider: candidate.provider,
-              value: candidate.value,
-              series: msg.series,
-              season: msg.season,
-              movie: msg.movie,
-            });
-          } catch {
-            // May already exist; still cache locally.
-          }
-          await cache.set(cacheKey(candidate), resolved);
+        try {
+          sendResponse({ ok: true, resolved: await linkShow(msg) });
+        } catch (err) {
+          sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
         }
-
-        // Update activeCapture if matching.
-        const { activeCapture } = await chrome.storage.session.get("activeCapture");
-        if (activeCapture && (!msg.captureId || activeCapture.captureId === msg.captureId)) {
-          await chrome.storage.session.set({ activeCapture: { ...activeCapture, resolved } });
-        }
-
-        // Resolve matching queued `needsShow` items and flush queue.
-        const pending = await listPending();
-        const idKeys = new Set(ids.map(cacheKey));
-        for (const item of pending) {
-          if (!item.needsShow) continue;
-          const matchesId = msg.pendingItemId === item.id;
-          const matchesExt = Boolean(item.detected?.externalIds.some((c) => idKeys.has(cacheKey(c))));
-          if (matchesId || matchesExt) {
-            await enqueuePending({
-              ...item,
-              needsShow: false,
-              payload: {
-                ...item.payload,
-                series: msg.series,
-                season: msg.season,
-                movie: msg.movie,
-              },
-            });
-          }
-        }
-        await runSync();
-        sendResponse({ ok: true, resolved });
       })();
       return true;
     }
 
-    case "finish-session": {
+    case "finish-episode": {
       void (async () => {
-        const settings = await getSettings();
-        const api = new ApiClient(settings.apiBaseUrl, settings.token);
         try {
+          const api = await currentApi();
           await api.finishSession(msg.sessionId, {
             episode_score: msg.episodeScore,
             thought: msg.thought,
             advance_progress: true,
           });
-          if (msg.tabId != null) sessionDriver.markFinished(msg.tabId);
-          await chrome.storage.session.remove("finishPrompt");
+          await sessionOver(msg.sessionId);
           sendResponse({ ok: true });
         } catch (err) {
           sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
@@ -512,29 +584,37 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, sender, sendResponse)
       return true;
     }
 
+    case "dismiss-finish-prompt": {
+      void chrome.storage.session.remove("finishPrompt").then(() => sendResponse({ ok: true }));
+      return true;
+    }
+
     case "resolve-conflict": {
       void (async () => {
-        const { sessionConflict } = await chrome.storage.session.get("sessionConflict");
-        const conflict = sessionConflict as SessionConflict | undefined;
-        if (!conflict) {
-          sendResponse({ ok: true });
-          return;
-        }
-        const settings = await getSettings();
-        const api = new ApiClient(settings.apiBaseUrl, settings.token);
         try {
-          if (msg.action === "finish") {
-            await api.finishSession(conflict.openSession.id, { advance_progress: true });
-          } else if (msg.action === "discard") {
-            await api.discardSession(conflict.openSession.id);
+          if (msg.action === "leave") {
+            await chrome.storage.session.remove("sessionConflict");
+            await refreshBadge();
+          } else {
+            const api = await currentApi();
+            try {
+              if (msg.action === "finish") await api.finishSession(msg.sessionId, { advance_progress: true });
+              else await api.discardSession(msg.sessionId);
+            } catch (err) {
+              if (!alreadyOver(err)) throw err;
+            }
+            await sessionOver(msg.sessionId);
           }
-          await chrome.storage.session.remove("sessionConflict");
-          await refreshBadge();
           sendResponse({ ok: true });
         } catch (err) {
           sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
         }
       })();
+      return true;
+    }
+
+    case "list-pending": {
+      void listPending().then((items) => sendResponse({ items }));
       return true;
     }
 
@@ -543,11 +623,6 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, sender, sendResponse)
         const items = await listPending();
         sendResponse({ ok: true, remaining: items.length });
       });
-      return true;
-    }
-
-    case "list-pending": {
-      void listPending().then((items) => sendResponse({ items }));
       return true;
     }
 
@@ -578,10 +653,7 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, sender, sendResponse)
             clipMaxMb: settings.clipMaxMb,
             videoBitrate: settings.videoBitrate,
           })) as { ok: boolean; status?: RecorderStatus; error?: string };
-          if (res?.ok) {
-            await chrome.action.setBadgeText({ text: "REC" });
-            await chrome.action.setBadgeBackgroundColor({ color: "#c4302a" });
-          }
+          await refreshBadge();
           sendResponse(res);
         } catch (err) {
           sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
@@ -593,10 +665,22 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, sender, sendResponse)
     case "recorder-disarm": {
       void (async () => {
         await chrome.runtime.sendMessage({ type: "offscreen-disarm" }).catch(() => {});
-        await chrome.storage.session.remove("pendingClipTrim");
         await refreshBadge();
         sendResponse({ ok: true });
       })();
+      return true;
+    }
+
+    case "recorder-ended": {
+      void refreshBadge();
+      return false;
+    }
+
+    case "recorder-discard-clip": {
+      void chrome.runtime
+        .sendMessage({ type: "offscreen-discard-clip" })
+        .then((res) => sendResponse(res))
+        .catch((err) => sendResponse({ ok: false, error: String(err) }));
       return true;
     }
 
@@ -609,22 +693,10 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, sender, sendResponse)
     }
 
     case "recorder-stop-clip": {
-      void (async () => {
-        try {
-          const res = (await chrome.runtime.sendMessage({ type: "offscreen-stop-clip" })) as {
-            ok: boolean;
-            clip?: { name: string; bytes: number; lookbackSec: number; recordedSec: number };
-            status?: RecorderStatus;
-            error?: string;
-          };
-          if (res?.ok && res.clip) {
-            await chrome.storage.session.set({ pendingClipTrim: res.clip });
-          }
-          sendResponse(res);
-        } catch (err) {
-          sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
-        }
-      })();
+      void chrome.runtime
+        .sendMessage({ type: "offscreen-stop-clip" })
+        .then((res) => sendResponse(res))
+        .catch((err) => sendResponse({ ok: false, error: String(err) }));
       return true;
     }
 
@@ -645,8 +717,8 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, sender, sendResponse)
             return;
           }
 
-          const { activeCapture } = await chrome.storage.session.get("activeCapture");
-          const capture = activeCapture as CaptureSnapshot | undefined;
+          const sess = await chrome.storage.session.get(["activeCapture", "drafts"]);
+          const capture = sess.activeCapture as CaptureSnapshot | undefined;
           const resolved = msg.resolved ?? capture?.resolved ?? null;
           const detected = capture?.detected ?? null;
 
@@ -686,12 +758,19 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, sender, sendResponse)
             attempts: 0,
             lastError: null,
           });
-          await chrome.storage.session.remove("pendingClipTrim");
-          await refreshBadge();
-          void runSync();
+          if (msg.tabId != null) {
+            const drafts = { ...((sess.drafts as Record<string, PanelDraft> | undefined) ?? {}) };
+            delete drafts[String(msg.tabId)];
+            await chrome.storage.session.set({ drafts });
+          }
+
+          if (resolved) void runSync();
+          else await refreshBadge();
+
+          setTimeout(() => {
+            void closeOpenPanel(msg.host, msg.tabId);
+          }, 550);
           sendResponse({ ok: true, queuedNeedsShow: !resolved });
-          await delay(SAVED_MS);
-          await closeOpenPanel(msg.host, msg.tabId);
         } catch (err) {
           sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
         }

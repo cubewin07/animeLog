@@ -16,7 +16,7 @@ describe("TrackClock", () => {
     const aOut = clock.toOutputTs("audio", 50_700_000);
     expect(vOut).toBe(51_000_000);
     expect(aOut).toBe(51_000_000);
-    // Strictly monotonic even if duplicate timestamp arrives.
+    // Strictly monotonic even when given duplicate timestamps.
     expect(clock.toOutputTs("video", 1_000_000)).toBe(51_000_001);
   });
 });

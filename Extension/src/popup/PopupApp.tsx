@@ -51,6 +51,7 @@ export function PopupApp() {
 
       {linkingItem && (
         <WhichShow
+          key={linkingItem.id}
           detected={linkingItem.detected ?? null}
           pendingItemId={linkingItem.id}
           onLinked={() => {

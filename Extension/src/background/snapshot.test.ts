@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { FrameCollectionResult } from "../shared/messages";
 import type { DetectedShow } from "../shared/types";
-import { buildSearchQueries, formatTimestamp, mergeFrameResults, pictureCrop, type PictureProbe, withoutSeries } from "./snapshot";
+import {
+  buildSearchQueries,
+  formatTimestamp,
+  mergeFrameResults,
+  pictureCrop,
+  type PictureProbe,
+  withoutSeries,
+} from "./snapshot";
 
 describe("snapshot helpers", () => {
   it("merges top-frame show metadata with cross-origin playing video frame", () => {
@@ -106,7 +113,10 @@ describe("pictureCrop", () => {
 
   it("prefers the playing video and clips to what is on screen", () => {
     const probes = [
-      top({ picture: video({ paused: true, area: 9999 }), iframes: [{ src: "https://megaplay.buzz/stream/1", x: 0, y: -0.5, w: 1, h: 1 }] }),
+      top({
+        picture: video({ paused: true, area: 9999 }),
+        iframes: [{ src: "https://megaplay.buzz/stream/1", x: 0, y: -0.5, w: 1, h: 1 }],
+      }),
       player(),
     ];
     expect(pictureCrop(probes)).toEqual({ x: 0, y: 0, w: 1, h: 0.5 });

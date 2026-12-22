@@ -13,9 +13,9 @@ async function send(message: Record<string, unknown>): Promise<string | null> {
 
 export function ConflictNotice({ conflict, onDone }: { conflict: SessionConflict; onDone: () => void }) {
   const [error, setError] = useState<string | null>(null);
-  const { series_title, episode_number } = conflict.openSession;
+  const { id, series_title, episode_number } = conflict.openSession;
   const act = async (action: "finish" | "discard" | "leave") => {
-    const failed = await send({ type: "resolve-conflict", action });
+    const failed = await send({ type: "resolve-conflict", action, sessionId: id });
     if (failed) setError(failed);
     else onDone();
   };
@@ -50,7 +50,7 @@ export function FinishEpisode({ prompt, onDone }: { prompt: FinishPromptState; o
   const [error, setError] = useState<string | null>(null);
   const finish = async () => {
     const failed = await send({
-      type: "finish-session",
+      type: "finish-episode",
       sessionId: prompt.sessionId,
       tabId: prompt.tabId,
       episodeScore: score ? Number(score) : null,
@@ -58,6 +58,10 @@ export function FinishEpisode({ prompt, onDone }: { prompt: FinishPromptState; o
     });
     if (failed) setError(failed);
     else onDone();
+  };
+  const dismiss = async () => {
+    await send({ type: "dismiss-finish-prompt" });
+    onDone();
   };
   return (
     <form
@@ -90,6 +94,11 @@ export function FinishEpisode({ prompt, onDone }: { prompt: FinishPromptState; o
         />
         <button type="submit" className="mini-btn accent">
           Finish
+        </button>
+      </div>
+      <div className="banner-actions">
+        <button type="button" className="mini-btn" onClick={() => void dismiss()}>
+          Dismiss
         </button>
       </div>
       {error && <p className="is-missing">{error}</p>}

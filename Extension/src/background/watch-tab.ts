@@ -1,7 +1,13 @@
 import type { FrameCollectionResult } from "../shared/messages";
 import type { DetectedShow } from "../shared/types";
 import { isUrlAllowed } from "./allowlist";
-import { mergeFrameResults, pictureCrop, type FractionRect, type MergedSnapshotFrames, type PictureProbe } from "./snapshot";
+import {
+  mergeFrameResults,
+  pictureCrop,
+  type FractionRect,
+  type MergedSnapshotFrames,
+  type PictureProbe,
+} from "./snapshot";
 
 export async function injectDetectorIntoTab(
   tabId: number,
@@ -114,10 +120,12 @@ export async function collectTabSnapshot(tabId: number): Promise<MergedSnapshotF
 
   let frames: FrameCollectionResult[] = [];
   try {
-    const webNav = (chrome as unknown as { webNavigation?: { getAllFrames?: (o: { tabId: number }) => Promise<Array<{ frameId: number }>> } }).webNavigation;
-    const frameIds = webNav?.getAllFrames
-      ? (await webNav.getAllFrames({ tabId })).map((f) => f.frameId)
-      : [0];
+    const webNav = (
+      chrome as unknown as {
+        webNavigation?: { getAllFrames?: (o: { tabId: number }) => Promise<Array<{ frameId: number }>> };
+      }
+    ).webNavigation;
+    const frameIds = webNav?.getAllFrames ? (await webNav.getAllFrames({ tabId })).map((f) => f.frameId) : [0];
 
     const settled = await Promise.all(
       frameIds.map(async (frameId) => {

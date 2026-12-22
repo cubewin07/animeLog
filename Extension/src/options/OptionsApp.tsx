@@ -9,14 +9,19 @@ export function OptionsApp() {
   const [patternError, setPatternError] = useState<string | null>(null);
   const [testUrl, setTestUrl] = useState("https://anikoto.to/watch/frieren-ep-5");
   const [connStatus, setConnStatus] = useState<{ ok: boolean; text: string } | null>(null);
-  const [savedNotice, setSavedNotice] = useState(false);
   const [hasHostAccess, setHasHostAccess] = useState(false);
+  const [displayCount, setDisplayCount] = useState(1);
+  const [savedNotice, setSavedNotice] = useState(false);
 
   useEffect(() => {
     void getSettings().then(setSettings);
     void chrome.permissions
-      ?.contains({ origins: ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"] })
+      .contains({ origins: ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"] })
       .then(setHasHostAccess)
+      .catch(() => setHasHostAccess(false));
+    chrome.system?.display
+      ?.getInfo()
+      .then((displays) => setDisplayCount(displays.length))
       .catch(() => {});
   }, []);
 
@@ -24,16 +29,13 @@ export function OptionsApp() {
     const next = await saveSettings(patch);
     setSettings(next);
     setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 1500);
-    try {
-      await chrome.runtime.sendMessage({ type: "settings-updated" });
-    } catch {
-      // Service worker wakes on next event.
-    }
+    window.setTimeout(() => setSavedNotice(false), 1800);
+    await chrome.runtime.sendMessage({ type: "settings-updated" }).catch(() => {});
   }
 
   async function testConnection() {
-    setConnStatus({ ok: true, text: "Checking…" });
+    setConnStatus(null);
+    await persist({ apiBaseUrl: settings.apiBaseUrl, token: settings.token });
     try {
       const res = (await chrome.runtime.sendMessage({
         type: "test-connection",
@@ -42,7 +44,7 @@ export function OptionsApp() {
       })) as { ok: boolean; status?: number; error?: string; currentSession?: { series_title?: string } | null };
       if (res?.ok) {
         const extra = res.currentSession?.series_title
-          ? ` Open session: ${res.currentSession.series_title}.`
+          ? ` Currently watching ${res.currentSession.series_title}.`
           : " Connected.";
         setConnStatus({ ok: true, text: `OK.${extra}` });
       } else {
@@ -201,7 +203,7 @@ export function OptionsApp() {
       </section>
 
       <section className="opt-card">
-        <h2>Auto-tracking & panel</h2>
+        <h2>Auto-tracking &amp; panel</h2>
         <div className="opt-field">
           <label htmlFor="session-mode">Watch session tracking (always-on on allowlisted sites)</label>
           <select
@@ -229,6 +231,14 @@ export function OptionsApp() {
             <option value="window">Second-monitor popup window</option>
           </select>
         </div>
+
+        {displayCount > 1 && (
+          <p className="opt-callout">
+            Multiple displays detected ({displayCount}). On macOS, keep{" "}
+            <strong>System Settings → Desktop &amp; Dock → &ldquo;Displays have separate Spaces&rdquo;</strong> enabled
+            so the popup stays visible on the other monitor during fullscreen playback.
+          </p>
+        )}
 
         <label className="opt-checkbox">
           <input

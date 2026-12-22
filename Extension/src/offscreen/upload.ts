@@ -1,11 +1,4 @@
-export interface SignedClipUpload {
-  cloud_name: string;
-  api_key: string;
-  timestamp: number;
-  folder: string;
-  signature: string;
-  upload_url: string;
-}
+import type { SignedClipUpload } from "../shared/types";
 
 export interface UploadedClipResult {
   public_id: string;
@@ -23,7 +16,7 @@ export async function uploadClipChunked(
 ): Promise<UploadedClipResult> {
   const chunkBytes = options.chunkBytes ?? DEFAULT_CHUNK_BYTES;
   const uploadId = options.uploadId ?? crypto.randomUUID();
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const fetchImpl = options.fetchImpl ?? ((input, init) => fetch(input, init));
   const total = blob.size;
 
   if (total === 0) throw new Error("Cannot upload an empty clip.");
@@ -47,7 +40,8 @@ export async function uploadClipChunked(
       },
       body: form,
     });
-    const data = (await res.json()) as Record<string, unknown>;
+    // An error from a proxy on the way is a web page, not JSON.
+    const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
     if (!res.ok) {
       const errObj = data?.error as { message?: string } | undefined;
       throw new Error(errObj?.message || res.statusText || `Cloudinary upload failed (${res.status})`);

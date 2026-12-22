@@ -1,5 +1,6 @@
 import type { ClipPacketEntry, RecordedClipMeta, RecorderStatus } from "../shared/types";
 import { type BufferedChunk, evictLookback, TrackClock } from "./clock";
+import { deleteClipFile, newClipName } from "./files";
 
 interface VideoCodecSpec {
   webcodecs: string;
@@ -56,18 +57,23 @@ export class TabClipRecorder {
   private clip: ActiveClip | null = null;
   private lastClip: RecordedClipMeta | null = null;
   private stopped = false;
+  private stopping: Promise<RecordedClipMeta> | null = null;
+  private readonly onEnded: () => void;
   private ceilingHit = false;
   private lastVideoTs: number | null = null;
   private lastKeyTs: number | null = null;
   private clock = new TrackClock(30);
 
-  constructor(opts: { lookbackSec?: number; clipMaxMb?: number; videoBitrate?: number; audioBitrate?: number; fps?: number } = {}) {
-    this.lookbackUs = (opts.lookbackSec ?? 120) * 1e6;
+  constructor(opts: { lookbackSec?: number; clipMaxMb?: number; videoBitrate?: number; audioBitrate?: number; fps?: number; onEnded?: () => void } = {}) {
+    this.onEnded = opts.onEnded ?? (() => {});
     this.keyframeUs = 1_000_000;
     this.videoBitrate = opts.videoBitrate ?? 2_000_000;
     this.audioBitrate = opts.audioBitrate ?? 128_000;
     this.fps = opts.fps ?? 30;
     this.maxBytes = Math.round((opts.clipMaxMb ?? 85) * 1024 * 1024);
+    // What came before may fill half a clip at most, or a small limit is reached the moment you press.
+    const halfClipSec = (this.maxBytes * 8) / 2 / (this.videoBitrate + this.audioBitrate);
+    this.lookbackUs = Math.min(opts.lookbackSec ?? 120, halfClipSec) * 1e6;
   }
 
   getLastClip(): RecordedClipMeta | null {
@@ -86,7 +92,28 @@ export class TabClipRecorder {
       clipBytes: this.clip?.bytes ?? this.lastClip?.bytes ?? 0,
       maxBytes: this.maxBytes,
       ceilingHit: this.ceilingHit,
+      clip: this.lastClip && {
+        name: this.lastClip.name,
+        bytes: this.lastClip.bytes,
+        lookbackSec: this.lastClip.lookbackSec,
+        recordedSec: this.lastClip.recordedSec,
+      },
     };
+  }
+
+  /** The clip has been saved, or isn't wanted. */
+  async discardClip(): Promise<void> {
+    const clip = this.lastClip;
+    this.lastClip = null;
+    this.ceilingHit = false;
+    if (clip) await deleteClipFile(clip.name);
+  }
+
+  /** The tab was closed or encoding failed: turn off, but keep what was recorded. */
+  private async ended(): Promise<void> {
+    if (this.stopped) return;
+    await this.disarm();
+    this.onEnded();
   }
 
   async arm(streamId: string, tabId: number): Promise<void> {
@@ -124,8 +151,11 @@ export class TabClipRecorder {
     const [audioTrack] = stream.getAudioTracks();
     if (!videoTrack) throw new Error("No video track available from tabCapture.");
 
-    void this.runVideo(videoTrack);
-    if (audioTrack) void this.runAudio(audioTrack);
+    void this.runVideo(videoTrack)
+      .catch(() => {})
+      .then(() => this.ended());
+    // Without sound a clip is still worth having.
+    if (audioTrack) void this.runAudio(audioTrack).catch(() => {});
   }
 
   async disarm(): Promise<void> {
@@ -134,7 +164,7 @@ export class TabClipRecorder {
       await reader.cancel().catch(() => {});
     }
     this.readers = [];
-    if (this.clip) {
+    if (this.clip || this.stopping) {
       await this.stopClip().catch(() => {});
     }
     if (this.venc && this.venc.state !== "closed") {
@@ -209,7 +239,7 @@ export class TabClipRecorder {
       this.videoCodec = c.mediabunny;
       this.venc = new VideoEncoder({
         output: (chunk, meta) => this.onChunk("video", chunk, meta),
-        error: () => {},
+        error: () => void this.ended(),
       });
       this.venc.configure(config);
       return;
@@ -294,7 +324,7 @@ export class TabClipRecorder {
       this.writeToClip(rec);
       if (this.clip && this.clip.bytes >= this.maxBytes) {
         this.ceilingHit = true;
-        void this.stopClip();
+        void this.stopClip().catch(() => {});
       }
     }
     if (kind === "video") {
@@ -305,9 +335,11 @@ export class TabClipRecorder {
   async startClip(): Promise<{ name: string; lookbackSec: number }> {
     if (this.clip) throw new Error("A clip is already recording.");
     if (this.lastVideoTs == null) throw new Error("No video frames received yet.");
+    await this.stopping?.catch(() => {});
+    await this.discardClip();
 
     const dir = await navigator.storage.getDirectory();
-    const name = `animelog-clip-${Date.now()}.bin`;
+    const name = newClipName();
     const handle = await dir.getFileHandle(name, { create: true });
     const writable = await handle.createWritable();
 
@@ -345,18 +377,33 @@ export class TabClipRecorder {
     c.bytes += rec.data.byteLength;
     const copy = new Uint8Array(rec.data);
     c.chain = c.chain.then(() => c.writable.write(copy));
+    c.chain.catch(() => {}); // Reported when the clip stops.
   }
 
+  /** Safe to call twice: the size limit, the hotkey and the panel can all stop the same clip. */
   async stopClip(): Promise<RecordedClipMeta> {
     const c = this.clip;
-    if (!c) {
-      if (this.lastClip) return this.lastClip;
-      throw new Error("No clip is currently recording.");
+    if (c) {
+      this.clip = null;
+      this.stopping = this.finishClip(c).finally(() => {
+        this.stopping = null;
+      });
     }
-    this.clip = null;
+    if (this.stopping) return this.stopping;
+    if (this.lastClip) return this.lastClip;
+    throw new Error("No clip is currently recording.");
+  }
+
+  private async finishClip(c: ActiveClip): Promise<RecordedClipMeta> {
     const stopTs = this.lastVideoTs ?? c.pressTs;
-    await c.chain;
-    await c.writable.close();
+    try {
+      await c.chain;
+      await c.writable.close();
+    } catch {
+      await c.writable.abort().catch(() => {});
+      await deleteClipFile(c.name);
+      throw new Error("The clip couldn’t be written. Is the disk full?");
+    }
 
     const meta: RecordedClipMeta = {
       name: c.name,

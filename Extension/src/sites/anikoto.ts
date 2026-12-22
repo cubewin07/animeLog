@@ -5,6 +5,8 @@ export const ANIKOTO_SELECTORS = {
   watchMain: "#watch-main",
   episodeLinks: "#w-episodes a",
   activeEpisode: "#w-episodes a.active, #w-episodes a[aria-current='page'], #w-episodes a[aria-current='true']",
+  dTitle: "h1.d-title",
+  altNames: "#w-info .names",
   headings: "h1, h2",
   ogTitle: 'meta[property="og:title"]',
 };
@@ -79,7 +81,7 @@ export const anikotoAdapter: SiteAdapter = {
       externalIds.push({ provider: "myanimelist", value: malId });
     }
 
-    // 2. anikoto's own show id from #watch-main[data-id] (not the URL slug).
+    // 2. anikoto's own show id from #watch-main[data-id] (never the URL slug).
     const watchMain = doc.querySelector<HTMLElement>(ANIKOTO_SELECTORS.watchMain);
     const anikotoId = (watchMain?.getAttribute("data-id") || "").trim();
     if (anikotoId) {
@@ -99,15 +101,28 @@ export const anikotoAdapter: SiteAdapter = {
       episode = episodeFromTitle;
     }
 
+    const dTitleEl = doc.querySelector<HTMLElement>(ANIKOTO_SELECTORS.dTitle);
+    const dTitleText = (dTitleEl?.textContent || "").trim();
+    const dTitleJp = (dTitleEl?.getAttribute("data-jp") || "").trim();
+
+    const infoAltNames = Array.from(doc.querySelectorAll<HTMLElement>(ANIKOTO_SELECTORS.altNames))
+      .flatMap((el) => (el.textContent || "").split(/[;,]/))
+      .map((s) => s.trim())
+      .filter(Boolean);
+
     const headings = Array.from(doc.querySelectorAll<HTMLElement>(ANIKOTO_SELECTORS.headings))
       .map((el) => (el.textContent || "").trim())
       .filter(Boolean);
     const ogTitleRaw = doc.querySelector<HTMLMetaElement>(ANIKOTO_SELECTORS.ogTitle)?.content?.trim() || "";
     const ogCleaned = cleanAnikotoTitle(ogTitleRaw).title;
 
-    const primaryTitle = headings[0] || cleanedPageTitle || ogCleaned || null;
+    const primaryTitle = dTitleText || headings[0] || cleanedPageTitle || ogCleaned || null;
     const altTitles = Array.from(
-      new Set([cleanedPageTitle, ogCleaned, ...headings].filter((t): t is string => Boolean(t && t !== primaryTitle))),
+      new Set(
+        [dTitleJp, ...infoAltNames, cleanedPageTitle, ogCleaned, ...headings].filter(
+          (t): t is string => Boolean(t && t !== primaryTitle),
+        ),
+      ),
     );
 
     return {
