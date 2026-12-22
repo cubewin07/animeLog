@@ -70,6 +70,20 @@ function fromCache({ cachedAt: _cachedAt, pendingLink: _pendingLink, ...resolved
   return resolved;
 }
 
+type Target = Pick<ResolvedShow, "series" | "season" | "movie">;
+
+/** Point a site's id at this show, moving the link if it already points somewhere else. */
+export async function linkExternalId(
+  candidate: ExternalIdCandidate,
+  { series, season, movie }: Target,
+  api: Pick<ApiClient, "lookupExternalId" | "createExternalId" | "updateExternalId">,
+): Promise<ExternalIdRecord> {
+  const record = await api.lookupExternalId(candidate.provider, candidate.value);
+  if (!record) return api.createExternalId({ ...candidate, series, season, movie });
+  if (record.series === series && record.season === season && record.movie === movie) return record;
+  return api.updateExternalId(record.id, { series, season, movie });
+}
+
 /**
  * Resolve a detected show by external IDs in priority order (myanimelist first,
  * then provider id such as anikoto). Never matches by scraped name.
@@ -78,7 +92,7 @@ function fromCache({ cachedAt: _cachedAt, pendingLink: _pendingLink, ...resolved
  */
 export async function resolveDetectedShow(
   detected: DetectedShow | null | undefined,
-  api: Pick<ApiClient, "lookupExternalId"> & Partial<Pick<ApiClient, "createExternalId">>,
+  api: Pick<ApiClient, "lookupExternalId"> & Partial<Pick<ApiClient, "createExternalId" | "updateExternalId">>,
   cache: ExternalIdCacheStore,
   now: number = Date.now(),
 ): Promise<ResolvedShow | null> {
@@ -95,11 +109,15 @@ export async function resolveDetectedShow(
 
     let record: ExternalIdRecord | null;
     try {
-      record = await api.lookupExternalId(candidate.provider, candidate.value);
-      if (!record && cached?.pendingLink && api.createExternalId) {
-        const { series, season, movie } = cached;
-        record = await api.createExternalId({ ...candidate, series, season, movie });
-      }
+      const { lookupExternalId, createExternalId, updateExternalId } = api;
+      record =
+        cached?.pendingLink && createExternalId && updateExternalId
+          ? await linkExternalId(candidate, cached, {
+              lookupExternalId: lookupExternalId.bind(api),
+              createExternalId: createExternalId.bind(api),
+              updateExternalId: updateExternalId.bind(api),
+            })
+          : await api.lookupExternalId(candidate.provider, candidate.value);
     } catch (err) {
       if (cached) return fromCache(cached);
       throw err;

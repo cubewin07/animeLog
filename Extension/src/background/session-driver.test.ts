@@ -292,6 +292,18 @@ describe("WatchSessionDriver", () => {
     expect(driver.getTabSession(1)).toMatchObject({ server: "running", sessionId: 77 });
   });
 
+  it("finishing an episode in the panel leaves the next one, already playing in that tab, alone", async () => {
+    const { driver, api } = setup();
+    await play(driver);
+    await event(driver, "ended");
+    api.startSession.mockRejectedValueOnce(new ApiError("Open.", 409, { open_session: makeSession(77, 5) }));
+    await play(driver, 1, 6);
+    api.startSession.mockResolvedValueOnce(makeSession(78, 6));
+    await driver.markFinished(77);
+    await driver.conflictResolved();
+    expect(driver.getTabSession(1)).toMatchObject({ sessionId: 78, episodeNumber: 6, server: "running" });
+  });
+
   it("starts anew when the session was discarded elsewhere", async () => {
     const { driver, api } = setup();
     await play(driver);

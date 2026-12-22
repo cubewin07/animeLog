@@ -56,7 +56,7 @@ export type SessionApi = Pick<
   ApiClient,
   "lookupExternalId" | "startSession" | "pauseSession" | "resumeSession" | "finishSession" | "logSession"
 > &
-  Partial<Pick<ApiClient, "createExternalId">>;
+  Partial<Pick<ApiClient, "createExternalId" | "updateExternalId">>;
 
 export interface SessionDriverDeps {
   getSettings: () => Promise<ExtensionSettings>;
@@ -159,10 +159,14 @@ export class WatchSessionDriver {
     });
   }
 
-  markFinished(tabId: number): Promise<void> {
+  /** Finished or discarded in the panel. The tab may be on another episode by now; that one stays. */
+  markFinished(sessionId: number): Promise<void> {
     return this.inTurn(async () => {
-      this.clearPauseTimer(tabId);
-      this.tabSessions.delete(tabId);
+      for (const session of [...this.tabSessions.values()]) {
+        if (session.sessionId !== sessionId) continue;
+        this.clearPauseTimer(session.tabId);
+        this.tabSessions.delete(session.tabId);
+      }
     });
   }
 

@@ -10,7 +10,8 @@
   },
   "options_page": "options.html",
   "action": {
-    "default_title": "AnimeLog Watch Capture"
+    "default_title": "AnimeLog Watch Capture",
+    "default_popup": "popup.html"
   },
   "commands": {
     "open-capture": {
@@ -38,5 +39,11 @@
     "https://*/*",
     "http://localhost/*",
     "http://127.0.0.1/*"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["panel.html", "panel-host.js", "assets/*"],
+      "matches": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"]
+    }
   ]
 }

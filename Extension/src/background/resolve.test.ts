@@ -104,11 +104,18 @@ describe("resolveDetectedShow", () => {
     const id = { provider: "myanimelist", value: "52991" };
     await cache.set(cacheKey(id), toCached(toResolvedShow(sampleRecord), 0, true));
     const createExternalId = vi.fn(async () => sampleRecord);
-    const api = { lookupExternalId: async () => null, createExternalId };
+    const updateExternalId = vi.fn(async () => sampleRecord);
+    const api = { lookupExternalId: vi.fn(async (): Promise<ExternalIdRecord | null> => null), createExternalId, updateExternalId };
 
     expect((await resolveDetectedShow(makeDetected([id]), api, cache, 1000))?.series).toBe(12);
     expect(createExternalId).toHaveBeenCalledWith({ ...id, series: 12, season: 31, movie: null });
     await resolveDetectedShow(makeDetected([id]), api, cache, 2000);
     expect(createExternalId).toHaveBeenCalledTimes(1);
+
+    // The same for a link moved from another show while offline.
+    await cache.set(cacheKey(id), toCached(toResolvedShow(sampleRecord), 0, true));
+    api.lookupExternalId.mockResolvedValueOnce({ ...sampleRecord, id: 9, series: 40, season: 41 });
+    expect((await resolveDetectedShow(makeDetected([id]), api, cache, 3000))?.series).toBe(12);
+    expect(updateExternalId).toHaveBeenCalledWith(9, { series: 12, season: 31, movie: null });
   });
 });

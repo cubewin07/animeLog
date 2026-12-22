@@ -114,7 +114,7 @@ Verify per `Frontend/AGENTS.md`: loading, empty and error states, light and dark
 ## Phase 4: pictures — S
 
 - Frame grab in the hotkey handler (or from the recorder's video track when armed), black-frame check, IndexedDB storage, discard when unused.
-- `P` in the forms attaches it; sent as `image_files`.
+- Kept by default, with "Keep the picture" to turn it off; sent as `image_files`.
 
 Done when: a Line moment from anikoto shows the right frame on its card, without the panel in it.
 
