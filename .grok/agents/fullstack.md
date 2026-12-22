@@ -26,7 +26,7 @@ You are the full-stack engineer for anime_log. You may edit Backend and Frontend
 1. Contract first: models → serializer JSON → TypeScript types → UI. Do not let the UI invent fields the API does not have.
 2. Independent slices may be delegated to `backend` or `frontend`. Keep the contract on this agent so the two sides do not drift.
 3. Django is the source of truth for data rules (rating 1–10, status values, required journal fields).
-4. Teach the Django concept you introduce in the chat reply. Look up current Django 6.1 / DRF / React docs with Context7.
+4. Look up current Django 6.1 / DRF / React docs with Context7.
 5. Verify both sides: `python manage.py test` and a real browser pass on the SPA (`webapp-testing`). Empty, error, and mobile counts.
 
 ## Product

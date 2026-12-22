@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SearchResults, SeriesDetail } from "../background/api";
 import { buildSearchQueries, withoutSeries } from "../background/snapshot";
 import type { DetectedShow, ResolvedShow } from "../shared/types";
@@ -26,9 +26,11 @@ export function WhichShow({ captureId, detected, pendingItemId, autoFocus = true
   const [pickedSeries, setPickedSeries] = useState<SeriesDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Only the latest search may fill the list, and typing beats the search that starts by itself. */
+  const latest = useRef(0);
 
   useEffect(() => {
-    let active = true;
+    const mine = ++latest.current;
     async function runInitial() {
       if (!initialQueries.length) return;
       setLoading(true);
@@ -40,11 +42,11 @@ export function WhichShow({ captureId, detected, pendingItemId, autoFocus = true
             error?: string;
           };
           if (!res?.ok) {
-            if (active) setError(res?.error || "Search failed");
+            if (mine === latest.current) setError(res?.error || "Search failed");
             break;
           }
           const found = res?.results?.shows ?? res?.results?.series ?? [];
-          if (active && found.length) {
+          if (mine === latest.current && found.length) {
             setQuery(candidate);
             setSeriesMatches(found);
             setLoading(false);
@@ -53,36 +55,40 @@ export function WhichShow({ captureId, detected, pendingItemId, autoFocus = true
         } catch {
           break;
         }
+        if (mine !== latest.current) return;
       }
-      if (active) setLoading(false);
+      if (mine === latest.current) setLoading(false);
     }
     void runInitial();
     return () => {
-      active = false;
+      latest.current++;
     };
   }, []);
 
   async function doSearch(q: string) {
+    const mine = ++latest.current;
     setQuery(q);
     setPickedSeries(null);
+    setError(null);
     if (q.trim().length < 2) {
       setSeriesMatches([]);
+      setLoading(false);
       return;
     }
     setLoading(true);
-    setError(null);
     try {
       const res = (await chrome.runtime.sendMessage({ type: "search-shows", query: q.trim() })) as {
         ok: boolean;
         results?: SearchResults;
         error?: string;
       };
+      if (mine !== latest.current) return;
       if (res?.ok) setSeriesMatches(res.results?.shows ?? res.results?.series ?? []);
       else setError(res?.error || "Search failed");
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      if (mine === latest.current) setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setLoading(false);
+      if (mine === latest.current) setLoading(false);
     }
   }
 
@@ -116,6 +122,7 @@ export function WhichShow({ captureId, detected, pendingItemId, autoFocus = true
     movieTitle: string | null;
   }) {
     setLoading(true);
+    setError(null);
     try {
       const res = (await chrome.runtime.sendMessage({
         type: "link-show",
@@ -123,10 +130,14 @@ export function WhichShow({ captureId, detected, pendingItemId, autoFocus = true
         detected,
         pendingItemId,
         ...target,
-      })) as { ok: boolean; resolved?: ResolvedShow };
+      })) as { ok: boolean; resolved?: ResolvedShow; error?: string };
       if (res?.ok && res.resolved) {
         onLinked(res.resolved);
+      } else {
+        setError(res?.error || "That didn’t link. Try again.");
       }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
     }
@@ -148,7 +159,6 @@ export function WhichShow({ captureId, detected, pendingItemId, autoFocus = true
             aria-label="Search your library"
           />
           {loading && <span>Searching…</span>}
-          {error && <p className="is-missing">{error}</p>}
           {!loading && !error && query.trim().length >= 2 && seriesMatches.length === 0 && (
             <span>Nothing in your library matches. Try a shorter name.</span>
           )}
@@ -227,6 +237,7 @@ export function WhichShow({ captureId, detected, pendingItemId, autoFocus = true
           </li>
         </ul>
       )}
+      {error && <p className="is-missing">{error}</p>}
       <div className="banner-actions">
         {pickedSeries && (
           <button type="button" className="mini-btn" onClick={() => setPickedSeries(null)}>

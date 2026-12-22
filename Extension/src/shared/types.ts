@@ -59,6 +59,13 @@ export interface ResolvedShow {
   matchedBy: ExternalIdCandidate;
 }
 
+/** A match kept on this computer, so a known show is found without asking every time. */
+export interface CachedShow extends ResolvedShow {
+  cachedAt?: number;
+  /** Linked here, but the server hasn't been told yet. */
+  pendingLink?: boolean;
+}
+
 export interface WatchSessionRecord {
   id: number;
   uuid: string;
@@ -114,7 +121,7 @@ export interface MomentCreatePayload {
   clip_duration_seconds?: number;
 }
 
-export type PendingItemKind = "moment" | "session-start" | "session-pause" | "session-resume" | "session-finish";
+export type PendingItemKind = "moment" | "session-pause" | "session-finish" | "session-log";
 
 export interface PendingQueueItem {
   id: string;

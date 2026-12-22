@@ -102,6 +102,17 @@ export class ApiClient {
     });
   }
 
+  async updateExternalId(
+    id: number,
+    body: { series: number; season: number | null; movie: number | null },
+  ): Promise<ExternalIdRecord> {
+    return this.request<ExternalIdRecord>(`/api/external-ids/${id}/`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
   async search(q: string): Promise<SearchResults> {
     const params = new URLSearchParams({ q });
     return this.request<SearchResults>(`/api/search/?${params}`);
@@ -119,6 +130,20 @@ export class ApiClient {
     client_id: string;
   }): Promise<WatchSessionRecord> {
     return this.request<WatchSessionRecord>("/api/sessions/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
+  async logSession(body: {
+    season?: number | null;
+    movie?: number | null;
+    episode_number?: number | null;
+    source: "EXTENSION";
+    client_id: string;
+  }): Promise<WatchSessionRecord> {
+    return this.request<WatchSessionRecord>("/api/sessions/log/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

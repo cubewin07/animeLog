@@ -116,7 +116,7 @@ export function PanelApp() {
   // Keep the draft as you type, so closing with the hotkey never loses anything.
   useEffect(() => {
     const activeTab = capture?.tabId ?? tabId;
-    if (!loaded || saved || activeTab == null) return;
+    if (!loaded || saving || saved || activeTab == null) return;
     const timer = window.setTimeout(() => {
       const draft: PanelDraft = {
         mode,
@@ -130,7 +130,7 @@ export function PanelApp() {
       void chrome.runtime.sendMessage({ type: "save-draft", tabId: activeTab, draft }).catch(() => {});
     }, 200);
     return () => clearTimeout(timer);
-  }, [loaded, saved, capture?.tabId, tabId, mode, text, who, why, keepPicture, offsetSec]);
+  }, [loaded, saving, saved, capture?.tabId, tabId, mode, text, who, why, keepPicture, offsetSec]);
 
   useLayoutEffect(() => {
     if (!loaded) return;
@@ -286,6 +286,12 @@ export function PanelApp() {
     return () => window.removeEventListener("keydown", onKeyDown);
   });
 
+  /** The same episode can be asked about twice: it ended, and it's in the way of the next one. */
+  function sessionDone(sessionId: number) {
+    if (conflict?.openSession.id === sessionId) setConflict(null);
+    if (finishPrompt?.sessionId === sessionId) setFinishPrompt(null);
+  }
+
   const title = resolved?.seriesTitle || capture?.detected?.title || "New moment";
   const release = resolved?.seasonTitle || resolved?.movieTitle;
   const meta = [
@@ -340,8 +346,8 @@ export function PanelApp() {
           onCancel={() => setLinking(null)}
         />
       )}
-      {!mode && conflict && <ConflictNotice conflict={conflict} onDone={() => setConflict(null)} />}
-      {!mode && finishPrompt && <FinishEpisode prompt={finishPrompt} onDone={() => setFinishPrompt(null)} />}
+      {!mode && conflict && <ConflictNotice conflict={conflict} onDone={() => sessionDone(conflict.openSession.id)} />}
+      {!mode && finishPrompt && <FinishEpisode prompt={finishPrompt} onDone={() => sessionDone(finishPrompt.sessionId)} />}
 
       {!mode && (
         <>
