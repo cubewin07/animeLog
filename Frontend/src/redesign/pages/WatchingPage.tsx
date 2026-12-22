@@ -703,7 +703,7 @@ export function WatchingPage() {
   /** Catching up: everything fully watched becomes Finished. No finish date is made up. */
   const finishAllWatched = async () => {
     const ids = groups.allWatched.map((release) => releaseOf(release).id);
-    const refresh = () => invalidate("/series/", "/search/", "/activity/", "/stats/");
+    const refresh = () => refreshAfterWrite("/series/");
     setFinishingAll(true);
     try {
       const { seasons } = await api.releases.finishWatched(ids);

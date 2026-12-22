@@ -295,8 +295,9 @@ class SeasonViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
     @staticmethod
     def _season_ids(request):
         field = serializers.ListField(child=serializers.IntegerField(min_value=1), allow_empty=False, max_length=5000)
+        sent = request.data.get("seasons", serializers.empty) if isinstance(request.data, dict) else serializers.empty
         try:
-            return field.run_validation(request.data.get("seasons", serializers.empty))
+            return field.run_validation(sent)
         except serializers.ValidationError as error:
             raise serializers.ValidationError({"seasons": error.detail}) from error
 

@@ -50,7 +50,7 @@ class FinishWatchedTests(APITestCase):
         self.assertEqual(sum(deltas), 0)
 
     def test_needs_a_list_of_ids(self):
-        for body in ({}, {"seasons": []}, {"seasons": ["x"]}):
+        for body in ({}, {"seasons": []}, {"seasons": ["x"]}, [self.done.pk], "x"):
             response = self.client.post("/api/seasons/finish-watched/", body, format="json")
             self.assertEqual(response.status_code, 400)
             self.assertIn("seasons", response.json())

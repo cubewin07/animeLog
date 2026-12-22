@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { paths } from "../api/endpoints";
 import type { Moment, Ranking, Series, WatchSession } from "../api/types";
@@ -29,6 +29,7 @@ import { GeneratedCover } from "../ui/GeneratedCover";
 import { Select } from "../ui/Select";
 import { Async } from "../ui/states";
 import { StatusDot } from "../ui/StatusDot";
+import { useUrlText } from "../ui/useUrlText";
 import "./library.css";
 import { SLOT, sized, useLazyBackground } from "../ui/images";
 import { tidyMeta } from "../ui/metaText";
@@ -139,8 +140,12 @@ export function LibraryPage() {
   const [adding, setAdding] = useState(false);
   const filter = parseLibraryFilter(params.get("status") ?? params.get("show"));
   const sort = parseLibrarySort(params.get("sort"));
-  // The box owns its text and the URL follows: a box driven by the URL drops fast keystrokes.
-  const [query, setQuery] = useState(() => params.get("q") ?? "");
+  const [query, setQuery] = useUrlText(params.get("q") ?? "", (text) => {
+    const next = new URLSearchParams(params);
+    if (text) next.set("q", text);
+    else next.delete("q");
+    setParams(next, { replace: true });
+  });
   const shows = useApi<Series[]>(paths.series());
   const ranking = useApi<Ranking>(paths.ranking("anime"));
   const moments = useApi<Moment[]>(paths.moments());
@@ -169,17 +174,6 @@ export function LibraryPage() {
     else next.set("sort", nextSort);
     setParams(next, { replace: true });
   };
-
-  useEffect(() => {
-    if ((params.get("q") ?? "") === query) return;
-    const timer = window.setTimeout(() => {
-      const next = new URLSearchParams(params);
-      if (query) next.set("q", query);
-      else next.delete("q");
-      setParams(next, { replace: true });
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [query, params, setParams]);
 
   const dialogOpen = adding || params.get("add") === "1";
 
