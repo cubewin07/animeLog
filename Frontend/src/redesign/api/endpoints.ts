@@ -178,6 +178,8 @@ export const api = {
 
   characters: {
     create: (input: { series: number; name: string; why?: string }) => http.post<Character>('/characters/', input),
+    update: (id: number, input: { name?: string; why?: string | null }) =>
+      http.patch<Character>(`/characters/${id}/`, input),
     setPortrait: (id: number, imageId: number | null) =>
       http.patch<Character>(`/characters/${id}/`, { cover_image: imageId }),
   },

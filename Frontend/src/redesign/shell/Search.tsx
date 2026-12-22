@@ -74,14 +74,18 @@ export function Search() {
     navigate(option.href);
   };
 
+  // The list lags the typing by a moment: until it catches up, Enter would open an answer to something else.
+  const settled = term === query.trim();
+
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (!options.length) return;
       event.preventDefault();
       setOpen(true);
       const step = event.key === 'ArrowDown' ? 1 : -1;
       setActive((activeIndex + step + options.length) % options.length);
-    } else if (event.key === 'Enter' && showing && options[activeIndex]) {
+    } else if (event.key === 'Enter' && showing && settled && options[activeIndex]) {
       event.preventDefault();
       go(options[activeIndex]);
     } else if (event.key === 'Escape') {

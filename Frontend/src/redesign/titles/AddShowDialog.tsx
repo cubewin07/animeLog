@@ -49,6 +49,8 @@ export function AddShowDialog({ onClose }: { onClose: () => void }) {
   const [errors, setErrors] = useState<ReleaseErrors & { show?: string; save?: string }>({});
   const [saving, setSaving] = useState(false);
   const previews = useRef<string[]>([]);
+  // The show saved by an attempt whose movie then failed: trying again finishes it, not a second copy.
+  const halfSaved = useRef<number | null>(null);
 
   useEffect(() => {
     const made = previews.current;
@@ -111,11 +113,17 @@ export function AddShowDialog({ onClose }: { onClose: () => void }) {
         cover_image: cover_image ?? null,
       };
       const first = { ...releaseInput(release), studios };
-      const created =
-        release.type === 'season'
-          ? await api.series.create({ ...body, initial_season: first })
-          : await api.series.create(body);
-      if (release.type === 'movie') await api.releases.create('movie', { ...first, series: created.id });
+      let created: Series;
+      if (halfSaved.current !== null) {
+        created = await api.series.update(halfSaved.current, body);
+        await api.releases.create(release.type, { ...first, series: created.id });
+      } else if (release.type === 'season') {
+        created = await api.series.create({ ...body, initial_season: first });
+      } else {
+        created = await api.series.create(body);
+        halfSaved.current = created.id;
+        await api.releases.create('movie', { ...first, series: created.id });
+      }
       await refreshTitles();
       toast(
         cover_image === undefined
