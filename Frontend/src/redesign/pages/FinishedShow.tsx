@@ -13,6 +13,7 @@ import { coverOf, releaseOf, type Release } from "../data/library";
 import { useRanking } from "../data/rankings";
 import { formatWatchDate } from "../data/rewatches";
 import { invalidate } from "../data/store";
+import { refreshAfterWrite } from "../data/refresh";
 import { useApi } from "../data/useApi";
 import { CoverPicker } from "../gallery/CoverPicker";
 import { GeneratedCover } from "../ui/GeneratedCover";
@@ -181,7 +182,7 @@ export function FinishedShow({
           notes,
           rating: score,
         });
-        await invalidate("/series/", "/search/", "/journal/");
+        await refreshAfterWrite("/series/");
       }
       if (withCard) {
         const outcome = await shareFinaleCard({

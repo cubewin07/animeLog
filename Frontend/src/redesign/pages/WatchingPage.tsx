@@ -24,7 +24,7 @@ import {
 } from "../data/library";
 import type { ActivityEvent } from "../data/progression/journal";
 import { useLogEpisode, useStartWatching } from "../data/sessions";
-import { invalidate } from "../data/store";
+import { refreshAfterWrite } from "../data/refresh";
 import { useApi } from "../data/useApi";
 import {
   DROPPED,
@@ -288,7 +288,7 @@ function UpNext({ seriesList }: { seriesList: readonly Series[] }) {
         status: WATCHING,
         start_date: todayIsoDate(),
       });
-      await invalidate("/series/", "/search/");
+      await refreshAfterWrite("/series/");
     } catch (error) {
       toast(describeError(error));
     } finally {
@@ -689,7 +689,7 @@ export function WatchingPage() {
         status: nextStatus,
         ...extra,
       });
-      await invalidate("/series/", "/search/");
+      await refreshAfterWrite("/series/");
       toast(toastMessage);
     } catch (error) {
       toast(describeError(error));

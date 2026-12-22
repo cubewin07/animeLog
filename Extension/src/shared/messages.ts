@@ -109,6 +109,13 @@ export type RuntimeMessage =
       type: "recorder-stop-clip";
     }
   | {
+      type: "recorder-discard-clip";
+    }
+  | {
+      /** From the offscreen page: the recorder stopped by itself, e.g. because its tab was closed. */
+      type: "recorder-ended";
+    }
+  | {
       type: "recorder-save-clip";
       captureId: string;
       host: "overlay" | "window" | "tab";
@@ -136,6 +143,9 @@ export type RuntimeMessage =
     }
   | {
       type: "offscreen-stop-clip";
+    }
+  | {
+      type: "offscreen-discard-clip";
     }
   | {
       type: "offscreen-status";

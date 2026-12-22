@@ -2,7 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { api, paths } from '../api/endpoints';
 import { describeError } from '../api/http';
 import type { Moment, Series } from '../api/types';
-import { invalidate } from '../data/store';
+import { refreshAfterWrite } from '../data/refresh';
 import { useApi } from '../data/useApi';
 import { ImageViewer, type ViewerImage } from '../ui/ImageViewer';
 import { KIND_INFO } from '../ui/kinds';
@@ -29,7 +29,7 @@ function MomentImageActions({ moment, image, onEdit }: { moment: Moment; image: 
     setBusy(true);
     try {
       await change();
-      await invalidate('/series/', '/characters/', '/gallery/', '/search/', '/rankings/');
+      await refreshAfterWrite('/series/', '/characters/', '/gallery/', '/rankings/');
       toast(done);
     } catch (error) {
       toast(describeError(error));

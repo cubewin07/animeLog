@@ -198,31 +198,54 @@ export async function openPanelPopup(
   return false;
 }
 
-export async function closeOpenPanel(host?: "overlay" | "window" | "tab", tabId?: number | null): Promise<void> {
+/** Whether the panel is still on the page; a reload takes it away without telling anyone. */
+export async function overlayIsOpen(tabId: number): Promise<boolean> {
+  try {
+    const [res] = await chrome.scripting.executeScript({
+      target: { tabId, frameIds: [0] },
+      func: () => Boolean(document.getElementById("__animelog_capture_overlay__")),
+    });
+    return Boolean(res?.result);
+  } catch {
+    return false;
+  }
+}
+
+/** Close the panel. Returns whether there was one to close. */
+export async function closeOpenPanel(host?: "overlay" | "window" | "tab", tabId?: number | null): Promise<boolean> {
   const sess = await chrome.storage.session.get(["popupWindowId", "overlayTabId", "watchWindowId"]);
   const watchWindowId = sess.watchWindowId as number | undefined;
 
   if (host === "window" || (!host && sess.popupWindowId != null)) {
+    let closed = false;
     if (sess.popupWindowId != null) {
       await savePopupPosition(sess.popupWindowId);
-      await chrome.windows.remove(sess.popupWindowId).catch(() => {});
+      closed = await chrome.windows.remove(sess.popupWindowId).then(
+        () => true,
+        () => false,
+      );
     }
     await chrome.storage.session.remove("popupWindowId");
     if (watchWindowId != null) {
       await chrome.windows.update(watchWindowId, { focused: true }).catch(() => {});
     }
-    return;
+    return closed;
   }
 
+  let closed = false;
   const targetTab = tabId ?? (sess.overlayTabId as number | undefined);
   if (targetTab != null) {
-    await chrome.scripting
+    closed = await chrome.scripting
       .executeScript({
         target: { tabId: targetTab, frameIds: [0] },
         func: toggleOverlayInPage,
         args: [null, "close"],
       })
-      .catch(() => {});
+      .then(
+        ([res]) => res?.result?.state === "closed",
+        () => false,
+      );
   }
   await chrome.storage.session.remove("overlayTabId");
+  return closed;
 }

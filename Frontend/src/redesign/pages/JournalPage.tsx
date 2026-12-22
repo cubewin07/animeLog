@@ -1,5 +1,5 @@
 import { GeneratedPortrait } from "../ui/GeneratedPortrait";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, paths } from "../api/endpoints";
 import { describeError } from "../api/http";
@@ -17,6 +17,7 @@ import { journalKindLabel } from "../data/watching";
 import { GeneratedCover } from "../ui/GeneratedCover";
 import { SLOT, bg, sized } from "../ui/images";
 import { ErrorState, Loading } from "../ui/states";
+import { useUrlText } from "../ui/useUrlText";
 import { JournalReadDialog } from "./JournalReadDialog";
 import "./journal.css";
 import { tidyMeta } from "../ui/metaText";
@@ -69,14 +70,6 @@ function EntryThumb({ entry }: { entry: JournalEntry }) {
 export function JournalPage() {
   const [params, setParams] = useSearchParams();
   const { kind, q, read } = parseJournalParams(params);
-  const [draftQ, setDraftQ] = useState(q);
-  const [syncedQ, setSyncedQ] = useState(q);
-
-  if (syncedQ !== q) {
-    setSyncedQ(q);
-    setDraftQ(q);
-  }
-
   const updateQuery = (next: {
     kind?: JournalFilterKind;
     q?: string;
@@ -85,13 +78,7 @@ export function JournalPage() {
     setParams(buildJournalParams(next, params), { replace: true });
   };
 
-  useEffect(() => {
-    if (draftQ.trim() === q.trim()) return;
-    const timer = window.setTimeout(() => {
-      setParams(buildJournalParams({ q: draftQ }, params), { replace: true });
-    }, 150);
-    return () => window.clearTimeout(timer);
-  }, [draftQ, q, params, setParams]);
+  const [draftQ, setDraftQ] = useUrlText(q, (text) => updateQuery({ q: text }));
 
   const queryKey = `${kind}|${q.trim()}`;
   const firstPage = useApi<JournalPageResponse>(
@@ -144,22 +131,16 @@ export function JournalPage() {
         limit: PAGE_SIZE,
         offset,
       });
-      setExtra((prev) => {
-        const base = prev.key === queryKey ? prev.items : [];
-        return {
-          key: queryKey,
-          items: [...base, ...page.results],
-          loading: false,
-          error: null,
-        };
-      });
+      // You may have picked another filter meanwhile: its entries stay.
+      setExtra((prev) =>
+        prev.key === queryKey
+          ? { key: queryKey, items: [...prev.items, ...page.results], loading: false, error: null }
+          : prev,
+      );
     } catch (error) {
-      setExtra((prev) => ({
-        key: queryKey,
-        items: prev.key === queryKey ? prev.items : [],
-        loading: false,
-        error: describeError(error),
-      }));
+      setExtra((prev) =>
+        prev.key === queryKey ? { ...prev, loading: false, error: describeError(error) } : prev,
+      );
     }
   };
 
