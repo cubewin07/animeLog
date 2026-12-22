@@ -248,4 +248,4 @@ npm run build
 
 ## 📄 License
 
-This project is open-source for personal use and learning.
+This project is open-source for personal use.

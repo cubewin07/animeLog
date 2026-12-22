@@ -79,4 +79,4 @@ Use `django.test.TestCase` / `APITestCase` in `animeLog/tests.py` or `animeLog/t
 - `AnimelogConfig.name` is `'animeLog'` — imports and `INSTALLED_APPS` must match.
 - SQLite file `db.sqlite3` is local data. Do not delete it to "fix" migrations; make a new migration instead.
 - Django 6.1: look up current docs with Context7. Do not copy Django 3/4 settings blindly (`MAILERS` is already a 6.x setting).
-- `SECRET_KEY` in `settings.py` is the startproject default. Fine for local learning; never deploy it.
+- `SECRET_KEY` in `settings.py` is the startproject default. Fine for local development; never deploy it.
