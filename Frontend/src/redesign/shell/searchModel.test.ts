@@ -161,6 +161,11 @@ describe('toActions', () => {
     expect(toActions('me', { watching }).map((a) => a.title)).toEqual(['Go to Me']);
     expect(toActions('jour', { watching }).map((a) => a.title)).toEqual(['Go to Journal']);
     expect(toActions('cowboy', { watching })).toEqual([]);
+    expect(toActions('go to jour', { watching }).map((a) => a.title)).toEqual(['Go to Journal']);
+    expect(toActions('log frie', { watching }).map((a) => a.title)).toEqual([
+      expect.stringMatching(/^Log Frieren.* episode \d+$/),
+    ]);
+    expect(toActions('log cowboy', { watching })).toEqual([]);
   });
 
   it('deduplicates Open and moment actions when a show has multiple watching seasons', () => {

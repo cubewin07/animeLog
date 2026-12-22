@@ -201,7 +201,7 @@ export function Search() {
       setActive((activeIndex + step + options.length) % options.length);
     } else if (event.key === 'Enter' && showing && options[activeIndex]) {
       event.preventDefault();
-      if (settled || options[activeIndex].action) go(options[activeIndex]);
+      if (settled || activeIndex < actions.length) go(options[activeIndex]);
     } else if (event.key === 'Escape') {
       // The first Esc clears the field; with nothing typed it closes.
       event.preventDefault();
