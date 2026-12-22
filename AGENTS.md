@@ -32,6 +32,7 @@ Source of truth: `Backend/animeLog/models.py`.
 | `Genre` | Shared tag across anime and books. |
 | `Studio` | Anime-only production studio. |
 | `Folder` / `Image` | Media library (Cloudinary-backed covers and galleries). |
+| `ActivityEvent` | Timestamped journal progress and writing milestones powering streaks, XP, and calendar views. |
 
 ## Agent routing
 

@@ -7,6 +7,7 @@ Integrates with:
 - Remote image download into the local/Cloudinary Image library
 """
 
+import hashlib
 import logging
 import os
 import re
@@ -35,6 +36,12 @@ ALLOWED_IMAGE_DOMAINS = {
 MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
 
 
+def _cache_key(kind: str, query: str, limit: int) -> str:
+    """One key per query. Not a slug: slugify() empties Japanese titles, so they would all share one."""
+    digest = hashlib.sha256(query.casefold().encode()).hexdigest()[:32]
+    return f"animelog_lookup_{kind}_{digest}_{limit}"
+
+
 class ExternalServiceError(Exception):
     """Raised when an external lookup provider fails or is unreachable."""
 
@@ -53,7 +60,7 @@ def search_anime_metadata(query: str, limit: int = 8) -> list[dict[str, Any]]:
     if not clean_query:
         return []
 
-    cache_key = f"animelog_lookup_anime_{slugify(clean_query)}_{limit}"
+    cache_key = _cache_key("anime", clean_query, limit)
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
@@ -134,7 +141,7 @@ def search_character_metadata(query: str, limit: int = 8) -> list[dict[str, Any]
     if not clean_query:
         return []
 
-    cache_key = f"animelog_lookup_char_{slugify(clean_query)}_{limit}"
+    cache_key = _cache_key("char", clean_query, limit)
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
@@ -185,7 +192,7 @@ def search_book_metadata(query: str, limit: int = 8) -> list[dict[str, Any]]:
     if not clean_query:
         return []
 
-    cache_key = f"animelog_lookup_book_{slugify(clean_query)}_{limit}"
+    cache_key = _cache_key("book", clean_query, limit)
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
@@ -262,11 +269,12 @@ def import_remote_image(
         parent=None,
     )
 
-    # Deduplication check: if an image with this title already exists in the folder, reuse it
-    if clean_title:
-        existing = Image.objects.filter(folder=folder, title=clean_title).first()
-        if existing:
-            return existing
+    # Deduplication check: the file is named after its URL, so importing the same picture again reuses it.
+    # (Matching on the title would hand back the old picture when you pick a different one for a show.)
+    url_digest = hashlib.sha256(clean_url.encode()).hexdigest()[:16]
+    existing = Image.objects.filter(folder=folder, file__contains=url_digest).first()
+    if existing:
+        return existing
 
     try:
         resp = requests.get(
@@ -320,7 +328,7 @@ def import_remote_image(
             ext = url_ext.lower()
 
     slug = slugify(clean_title)[:40] if clean_title else "asset"
-    filename = f"{slug}_{os.urandom(4).hex()}{ext}"
+    filename = f"{slug}_{url_digest}{ext}"
 
     image = Image.objects.create(
         file=ContentFile(raw_bytes, name=filename),
