@@ -13,6 +13,7 @@ Ranked items that aren't ranked here yet go to the bottom, in the backup's order
 import uuid
 from typing import Any, Optional
 
+from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from ..models import (
@@ -122,6 +123,19 @@ def export_data() -> dict[str, Any]:
 # --- Import -----------------------------------------------------------------
 
 
+def restore_created_at(obj: Any, value: Any) -> None:
+    """Keep the day something was written: `auto_now_add` would date the whole backup today."""
+    try:
+        created = parse_datetime(value) if isinstance(value, str) else None
+    except ValueError:
+        created = None
+    if created is not None:
+        if timezone.is_naive(created):
+            created = timezone.make_aware(created)
+        type(obj).objects.filter(pk=obj.pk).update(created_at=created)
+        obj.created_at = created
+
+
 def _series(title) -> Optional[AnimeSeries]:
     if not isinstance(title, str) or not title:
         return None
@@ -201,6 +215,7 @@ def _import_moments(items, counts):
             source=item.get("source") if item.get("source") in CaptureSource.values else CaptureSource.IMPORT,
             client_id=client_id,
         )
+        restore_created_at(moment, item.get("created_at"))
         for name in item.get("characters") or []:
             if isinstance(name, str) and name.strip():
                 character, _ = FavoriteCharacter.objects.get_or_create(series=series, name=name.strip())

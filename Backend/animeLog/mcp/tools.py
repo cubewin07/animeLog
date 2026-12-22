@@ -41,6 +41,15 @@ from animeLog.services.activity import (
 )
 
 
+def _invalid(obj) -> dict[str, Any] | None:
+    """The error to answer with when `obj` breaks a model rule (a rating of 11, a season number twice)."""
+    try:
+        obj.full_clean()
+    except DjangoValidationError as exc:
+        return {"success": False, "error": " ".join(exc.messages)}
+    return None
+
+
 def _get_or_create_genres(genre_names: list[str] | None) -> list[Genre]:
     if not genre_names:
         return []
@@ -443,18 +452,22 @@ def add_anime_season(
     if status_val not in AnimeStatus.values:
         status_val = AnimeStatus.PLAN_TO_WATCH
 
+    season = AnimeSeason(
+        series=series,
+        title=title.strip(),
+        season_number=season_number,
+        status=status_val,
+        total_episodes=total_episodes,
+        progress=progress,
+        rating=rating,
+        notes=notes.strip() if notes else None,
+        finish_date=date.today() if status_val == AnimeStatus.COMPLETED else None,
+    )
+    if error := _invalid(season):
+        return error
+
     with transaction.atomic():
-        season = AnimeSeason.objects.create(
-            series=series,
-            title=title.strip(),
-            season_number=season_number,
-            status=status_val,
-            total_episodes=total_episodes,
-            progress=progress,
-            rating=rating,
-            notes=notes.strip() if notes else None,
-            finish_date=date.today() if status_val == AnimeStatus.COMPLETED else None,
-        )
+        season.save()
         if studios:
             studio_objs = _get_or_create_studios(studios)
             season.studios.set(studio_objs)
@@ -502,17 +515,21 @@ def add_anime_movie(
     if status_val not in AnimeStatus.values:
         status_val = AnimeStatus.PLAN_TO_WATCH
 
+    movie = AnimeMovie(
+        series=series,
+        title=title.strip(),
+        status=status_val,
+        total_minutes=total_minutes,
+        progress_minutes=progress_minutes,
+        rating=rating,
+        notes=notes.strip() if notes else None,
+        finish_date=date.today() if status_val == AnimeStatus.COMPLETED else None,
+    )
+    if error := _invalid(movie):
+        return error
+
     with transaction.atomic():
-        movie = AnimeMovie.objects.create(
-            series=series,
-            title=title.strip(),
-            status=status_val,
-            total_minutes=total_minutes,
-            progress_minutes=progress_minutes,
-            rating=rating,
-            notes=notes.strip() if notes else None,
-            finish_date=date.today() if status_val == AnimeStatus.COMPLETED else None,
-        )
+        movie.save()
         if studios:
             studio_objs = _get_or_create_studios(studios)
             movie.studios.set(studio_objs)
@@ -888,6 +905,8 @@ def update_anime_season(
     if finish_date is not None:
         season.finish_date = finish_date or None
 
+    if error := _invalid(season):
+        return error
     season.save()
     record_release_activity(
         season,
@@ -965,6 +984,8 @@ def update_anime_movie(
     if finish_date is not None:
         movie.finish_date = finish_date or None
 
+    if error := _invalid(movie):
+        return error
     movie.save()
     record_release_activity(
         movie,
@@ -1181,9 +1202,16 @@ def smart_log_anime(
         rating: Optional rating score 1-10
         notes: Personal reflection, memory, or life lesson
     """
-    from animeLog.services.metadata_lookup import import_remote_image, search_anime_metadata
+    from animeLog.services.metadata_lookup import (
+        ExternalServiceError,
+        import_remote_image,
+        search_anime_metadata,
+    )
 
-    matches = search_anime_metadata(query, limit=1)
+    try:
+        matches = search_anime_metadata(query, limit=1)
+    except ExternalServiceError as exc:
+        return {"success": False, "error": str(exc)}
     if not matches:
         return {"success": False, "error": f"No anime matches found on MyAnimeList for '{query}'."}
 

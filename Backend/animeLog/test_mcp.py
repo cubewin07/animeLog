@@ -86,6 +86,24 @@ class MCPToolsTestCase(TestCase):
         self.assertEqual(movie.title, "Mugen Train")
         self.assertEqual(movie.status, AnimeStatus.COMPLETED)
 
+    async def test_season_and_movie_edits_that_break_a_rule_answer_with_an_error(self):
+        series = await AnimeSeries.objects.acreate(title="Frieren")
+        first = await tools.add_anime_season(series_id=series.id, title="Season 1", season_number=1, total_episodes=28)
+        movie = await tools.add_anime_movie(series_id=series.id, title="Film", total_minutes=90)
+        answers = [
+            await tools.add_anime_season(series_id=series.id, title="Again", season_number=1),
+            await tools.update_anime_season(season_id=first["season_id"], rating=11),
+            await tools.update_anime_season(season_id=first["season_id"], finish_date="last week"),
+            await tools.add_anime_movie(series_id=series.id, title="Film 2", rating=0),
+            await tools.update_anime_movie(movie_id=movie["movie_id"], progress_minutes=91),
+        ]
+        for answer in answers:
+            self.assertFalse(answer["success"])
+            self.assertTrue(answer["error"])
+        season = await AnimeSeason.objects.aget(series=series)
+        self.assertIsNone(season.rating)
+        self.assertEqual(await AnimeMovie.objects.filter(series=series).acount(), 1)
+
     async def test_update_anime_progress_auto_completion(self):
         series_res = await tools.log_anime_series(
             title="Bocchi the Rock!",

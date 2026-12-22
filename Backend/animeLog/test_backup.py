@@ -1,4 +1,7 @@
+from datetime import timedelta
+
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from .models import (
@@ -14,6 +17,7 @@ from .models import (
     RankEntry,
     RankKind,
     RankList,
+    Studio,
     WatchSession,
 )
 from .services import rankings
@@ -28,6 +32,7 @@ class BackupRoundTripTests(APITestCase):
         frieren = AnimeSeries.objects.create(title="Frieren")
         frieren.genres.add(Genre.objects.create(name="Fantasy"))
         season = AnimeSeason.objects.create(series=frieren, title="Season 1", season_number=1, total_episodes=28)
+        season.studios.add(Studio.objects.create(name="Madhouse"))
         EpisodeNote.objects.create(season=season, episode_number=1, note="Time passes.", rating=9)
         movie = AnimeMovie.objects.create(series=AnimeSeries.objects.create(title="Mushishi"), title="Drops of Bells")
         himmel = FavoriteCharacter.objects.create(series=frieren, name="Himmel")
@@ -44,6 +49,10 @@ class BackupRoundTripTests(APITestCase):
         session, _ = session_service.start(season=season, episode_number=2)
         session_service.finish(session, episode_score=8, thought="Quiet.")
         session_service.start(movie=movie)  # still open: not in the backup
+        # Written long ago: a restored journal must not say everything happened today.
+        long_ago = timezone.now() - timedelta(days=400)
+        for model in (Moment, EpisodeNote, AnimeSeason):
+            model.objects.update(created_at=long_ago)
 
     def export(self):
         res = self.client.get("/api/export/")
@@ -67,6 +76,12 @@ class BackupRoundTripTests(APITestCase):
             "lists": [(rl.name, [str(i.content_object) for i in rl.items.all()]) for rl in RankList.objects.all()],
             "sessions": [(s.episode_number, s.episode_score, s.thought) for s in WatchSession.objects.filter(finished_at__isnull=False)],
             "notes": [(n.episode_number, n.note, n.rating) for n in EpisodeNote.objects.all()],
+            "written": sorted(
+                [("moment", str(m.uuid), m.created_at) for m in Moment.objects.all()]
+                + [("note", str(n.episode_number), n.created_at) for n in EpisodeNote.objects.all()]
+                + [("season", s.title, s.created_at) for s in AnimeSeason.objects.all()]
+            ),
+            "studios": [s.name for s in AnimeSeason.objects.get(series__title="Frieren").studios.all()],
             "genres": [g.name for g in AnimeSeries.objects.get(title="Frieren").genres.all()],
         }
 
@@ -80,6 +95,7 @@ class BackupRoundTripTests(APITestCase):
         AnimeSeries.objects.all().delete()
         RankList.objects.all().delete()
         Genre.objects.all().delete()
+        Studio.objects.all().delete()
         self.assertFalse(Moment.objects.exists())
 
         imported = self.restore(data)
