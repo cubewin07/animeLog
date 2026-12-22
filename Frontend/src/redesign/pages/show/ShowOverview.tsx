@@ -8,6 +8,7 @@ import { releaseOf, type Release } from "../../data/library";
 import { formatWatchDate, originalForRewatch } from "../../data/rewatches";
 import { withReleaseParam } from "../../data/showReleases";
 import { refreshAfterWrite } from "../../data/refresh";
+import { invalidate } from "../../data/store";
 import { useApi } from "../../data/useApi";
 import { useDeletedToast } from "../../data/useUndo";
 import { AddImagesTile } from "../../gallery/AddImagesTile";
