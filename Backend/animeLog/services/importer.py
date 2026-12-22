@@ -211,6 +211,17 @@ def _resolve_rewatch_target(item: dict[str, Any]) -> Any:
     return series_obj
 
 
+def _same_rewatch(target: Any, fields: dict[str, Any], taken: set[int]) -> Optional[Rewatch]:
+    """The rewatch already here that this backup entry describes, so restoring twice adds nothing."""
+    same = target.rewatches.filter(
+        episode_number=fields["episode_number"],
+        start_date=fields["start_date"],
+        finish_date=fields["finish_date"],
+        rating=fields["rating"],
+    ).exclude(id__in=taken)
+    return next((rewatch for rewatch in same if (rewatch.notes or "") == fields["notes"]), None)
+
+
 def import_journal_json(data: dict[str, Any]) -> dict[str, Any]:
     """
     Restore journal entries from an AnimeLog JSON backup or external export.
@@ -293,14 +304,16 @@ def import_journal_json(data: dict[str, Any]) -> dict[str, Any]:
             c_name = c.get("name")
             if not c_name:
                 continue
-            series_obj = None
             series_ref = c.get("series")
-            if isinstance(series_ref, dict) and series_ref.get("id"):
-                series_obj = AnimeSeries.objects.filter(id=series_ref.get("id")).first()
-            elif isinstance(series_ref, int):
-                series_obj = AnimeSeries.objects.filter(id=series_ref).first()
-            elif c.get("series_title"):
-                series_obj = AnimeSeries.objects.filter(title__iexact=c.get("series_title")).first()
+            series_title = c.get("series_title") or (series_ref.get("title") if isinstance(series_ref, dict) else None)
+            series_id = series_ref.get("id") if isinstance(series_ref, dict) else series_ref
+            # The title decides: ids belong to the database the backup came from.
+            if series_title:
+                series_obj = AnimeSeries.objects.filter(title__iexact=series_title).first()
+            elif isinstance(series_id, int):
+                series_obj = AnimeSeries.objects.filter(id=series_id).first()
+            else:
+                series_obj = None
 
             if series_obj:
                 _, c_created = FavoriteCharacter.objects.get_or_create(
@@ -312,18 +325,26 @@ def import_journal_json(data: dict[str, Any]) -> dict[str, Any]:
                     imported["characters"] += 1
 
         # 4. Rewatches
+        taken: set[int] = set()
         for r in rewatches_list:
             target_obj = _resolve_rewatch_target(r)
             if target_obj:
-                Rewatch.objects.create(
-                    content_object=target_obj,
-                    episode_number=r.get("episode_number"),
-                    episode_title=r.get("episode_title"),
-                    start_date=r.get("start_date"),
-                    finish_date=r.get("finish_date") or r.get("start_date"),
-                    rating=r.get("rating"),
-                    notes=r.get("notes") or "",
+                fields = {
+                    "episode_number": r.get("episode_number"),
+                    "start_date": r.get("start_date") or None,
+                    # Left empty when it's empty: that rewatch is still going.
+                    "finish_date": r.get("finish_date") or None,
+                    "rating": r.get("rating"),
+                    "notes": r.get("notes") or "",
+                }
+                existing = _same_rewatch(target_obj, fields, taken)
+                if existing:
+                    taken.add(existing.id)
+                    continue
+                created = Rewatch.objects.create(
+                    content_object=target_obj, episode_title=r.get("episode_title"), **fields
                 )
+                taken.add(created.id)
                 imported["rewatches"] += 1
 
     return {"success": True, "imported": imported}

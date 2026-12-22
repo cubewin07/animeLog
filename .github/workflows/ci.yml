@@ -13,6 +13,13 @@ jobs:
     defaults:
       run:
         working-directory: Backend
+    # settings.py reads these with no default. CI-only dummies: tests keep media in
+    # memory and never call Cloudinary, so no real secrets are needed here.
+    env:
+      SECRET_KEY: ci-only-not-a-secret
+      CLOUDINARY_CLOUD_NAME: ci-dummy
+      CLOUDINARY_API_KEY: "000000000000000"
+      CLOUDINARY_API_SECRET: ci-dummy-secret
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
