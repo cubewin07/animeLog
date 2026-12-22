@@ -613,9 +613,16 @@ export function WatchingPage() {
   });
 
   const seriesList = shows.data ?? [];
+  const sittings = useApi<WatchSession[]>(paths.finishedSessions());
   const groups = useMemo(
-    () => watchingGroups(seriesList, session),
-    [seriesList, session],
+    // The episode you just logged doesn't move its card until you're done with its bar.
+    () =>
+      watchingGroups(
+        seriesList,
+        session,
+        (sittings.data ?? []).filter((s) => s.id !== logged?.id),
+      ),
+    [seriesList, session, sittings.data, logged],
   );
   const onHold = useMemo(() => releasesByStatus(seriesList, ON_HOLD), [seriesList]);
   const finished = useMemo(() => releasesByStatus(seriesList, COMPLETED), [seriesList]);

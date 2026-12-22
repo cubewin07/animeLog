@@ -440,6 +440,7 @@ export function RankingBoard({ kind, bySeries = false, detail }: RankingBoardPro
       {view && (
         <aside className="board-shelf" aria-label="Not ranked yet">
           <Shelf
+            key={JSON.stringify(slice)}
             items={shelf}
             drag={drag}
             busy={ranking.busy}

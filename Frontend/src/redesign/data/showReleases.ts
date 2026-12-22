@@ -1,5 +1,5 @@
 import type { Series } from '../api/types';
-import { releaseOf, releasesOf, statusOf, WATCHING, type Release } from './library';
+import { releaseOf, releasesOf, shortName, statusOf, WATCHING, type Release } from './library';
 
 /** URL identifier for a release in `?release=season-3` or `?release=movie-1`. */
 export function releaseKey(release: Release): string {
@@ -35,10 +35,12 @@ export function selectRelease(series: Series, rawParam: string | null): Release 
 /** Compact label for the hero's season/movie switcher tabs. */
 export function releaseTabLabel(release: Release): string {
   if (release.type === 'season') {
-    const { title, total_episodes: total } = release.season;
+    const { total_episodes: total } = release.season;
+    const title = shortName(release.season.title, release.series.title);
     return total ? `${title} · ${total} ep` : title;
   }
-  const { title, total_minutes: total } = release.movie;
+  const { total_minutes: total } = release.movie;
+  const title = shortName(release.movie.title, release.series.title);
   return total ? `${title} · ${total} min` : title;
 }
 

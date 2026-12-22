@@ -1,8 +1,15 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type { RankTarget } from '../api/types';
+import { matches } from '../data/find';
+import { FindBox } from '../ui/FindBox';
 import { keyOf, Thumb } from '../ui/RankingList';
 import type { RankDrag } from '../ui/useRankDrag';
 import './shelf.css';
+
+/** A shelf this short is quicker to read than to search. */
+const FIND_FROM = 9;
+/** Cards drawn at once: a long shelf is for searching, not for scrolling to the end of. */
+const PAGE = 40;
 
 interface ShelfProps {
   items: RankTarget[];
@@ -36,6 +43,15 @@ export function Shelf({
   // A ranked row held over the shelf: letting go takes it off.
   const taking = Boolean(takesOff && drag.state && !drag.state.keyboard && drag.state.source.from === 'list');
   const over = taking && Boolean(drag.state?.overShelf);
+  const [query, setQuery] = useState('');
+  const [limit, setLimit] = useState(PAGE);
+  const searchable = items.length >= FIND_FROM;
+  const found =
+    searchable && query ? items.filter((t) => matches(query, t.title, t.subtitle)) : items;
+  // The card a "Place it" link points at is drawn however far down it sits.
+  const pointedIndex = pointedAt ? found.findIndex((t) => keyOf(t) === pointedAt) : -1;
+  const visible = found.slice(0, Math.max(limit, pointedIndex + 1));
+  const waiting = found.length - visible.length;
   return (
     <section
       className={`shelf${taking ? ' is-taking' : ''}${over ? ' is-over' : ''}`}
@@ -43,7 +59,8 @@ export function Shelf({
       data-rank-shelf=""
     >
       <h2 id={headingId} className="shelf-title">
-        {title} <span className="num dim">{items.length}</span>
+        {title}{' '}
+        <span className="num dim">{found === items ? items.length : `${found.length} of ${items.length}`}</span>
       </h2>
       {/* Laid over the cards, so the shelf keeps its size and the ranking doesn't move mid-drag. */}
       {taking && (
@@ -52,8 +69,19 @@ export function Shelf({
       {items.length ? (
         <>
           <p className="shelf-hint dim">Drag one into the ranking.</p>
+          {searchable && (
+            <FindBox
+              label="Find one to rank"
+              value={query}
+              onChange={(next) => {
+                setQuery(next);
+                setLimit(PAGE);
+              }}
+            />
+          )}
+          {!found.length && <p className="empty">Nothing here matches “{query}”.</p>}
           <ul className="shelf-cards">
-            {items.map((target) => {
+            {visible.map((target) => {
               const key = keyOf(target);
               const lifted = drag.state?.key === key && !drag.state.keyboard;
               return (
@@ -80,6 +108,13 @@ export function Shelf({
                 </li>
               );
             })}
+            {waiting > 0 && (
+              <li className="shelf-more">
+                <button type="button" className="btn" onClick={() => setLimit(visible.length + PAGE)}>
+                  Show {Math.min(waiting, PAGE)} more
+                </button>
+              </li>
+            )}
           </ul>
         </>
       ) : (
