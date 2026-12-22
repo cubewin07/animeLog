@@ -1,9 +1,11 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from .views_undo import UndoView
+from .views_moments import GalleryView, MomentViewSet, SearchView, RankingViewSet, RankListViewSet, WatchSessionViewSet
+
 from .views import (
     ActivityListView,
-    BookViewSet,
     EpisodeNoteViewSet,
     FavoriteCharacterViewSet,
     FolderViewSet,
@@ -32,7 +34,10 @@ router.register(r"movies", MovieViewSet, basename="movie")
 router.register(r"episode-notes", EpisodeNoteViewSet, basename="episode-note")
 router.register(r"rewatches", RewatchViewSet, basename="rewatch")
 router.register(r"characters", FavoriteCharacterViewSet, basename="character")
-router.register(r"books", BookViewSet, basename="book")
+router.register(r"moments", MomentViewSet, basename="moment")
+router.register(r"sessions", WatchSessionViewSet, basename="watch-session")
+router.register(r"rankings", RankingViewSet, basename="ranking")
+router.register(r"rank-lists", RankListViewSet, basename="rank-list")
 
 urlpatterns = [
     path("activity/", ActivityListView.as_view(), name="activity-list"),
@@ -41,5 +46,8 @@ urlpatterns = [
     path("export/", JournalExportView.as_view(), name="journal-export"),
     path("import/mal/", MALImportView.as_view(), name="mal-import"),
     path("import/json/", JournalImportView.as_view(), name="journal-import"),
+    path("gallery/", GalleryView.as_view(), name="gallery"),
+    path("search/", SearchView.as_view(), name="search"),
+    path("undo/<uuid:token>/", UndoView.as_view(), name="undo"),
     path("", include(router.urls)),
 ]

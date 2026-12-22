@@ -1,0 +1,13 @@
+/* Characters wall, character page and the new-character dialog (README §3, DESIGN §5–6). */
+
+.character-add {
+  align-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.character-add .show-card-cover {
+  font: 700 var(--text-md) var(--font-ui);
+}

@@ -1,0 +1,202 @@
+/* Adding and editing shows, seasons and movies. */
+
+.title-field .label,
+.title-fields .label {
+  margin-top: var(--space-4);
+}
+
+.title-grid {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.title-grid.is-season {
+  grid-template-columns: minmax(0, 1fr) 110px;
+}
+
+.title-grid.is-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.title-grid .select {
+  width: 100%;
+}
+
+.title-source {
+  margin: 0;
+}
+
+.title-hint {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-md);
+}
+
+.title-skip {
+  margin-right: auto;
+}
+
+.title-lookup {
+  padding-left: 0;
+}
+
+.title-no-cover {
+  margin-top: var(--space-2);
+  padding-left: 0;
+}
+
+.title-find .dim {
+  margin-top: var(--space-4);
+}
+
+/* MyAnimeList search */
+
+.mal-row {
+  display: flex;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.mal-results {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mal-result {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+  text-align: left;
+}
+
+.mal-result:hover,
+.mal-result:focus-visible {
+  border-color: var(--ink);
+}
+
+.mal-cover {
+  display: block;
+  aspect-ratio: var(--ratio-cover);
+  border-radius: var(--radius-sm);
+}
+
+.mal-cover.hold {
+  padding: 0;
+}
+
+.mal-text {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mal-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mal-use {
+  color: var(--blue);
+  font-weight: 700;
+}
+
+/* Genre chips */
+
+.genre-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.genre-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 2px 10px;
+  border: 1px solid var(--rule-2);
+  border-radius: 999px;
+  font-size: var(--text-md);
+}
+
+.genre-chips button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-2);
+}
+
+.genre-chips button:hover {
+  color: var(--red);
+}
+
+.genre-chips svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Seasons and movies on the show page */
+
+.releases {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.release-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.release-row b {
+  display: block;
+}
+
+.release-score {
+  min-width: 3ch;
+  text-align: right;
+}
+
+@media (max-width: 600px) {
+  .title-grid.is-three {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .mal-result {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+
+  .mal-use {
+    display: none;
+  }
+}
+
+.release-row > span:first-child {
+  min-width: 0;
+}
+
+.release-adds {
+  margin-top: var(--space-4);
+}

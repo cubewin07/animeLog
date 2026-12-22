@@ -10,8 +10,6 @@ from animeLog.models import (
     AnimeSeason,
     AnimeSeries,
     AnimeStatus,
-    Book,
-    BookStatus,
     EpisodeNote,
     FavoriteCharacter,
     Rewatch,
@@ -24,10 +22,8 @@ def get_stats_resource() -> str:
     stats = {
         "active_watching_seasons": AnimeSeason.objects.filter(status=AnimeStatus.WATCHING).count(),
         "active_watching_movies": AnimeMovie.objects.filter(status=AnimeStatus.WATCHING).count(),
-        "active_reading_books": Book.objects.filter(status=BookStatus.READING).count(),
         "completed_seasons": AnimeSeason.objects.filter(status=AnimeStatus.COMPLETED).count(),
         "completed_movies": AnimeMovie.objects.filter(status=AnimeStatus.COMPLETED).count(),
-        "completed_books": Book.objects.filter(status=BookStatus.COMPLETED).count(),
         "total_series": AnimeSeries.objects.count(),
         "total_rewatches": Rewatch.objects.count(),
         "total_favorite_characters": FavoriteCharacter.objects.count(),
@@ -37,7 +33,7 @@ def get_stats_resource() -> str:
 
 @sync_to_async
 def get_active_resource() -> str:
-    """Return JSON string of all currently watching anime and reading books."""
+    """Return JSON string of all currently watching anime."""
     active_seasons = [
         {
             "id": s.id,
@@ -58,26 +54,15 @@ def get_active_resource() -> str:
         }
         for m in AnimeMovie.objects.filter(status=AnimeStatus.WATCHING).select_related("series")
     ]
-    active_books = [
-        {
-            "id": b.id,
-            "title": b.title,
-            "author": b.author,
-            "progress": b.progress,
-            "total_pages": b.total_pages,
-        }
-        for b in Book.objects.filter(status=BookStatus.READING)
-    ]
     return json.dumps({
         "watching_seasons": active_seasons,
         "watching_movies": active_movies,
-        "reading_books": active_books,
     }, indent=2)
 
 
 @sync_to_async
 def get_lessons_resource() -> str:
-    """Return JSON string of all lessons and reflections logged across anime and books."""
+    """Return JSON string of all lessons and reflections logged across anime."""
     seasons = [
         {"source": f"{s.series.title} - {s.title}", "rating": s.rating, "lesson": s.notes}
         for s in AnimeSeason.objects.exclude(notes__isnull=True).exclude(notes="").select_related("series")
@@ -85,10 +70,6 @@ def get_lessons_resource() -> str:
     movies = [
         {"source": f"{m.series.title} - {m.title} (Movie)", "rating": m.rating, "lesson": m.notes}
         for m in AnimeMovie.objects.exclude(notes__isnull=True).exclude(notes="").select_related("series")
-    ]
-    books = [
-        {"source": f"Book: {b.title}", "rating": b.rating, "lesson": b.notes}
-        for b in Book.objects.exclude(notes__isnull=True).exclude(notes="")
     ]
     characters = [
         {"source": f"Character: {c.name} ({c.series.title})", "why_lesson": c.why}
@@ -101,7 +82,6 @@ def get_lessons_resource() -> str:
     return json.dumps({
         "anime_seasons": seasons,
         "anime_movies": movies,
-        "books": books,
         "characters": characters,
         "rewatches": rewatches,
     }, indent=2)
@@ -118,11 +98,9 @@ def get_taste_resource() -> str:
     top_genres = list(
         Genre.objects.annotate(
             anime_count=Count("anime_series", distinct=True),
-            book_count=Count("books", distinct=True),
         )
-        .annotate(total_usage=F("anime_count") + F("book_count"))
-        .order_by("-total_usage")[:8]
-        .values("name", "anime_count", "book_count")
+        .order_by("-anime_count")[:8]
+        .values("name", "anime_count")
     )
     top_studios = list(
         Studio.objects.annotate(
@@ -134,14 +112,12 @@ def get_taste_resource() -> str:
         .values("name", "season_count", "movie_count")
     )
     avg_season_rating = AnimeSeason.objects.filter(rating__isnull=False).aggregate(Avg("rating"))["rating__avg"]
-    avg_book_rating = Book.objects.filter(rating__isnull=False).aggregate(Avg("rating"))["rating__avg"]
 
     data = {
         "top_genres": top_genres,
         "top_studios": top_studios,
         "average_season_rating": round(avg_season_rating, 2) if avg_season_rating else None,
-        "average_book_rating": round(avg_book_rating, 2) if avg_book_rating else None,
-        "total_titles": AnimeSeries.objects.count() + Book.objects.count(),
+        "total_titles": AnimeSeries.objects.count(),
         "total_rewatches": Rewatch.objects.count(),
         "total_characters": FavoriteCharacter.objects.count(),
     }
@@ -156,7 +132,6 @@ def get_markdown_resource() -> str:
     series_qs = AnimeSeries.objects.prefetch_related(
         "genres", "seasons__studios", "seasons__episode_notes", "movies__studios", "favorite_characters", "rewatches"
     ).all().order_by("-created_at")
-    books_qs = Book.objects.prefetch_related("genres").all().order_by("-created_at")
 
     lines = [
         "---",
@@ -175,11 +150,5 @@ def get_markdown_resource() -> str:
             lines.append(f"- **Season {sea.season_number}:** {sea.title} ({sea.status}{score})")
             if sea.notes:
                 lines.append(f"  > {sea.notes}")
-    lines.append("\n## Books")
-    for b in books_qs:
-        score = f" · {b.rating}/10" if b.rating else ""
-        lines.append(f"- **{b.title}** by {b.author or 'Unknown'} ({b.status}{score})")
-        if b.notes:
-            lines.append(f"  > {b.notes}")
 
     return "\n".join(lines)

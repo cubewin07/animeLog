@@ -11,14 +11,14 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .views_undo import UndoableDestroyMixin
+
 from .models import (
     ActivityEvent,
     AnimeMovie,
     AnimeSeason,
     AnimeSeries,
     AnimeStatus,
-    Book,
-    BookStatus,
     EpisodeNote,
     FavoriteCharacter,
     Folder,
@@ -32,7 +32,6 @@ from .serializers import (
     AnimeMovieSerializer,
     AnimeSeasonSerializer,
     AnimeSeriesSerializer,
-    BookSerializer,
     EpisodeNoteSerializer,
     FavoriteCharacterSerializer,
     FolderSerializer,
@@ -43,12 +42,13 @@ from .serializers import (
     StudioSerializer,
 )
 from .services.activity import (
-    record_book_activity,
     record_character_activity,
     record_episode_note_activity,
     record_release_activity,
     record_rewatch_activity,
 )
+from .services.progress import ProgressError, apply_progress_delta
+from .views_moments import CharacterPageActions, SeriesGalleryActions
 
 
 def _update_release_progress(
@@ -75,62 +75,21 @@ def _update_release_progress(
 
     with transaction.atomic():
         release = get_object_or_404(model.objects.select_for_update(), pk=pk)
-        current_progress = getattr(release, progress_field)
-        prev_status = release.status
-        total = getattr(release, total_field)
-        new_progress = current_progress + delta
-
-        if new_progress < 0:
-            return Response(
-                {response_field: "Progress cannot be negative."},
-                status=status.HTTP_400_BAD_REQUEST,
+        try:
+            apply_progress_delta(
+                release,
+                delta,
+                progress_field=progress_field,
+                total_field=total_field,
+                response_field=response_field,
+                total_label=total_label,
+                planned_status=planned_status,
+                active_status=active_status,
+                completed_status=completed_status,
+                record_activity_fn=record_activity_fn,
             )
-
-        if total is not None and new_progress > total:
-            return Response(
-                {
-                    response_field: (
-                        f"Progress ({new_progress}) cannot exceed {total_label} ({total})."
-                    )
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        setattr(release, progress_field, new_progress)
-        changed_fields = [progress_field]
-
-        if release.status == planned_status and new_progress > 0:
-            release.status = active_status
-            changed_fields.append("status")
-
-        if total is not None and new_progress >= total and release.status == active_status:
-            release.status = completed_status
-            changed_fields.append("status")
-            if not release.finish_date:
-                release.finish_date = date.today()
-                changed_fields.append("finish_date")
-
-        # Stepping back from completion reopens the entry, which is what makes Undo work.
-        # A finish date set today came from reaching the end just now; an older one is history.
-        elif (
-            delta < 0
-            and release.status == completed_status
-            and (total is None or new_progress < total)
-        ):
-            release.status = active_status
-            changed_fields.append("status")
-            if release.finish_date == date.today():
-                release.finish_date = None
-                changed_fields.append("finish_date")
-
-        release.save(update_fields=list(dict.fromkeys(changed_fields)))
-        record_activity_fn(
-            release,
-            prev_progress=current_progress,
-            prev_status=prev_status,
-            prev_notes=release.notes or "",
-            progress_delta=delta,
-        )
+        except ProgressError as exc:
+            return Response({exc.field: exc.message}, status=status.HTTP_400_BAD_REQUEST)
 
     return Response(viewset.get_serializer(release).data, status=status.HTTP_200_OK)
 
@@ -202,7 +161,7 @@ class StudioViewSet(viewsets.ModelViewSet):
     serializer_class = StudioSerializer
 
 
-class SeriesViewSet(viewsets.ModelViewSet):
+class SeriesViewSet(UndoableDestroyMixin, SeriesGalleryActions, viewsets.ModelViewSet):
     serializer_class = AnimeSeriesSerializer
 
     def get_queryset(self):
@@ -257,7 +216,7 @@ class SeriesViewSet(viewsets.ModelViewSet):
             record_release_activity(season, prev_progress=0, prev_status="", prev_notes="")
 
 
-class SeasonViewSet(viewsets.ModelViewSet):
+class SeasonViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
     serializer_class = AnimeSeasonSerializer
 
     def get_queryset(self):
@@ -322,7 +281,7 @@ class SeasonViewSet(viewsets.ModelViewSet):
         )
 
 
-class MovieViewSet(viewsets.ModelViewSet):
+class MovieViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
     serializer_class = AnimeMovieSerializer
 
     def get_queryset(self):
@@ -497,7 +456,7 @@ class RewatchViewSet(viewsets.ModelViewSet):
         record_rewatch_activity(rewatch)
 
 
-class FavoriteCharacterViewSet(viewsets.ModelViewSet):
+class FavoriteCharacterViewSet(UndoableDestroyMixin, CharacterPageActions, viewsets.ModelViewSet):
     serializer_class = FavoriteCharacterSerializer
 
     def get_queryset(self):
@@ -532,73 +491,6 @@ class FavoriteCharacterViewSet(viewsets.ModelViewSet):
         record_character_activity(character, created=False, prev_why=prev_why)
 
 
-class BookViewSet(viewsets.ModelViewSet):
-    serializer_class = BookSerializer
-
-    def get_queryset(self):
-        queryset = (
-            Book.objects.select_related("cover_image")
-            .prefetch_related("genres")
-            .all()
-            .order_by("-created_at")
-        )
-
-        status_param = self.request.query_params.get("status")
-        if status_param:
-            queryset = queryset.filter(status=status_param)
-
-        search_param = self.request.query_params.get("search")
-        if search_param:
-            queryset = queryset.filter(
-                Q(title__icontains=search_param)
-                | Q(author__icontains=search_param)
-                | Q(notes__icontains=search_param)
-            )
-
-        genre_param = self.request.query_params.get("genre")
-        if genre_param:
-            if genre_param.isdigit():
-                queryset = queryset.filter(genres__id=int(genre_param))
-            else:
-                queryset = queryset.filter(genres__name__iexact=genre_param)
-
-        return queryset.distinct()
-
-    def perform_create(self, serializer):
-        book = serializer.save()
-        record_book_activity(book, prev_progress=0, prev_status="", prev_notes="")
-
-    def perform_update(self, serializer):
-        instance = serializer.instance
-        prev_progress = instance.progress
-        prev_status = instance.status
-        prev_notes = instance.notes or ""
-        updated = serializer.save()
-        record_book_activity(
-            updated,
-            prev_progress=prev_progress,
-            prev_status=prev_status,
-            prev_notes=prev_notes,
-        )
-
-    @action(detail=True, methods=["patch"], url_path="progress")
-    def progress(self, request, pk=None):
-        return _update_release_progress(
-            self,
-            request,
-            pk,
-            model=Book,
-            progress_field="progress",
-            total_field="total_pages",
-            response_field="progress",
-            total_label="total pages",
-            planned_status=BookStatus.PLAN_TO_READ,
-            active_status=BookStatus.READING,
-            completed_status=BookStatus.COMPLETED,
-            record_activity_fn=record_book_activity,
-        )
-
-
 def _count_written_lessons(queryset, field_name="notes"):
     return (
         queryset.annotate(_notes_len=Length(Trim(field_name)))
@@ -617,7 +509,6 @@ class StatsView(APIView):
             AnimeSeason.objects.filter(status=AnimeStatus.WATCHING).count()
             + AnimeMovie.objects.filter(status=AnimeStatus.WATCHING).count()
         )
-        active_reading = Book.objects.filter(status=BookStatus.READING).count()
 
         completed_seasons = AnimeSeason.objects.filter(
             status=AnimeStatus.COMPLETED
@@ -625,27 +516,23 @@ class StatsView(APIView):
         completed_movies = AnimeMovie.objects.filter(
             status=AnimeStatus.COMPLETED
         ).count()
-        completed_books = Book.objects.filter(status=BookStatus.COMPLETED).count()
 
         season_lessons = _count_written_lessons(AnimeSeason.objects.all(), "notes")
         movie_lessons = _count_written_lessons(AnimeMovie.objects.all(), "notes")
         episode_lessons = _count_written_lessons(EpisodeNote.objects.all(), "note")
         rewatch_lessons = _count_written_lessons(Rewatch.objects.all(), "notes")
-        book_lessons = _count_written_lessons(Book.objects.all(), "notes")
 
         rewatches_count = Rewatch.objects.count()
         characters_count = FavoriteCharacter.objects.count()
 
         data = {
             "activeWatching": active_watching,
-            "activeReading": active_reading,
-            "totalCompleted": completed_seasons + completed_movies + completed_books,
+            "totalCompleted": completed_seasons + completed_movies,
             "totalLessons": (
                 season_lessons
                 + movie_lessons
                 + episode_lessons
                 + rewatch_lessons
-                + book_lessons
             ),
             "rewatchesCount": rewatches_count,
             "charactersCount": characters_count,
@@ -657,9 +544,9 @@ class StatsView(APIView):
 
 class MetadataLookupView(APIView):
     """
-    Unified metadata lookup against Jikan (MyAnimeList) and OpenLibrary.
+    Unified metadata lookup against Jikan (MyAnimeList).
     Query params:
-      - type: 'anime', 'character', or 'book'
+      - type: 'anime' or 'character'
       - q: Search string
     """
 
@@ -667,7 +554,6 @@ class MetadataLookupView(APIView):
         from .services.metadata_lookup import (
             ExternalServiceError,
             search_anime_metadata,
-            search_book_metadata,
             search_character_metadata,
         )
 
@@ -681,11 +567,9 @@ class MetadataLookupView(APIView):
                 results = search_anime_metadata(query)
             elif media_type == "character":
                 results = search_character_metadata(query)
-            elif media_type == "book":
-                results = search_book_metadata(query)
             else:
                 return Response(
-                    {"error": f"Invalid type '{media_type}'. Must be 'anime', 'character', or 'book'."},
+                    {"error": f"Invalid type '{media_type}'. Must be 'anime' or 'character'."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             return Response({"results": results}, status=status.HTTP_200_OK)
@@ -704,7 +588,7 @@ class JournalExportView(APIView):
     """
 
     def get(self, request):
-        from .services.export import generate_journal_markdown
+        from .services.export import generate_journal_json, generate_journal_markdown
 
         export_format = (
             request.query_params.get("export_format")
@@ -712,61 +596,14 @@ class JournalExportView(APIView):
             or request.query_params.get("style")
             or "json"
         ).lower().strip()
-        series_qs = (
-            AnimeSeries.objects.select_related("cover_image")
-            .prefetch_related(
-                "genres",
-                "seasons__studios",
-                "seasons__episode_notes",
-                "movies__studios",
-                "favorite_characters",
-                "rewatches",
-            )
-            .all()
-            .order_by("-created_at")
-        )
-        books_qs = (
-            Book.objects.select_related("cover_image")
-            .prefetch_related("genres")
-            .all()
-            .order_by("-created_at")
-        )
-        rewatches_qs = Rewatch.objects.all().order_by("-start_date", "-id")
-        characters_qs = (
-            FavoriteCharacter.objects.select_related("series")
-            .all()
-            .order_by("name")
-        )
 
         if export_format == "markdown":
-            markdown_text = generate_journal_markdown(
-                series_qs=series_qs,
-                books_qs=books_qs,
-                rewatches_qs=rewatches_qs,
-                characters_qs=characters_qs,
-            )
             return Response(
-                {"content": markdown_text, "format": "markdown"},
+                {"content": generate_journal_markdown(), "format": "markdown"},
                 status=status.HTTP_200_OK,
             )
 
-        # JSON format
-        series_data = AnimeSeriesSerializer(series_qs, many=True).data
-        books_data = BookSerializer(books_qs, many=True).data
-        rewatches_data = RewatchSerializer(rewatches_qs, many=True).data
-        characters_data = FavoriteCharacterSerializer(characters_qs, many=True).data
-
-        return Response(
-            {
-                "version": "1.0",
-                "exported_at": date.today().isoformat(),
-                "series": series_data,
-                "books": books_data,
-                "rewatches": rewatches_data,
-                "characters": characters_data,
-            },
-            status=status.HTTP_200_OK,
-        )
+        return Response(generate_journal_json(), status=status.HTTP_200_OK)
 
 
 class MALImportView(APIView):
@@ -812,7 +649,7 @@ class MALImportView(APIView):
 class JournalImportView(APIView):
     """
     Restore or merge journal entries from an AnimeLog JSON backup.
-    Body: JSON object with { series, books, rewatches, characters }
+    Body: JSON object with { series, rewatches, characters }
     """
 
     def post(self, request):

@@ -1,0 +1,160 @@
+/* Moment cards (DESIGN §6). Each kind has its own frame. */
+
+.moment-grid {
+  columns: 3 270px;
+  column-gap: 20px;
+}
+
+.moment-card {
+  display: block;
+  width: 100%;
+  margin: 0 0 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  break-inside: avoid;
+}
+
+.mc-frame {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius);
+  box-shadow: var(--shade);
+}
+
+.mc-image,
+.mc-hold,
+.mc-noimage {
+  position: absolute;
+  inset: 0;
+}
+
+.mc-hold {
+  border-radius: var(--radius);
+}
+
+.mc-noimage {
+  background: var(--frame);
+}
+
+.mc-chip {
+  position: absolute;
+  top: var(--space-2);
+  padding: 1px 7px;
+  border-radius: var(--radius-sm);
+  background: var(--scrim-soft);
+  color: var(--on-image);
+  font-size: var(--text-xs);
+}
+
+.mc-chip.is-time {
+  left: var(--space-2);
+}
+
+.mc-chip.is-more {
+  right: var(--space-2);
+}
+
+.mc-caption {
+  display: block;
+  padding: 10px 2px 0;
+}
+
+.mc-text {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+
+.mc-caption small {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+/* Scene: blue top edge. */
+.moment-card.is-scene .mc-frame {
+  border-top: 3px solid var(--blue);
+}
+
+/* Line: the words burned in like a subtitle; centred when there's no picture. */
+.moment-card.is-line .mc-frame {
+  background: var(--frame);
+}
+
+.mc-subtitle {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: 9%;
+  color: var(--on-image);
+  font: 700 clamp(15px, 1.7vw, 19px) / 1.35 var(--font-ui);
+  text-align: center;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  text-wrap: balance;
+  -webkit-text-stroke: 4px var(--subtitle-stroke);
+  paint-order: stroke fill;
+  letter-spacing: 0.01em;
+}
+
+.mc-frame.no-image .mc-subtitle {
+  bottom: 50%;
+  transform: translateY(50%);
+  /* No picture behind it: plain white on --frame, no outline or shadow needed. */
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+}
+
+/* Character moment: portrait, ochre inner outline, nameplate. */
+.moment-card.is-character .mc-frame {
+  outline: 3px solid var(--ochre);
+  outline-offset: -3px;
+}
+
+.mc-nameplate {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 44px 14px 12px;
+  background: linear-gradient(to top, var(--scrim), transparent);
+  color: var(--on-image);
+}
+
+.mc-nameplate b {
+  display: block;
+  font: 800 26px / 1.1 var(--font-display);
+}
+
+.mc-nameplate b::before {
+  content: '';
+  display: block;
+  width: 28px;
+  height: 3px;
+  margin-bottom: var(--space-2);
+  background: var(--ochre);
+}
+
+.mc-nameplate span {
+  font-size: var(--text-xs);
+  opacity: 0.85;
+}
+
+.mc-frame.no-image .mc-hold {
+  place-items: start center;
+  padding-top: 30%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .moment-card {
+    transition: transform var(--base) var(--ease);
+  }
+
+  .moment-card:hover {
+    transform: translateY(-2px);
+  }
+}

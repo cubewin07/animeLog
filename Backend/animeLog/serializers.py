@@ -9,8 +9,6 @@ from .models import (
     AnimeSeason,
     AnimeSeries,
     AnimeStatus,
-    Book,
-    BookStatus,
     EpisodeNote,
     FavoriteCharacter,
     Folder,
@@ -680,49 +678,8 @@ class AnimeSeriesSerializer(serializers.ModelSerializer):
         return data
 
 
-class BookSerializer(serializers.ModelSerializer):
-    cover_image = WritableNestedForeignKey(
-        queryset=Image.objects.all(),
-        required=False,
-        allow_null=True,
-    )
-    genres = WritableNestedManyToManyField(
-        queryset=Genre.objects.all(),
-        many=True,
-        required=False,
-    )
-
-    class Meta:
-        model = Book
-        fields = [
-            "id",
-            "title",
-            "author",
-            "cover_image",
-            "status",
-            "rating",
-            "progress",
-            "total_pages",
-            "start_date",
-            "finish_date",
-            "notes",
-            "created_at",
-            "genres",
-        ]
-        read_only_fields = ["id", "created_at"]
-
-    def to_representation(self, instance):
-        data = super().to_representation(instance)
-        img_url = instance.cover_image.url if instance.cover_image and instance.cover_image.file else None
-        data["cover_image_url"] = img_url
-        data["image_url"] = img_url
-        data["genres"] = GenreSerializer(instance.genres.all(), many=True).data
-        return data
-
-
 class JournalStatsSerializer(serializers.Serializer):
     activeWatching = serializers.IntegerField()
-    activeReading = serializers.IntegerField()
     totalCompleted = serializers.IntegerField()
     totalLessons = serializers.IntegerField()
     rewatchesCount = serializers.IntegerField()

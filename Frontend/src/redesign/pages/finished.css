@@ -1,0 +1,32 @@
+/* "You finished …" (README §4). */
+
+.finished h2 label {
+  font: inherit;
+}
+
+.finished-lesson {
+  max-width: 60ch;
+  font: 600 var(--text-quote) / var(--leading) var(--font-display);
+}
+
+.checks {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--target);
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--ink);
+}
+
+.finished-done {
+  margin-top: var(--space-7);
+}

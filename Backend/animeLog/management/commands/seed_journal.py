@@ -6,8 +6,6 @@ from animeLog.models import (
     AnimeSeason,
     AnimeSeries,
     AnimeStatus,
-    Book,
-    BookStatus,
     EpisodeNote,
     FavoriteCharacter,
     Genre,
@@ -17,7 +15,7 @@ from animeLog.models import (
 
 
 class Command(BaseCommand):
-    help = "Seeds initial genres, studios, anime series/seasons/movies, books, rewatches, and characters idempotently."
+    help = "Seeds initial genres, studios, anime series/seasons/movies, rewatches, and characters idempotently."
 
     def handle(self, *args, **options):
         self.stdout.write("Seeding AnimeLog journal data...")
@@ -377,77 +375,6 @@ class Command(BaseCommand):
                 "why": "Brilliant intellect combined with genuine emotional vulnerability and selflessness."
             },
         )
-
-        # 4. Books
-        dune, _ = Book.objects.get_or_create(
-            title="Dune",
-            defaults={
-                "author": "Frank Herbert",
-                "status": BookStatus.COMPLETED,
-                "rating": 9,
-                "progress": 688,
-                "total_pages": 688,
-                "start_date": date(2025, 6, 1),
-                "finish_date": date(2025, 7, 15),
-                "notes": (
-                    "A masterclass warning against messianic leaders. Charisma combined with ecological "
-                    "and religious dogmatism creates uncontrollable momentum that sweeps even well-intentioned "
-                    "heroes into tragedy."
-                ),
-            },
-        )
-        dune.genres.set([genres["Sci-Fi"], genres["Philosophy"]])
-
-        habits, _ = Book.objects.get_or_create(
-            title="Atomic Habits",
-            defaults={
-                "author": "James Clear",
-                "status": BookStatus.COMPLETED,
-                "rating": 8,
-                "progress": 320,
-                "total_pages": 320,
-                "start_date": date(2025, 8, 1),
-                "finish_date": date(2025, 8, 14),
-                "notes": (
-                    "You do not rise to the level of your goals; you fall to the level of your systems. "
-                    "Small 1% compounding daily adjustments beat sporadic bursts of willpower every single time."
-                ),
-            },
-        )
-        habits.genres.set([genres["Psychological"], genres["Philosophy"]])
-
-        klara, _ = Book.objects.get_or_create(
-            title="Klara and the Sun",
-            defaults={
-                "author": "Kazuo Ishiguro",
-                "status": BookStatus.READING,
-                "rating": 9,
-                "progress": 185,
-                "total_pages": 303,
-                "start_date": date(2026, 8, 10),
-                "finish_date": None,
-                "notes": (
-                    "Exploration of loneliness, sacrifice, and the unique human essence from an artificial "
-                    "friend's observant and gentle viewpoint. Is the human heart something that can truly be replicated?"
-                ),
-            },
-        )
-        klara.genres.set([genres["Sci-Fi"], genres["Drama"], genres["Philosophy"]])
-
-        meditations, _ = Book.objects.get_or_create(
-            title="Meditations",
-            defaults={
-                "author": "Marcus Aurelius",
-                "status": BookStatus.PLAN_TO_READ,
-                "rating": None,
-                "progress": 0,
-                "total_pages": 254,
-                "start_date": None,
-                "finish_date": None,
-                "notes": "Personal journal of Roman Emperor on stoicism, duty, and maintaining mental equilibrium in turmoil.",
-            },
-        )
-        meditations.genres.set([genres["Philosophy"]])
 
         self.stdout.write(
             self.style.SUCCESS("Successfully seeded AnimeLog journal data!")

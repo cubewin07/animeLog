@@ -1,0 +1,189 @@
+import { useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { paths } from '../../api/endpoints';
+import type { Character, Moment, Ranking, Series } from '../../api/types';
+import { useApi } from '../../data/useApi';
+import { RankingBoard } from '../../rankings/RankingBoard';
+import { Async } from '../../ui/states';
+import { NewCharacterDialog } from './NewCharacterDialog';
+import '../library.css';
+import './characters.css';
+import { SLOT, sized, useLazyBackground } from '../../ui/images';
+
+type Sort = 'rank' | 'most' | 'az';
+
+export interface CharacterCounts {
+  moments: number;
+  lines: number;
+}
+
+/** Moments and lines per character, from every moment you saved. */
+export function countsByCharacter(moments: Moment[] | undefined) {
+  const counts = new Map<number, CharacterCounts>();
+  for (const moment of moments ?? []) {
+    for (const person of moment.characters) {
+      const entry = counts.get(person.id) ?? { moments: 0, lines: 0 };
+      if (moment.kind === 'LINE') entry.lines += 1;
+      else entry.moments += 1;
+      counts.set(person.id, entry);
+    }
+  }
+  return counts;
+}
+
+function plural(n: number, word: string) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+export function CharacterCard({ person, counts }: { person: Character; counts: CharacterCounts }) {
+  const [ref, style] = useLazyBackground<HTMLSpanElement>(sized(person.image_url, SLOT.wall));
+  return (
+    <Link className="show-card is-portrait" to={`/character/${person.id}`}>
+      <span
+        ref={ref}
+        className={`show-card-cover ${person.image_url ? 'im' : 'hold'}`}
+        style={style}
+        role="img"
+        aria-label={person.name}
+      >
+        {!person.image_url && <span aria-hidden="true">No portrait yet</span>}
+        <span className="show-card-more" aria-hidden="true">
+          {person.why && <span className="show-card-quote">{person.why}</span>}
+          <span>
+            {plural(counts.moments, 'moment')} · {plural(counts.lines, 'line')} ·{' '}
+            {plural(person.images.length, 'image')}
+          </span>
+        </span>
+      </span>
+      <b className="show-card-name">{person.name}</b>
+      <span className="show-card-line">{person.series_title}</span>
+    </Link>
+  );
+}
+
+function AllCharacters({ onAdd }: { onAdd: () => void }) {
+  const [params, setParams] = useSearchParams();
+  const people = useApi<Character[]>(paths.characters());
+  const shows = useApi<Series[]>(paths.series());
+  const ranking = useApi<Ranking>(paths.ranking('character'));
+  const moments = useApi<Moment[]>(paths.moments());
+  const show = Number(params.get('show')) || null;
+  const sort = (['most', 'az'].includes(params.get('sort') ?? '') ? params.get('sort') : 'rank') as Sort;
+  const counts = useMemo(() => countsByCharacter(moments.data), [moments.data]);
+  const ranks = useMemo(
+    () => new Map((ranking.data?.entries ?? []).map((e) => [e.target.id, e.rank] as const)),
+    [ranking.data]
+  );
+
+  const set = (key: string, value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  };
+  const none = { moments: 0, lines: 0 };
+
+  return (
+    <Async resource={people}>
+      {(list) => {
+        const visible = list.filter((p) => !show || p.series === show);
+        const total = (p: Character) => (counts.get(p.id)?.moments ?? 0) + (counts.get(p.id)?.lines ?? 0);
+        visible.sort((a, b) => {
+          if (sort === 'az') return a.name.localeCompare(b.name);
+          if (sort === 'most') return total(b) - total(a) || a.name.localeCompare(b.name);
+          return (ranks.get(a.id) ?? Infinity) - (ranks.get(b.id) ?? Infinity) || a.name.localeCompare(b.name);
+        });
+        return (
+          <>
+            <div className="toolbar">
+              <div className="actions">
+                <label className="visually-hidden" htmlFor="characters-show">
+                  Show
+                </label>
+                <select
+                  id="characters-show"
+                  className="select"
+                  value={show ?? ''}
+                  onChange={(event) => set('show', event.target.value)}
+                >
+                  <option value="">All shows</option>
+                  {(shows.data ?? []).map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.title}
+                    </option>
+                  ))}
+                </select>
+                <label className="visually-hidden" htmlFor="characters-sort">
+                  Sort
+                </label>
+                <select
+                  id="characters-sort"
+                  className="select"
+                  value={sort}
+                  onChange={(event) => set('sort', event.target.value === 'rank' ? '' : event.target.value)}
+                >
+                  <option value="rank">Sort by my ranking</option>
+                  <option value="most">Sort by most moments</option>
+                  <option value="az">Sort A–Z</option>
+                </select>
+              </div>
+            </div>
+            <div className="wall">
+              {visible.map((person) => (
+                <CharacterCard key={person.id} person={person} counts={counts.get(person.id) ?? none} />
+              ))}
+              <button type="button" className="show-card is-portrait character-add" onClick={onAdd}>
+                <span className="show-card-cover hold">+ Add character</span>
+              </button>
+            </div>
+          </>
+        );
+      }}
+    </Async>
+  );
+}
+
+/** Characters: your ranking (default) or a wall of everyone, plus + Add character (README §3). */
+export function CharactersPage() {
+  const [params, setParams] = useSearchParams();
+  const view = params.get('view') === 'all' ? 'all' : 'rank';
+  const people = useApi<Character[]>(paths.characters());
+  const ranking = useApi<Ranking>(paths.ranking('character'));
+  const [adding, setAdding] = useState(false);
+  const why = useMemo(() => new Map((people.data ?? []).map((p) => [p.id, p.why] as const)), [people.data]);
+  const series = Number(params.get('series')) || Number(params.get('show')) || undefined;
+
+  const choose = (next: 'rank' | 'all') => setParams(next === 'all' ? { view: 'all' } : {}, { replace: false });
+
+  return (
+    <main className="page">
+      <h1>Characters</h1>
+      <div className="toolbar">
+        <div className="segments" role="group" aria-label="View">
+          <button type="button" aria-pressed={view === 'rank'} onClick={() => choose('rank')}>
+            My ranking <span className="dim num">{ranking.data?.entries.length ?? ''}</span>
+          </button>
+          <button type="button" aria-pressed={view === 'all'} onClick={() => choose('all')}>
+            All characters <span className="dim num">{people.data?.length ?? ''}</span>
+          </button>
+        </div>
+        <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
+          + Add character
+        </button>
+      </div>
+      {view === 'rank' ? (
+        <RankingBoard
+          kind="character"
+          bySeries
+          detail={(target) => {
+            const text = why.get(target.id);
+            return text ? <span className="rank-why">{text}</span> : null;
+          }}
+        />
+      ) : (
+        <AllCharacters onAdd={() => setAdding(true)} />
+      )}
+      {adding && <NewCharacterDialog series={series} onClose={() => setAdding(false)} />}
+    </main>
+  );
+}

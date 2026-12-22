@@ -3,7 +3,10 @@ Import service for AnimeLog personal journal.
 
 Supports:
 1. Direct MyAnimeList profile import via Jikan v4 user animelist API.
-2. JSON backup restoration (series, books, rewatches, characters).
+2. JSON backup restoration: shows with their seasons, movies, genres and
+   episode notes, characters, rewatches, and (services/backup.py) moments,
+   rankings, lists and watch sessions. Books in older backups are skipped and
+   counted, since AnimeLog no longer keeps books (D5).
 """
 
 import logging
@@ -17,12 +20,13 @@ from animeLog.models import (
     AnimeSeries,
     AnimeSeason,
     AnimeStatus,
-    Book,
-    BookStatus,
+    EpisodeNote,
     FavoriteCharacter,
     Genre,
     Rewatch,
+    Studio,
 )
+from . import backup
 from .metadata_lookup import USER_AGENT, REQUEST_TIMEOUT, ExternalServiceError
 
 logger = logging.getLogger(__name__)
@@ -211,6 +215,14 @@ def _resolve_rewatch_target(item: dict[str, Any]) -> Any:
     return series_obj
 
 
+def _add_studios(release: Any, names: Any) -> None:
+    for studio in names if isinstance(names, list) else []:
+        name = studio.get("name") if isinstance(studio, dict) else studio
+        if isinstance(name, str) and name.strip():
+            existing = Studio.objects.filter(name__iexact=name.strip()).first()
+            release.studios.add(existing or Studio.objects.create(name=name.strip()[:100]))
+
+
 def _same_rewatch(target: Any, fields: dict[str, Any], taken: set[int]) -> Optional[Rewatch]:
     """The rewatch already here that this backup entry describes, so restoring twice adds nothing."""
     same = target.rewatches.filter(
@@ -227,11 +239,13 @@ def import_journal_json(data: dict[str, Any]) -> dict[str, Any]:
     Restore journal entries from an AnimeLog JSON backup or external export.
     """
     series_list = data.get("series", [])
-    books_list = data.get("books", [])
     characters_list = data.get("characters", [])
     rewatches_list = data.get("rewatches", [])
 
-    imported = {"series": 0, "books": 0, "characters": 0, "rewatches": 0}
+    imported = {"series": 0, "characters": 0, "rewatches": 0, "episode_notes": 0}
+    books_list = data.get("books") or []
+    if isinstance(books_list, list) and books_list:
+        imported["skipped_books"] = len(books_list)
 
     with transaction.atomic():
         # 1. Series, Seasons & Movies
@@ -248,10 +262,16 @@ def import_journal_json(data: dict[str, Any]) -> dict[str, Any]:
             )
             if s_created:
                 imported["series"] += 1
+                backup.restore_created_at(series, s.get("created_at"))
+            for genre in s.get("genres") or []:
+                name = genre.get("name") if isinstance(genre, dict) else genre
+                if isinstance(name, str) and name.strip():
+                    genre_obj = Genre.objects.filter(name__iexact=name.strip()).first()
+                    series.genres.add(genre_obj or Genre.objects.create(name=name.strip()[:50]))
 
             for sea in s.get("seasons", []):
                 season_num = sea.get("season_number", 1)
-                season, _ = AnimeSeason.objects.get_or_create(
+                season, season_created = AnimeSeason.objects.get_or_create(
                     series=series,
                     season_number=season_num,
                     defaults={
@@ -261,14 +281,35 @@ def import_journal_json(data: dict[str, Any]) -> dict[str, Any]:
                         "notes": sea.get("notes") or "",
                         "progress": sea.get("progress") or 0,
                         "total_episodes": sea.get("total_episodes"),
+                        "start_date": sea.get("start_date"),
+                        "finish_date": sea.get("finish_date"),
                     },
                 )
+                if season_created:
+                    backup.restore_created_at(season, sea.get("created_at"))
+                    _add_studios(season, sea.get("studios"))
+                for note in sea.get("episode_notes") or []:
+                    number = note.get("episode_number") if isinstance(note, dict) else None
+                    if not isinstance(number, int) or number < 1 or not (note.get("note") or "").strip():
+                        continue
+                    saved_note, note_created = EpisodeNote.objects.get_or_create(
+                        season=season,
+                        episode_number=number,
+                        defaults={
+                            "episode_title": note.get("episode_title"),
+                            "note": note["note"],
+                            "rating": note["rating"] if note.get("rating") in range(1, 11) else None,
+                        },
+                    )
+                    if note_created:
+                        imported["episode_notes"] += 1
+                        backup.restore_created_at(saved_note, note.get("created_at"))
 
             for mov in s.get("movies", []):
                 m_title = mov.get("title")
                 if not m_title:
                     continue
-                AnimeMovie.objects.get_or_create(
+                movie, movie_created = AnimeMovie.objects.get_or_create(
                     series=series,
                     title=m_title,
                     defaults={
@@ -277,29 +318,15 @@ def import_journal_json(data: dict[str, Any]) -> dict[str, Any]:
                         "notes": mov.get("notes") or "",
                         "progress_minutes": mov.get("progress_minutes") or 0,
                         "total_minutes": mov.get("total_minutes"),
+                        "start_date": mov.get("start_date"),
+                        "finish_date": mov.get("finish_date"),
                     },
                 )
+                if movie_created:
+                    backup.restore_created_at(movie, mov.get("created_at"))
+                    _add_studios(movie, mov.get("studios"))
 
-        # 2. Books
-        for b in books_list:
-            b_title = b.get("title")
-            if not b_title:
-                continue
-            book, b_created = Book.objects.get_or_create(
-                title=b_title,
-                defaults={
-                    "author": b.get("author"),
-                    "status": b.get("status") or BookStatus.READING,
-                    "rating": b.get("rating"),
-                    "notes": b.get("notes") or "",
-                    "progress": b.get("progress") or 0,
-                    "total_pages": b.get("total_pages"),
-                },
-            )
-            if b_created:
-                imported["books"] += 1
-
-        # 3. Characters
+        # 2. Characters
         for c in characters_list:
             c_name = c.get("name")
             if not c_name:
@@ -324,7 +351,7 @@ def import_journal_json(data: dict[str, Any]) -> dict[str, Any]:
                 if c_created:
                     imported["characters"] += 1
 
-        # 4. Rewatches
+        # 3. Rewatches
         taken: set[int] = set()
         for r in rewatches_list:
             target_obj = _resolve_rewatch_target(r)
@@ -346,5 +373,8 @@ def import_journal_json(data: dict[str, Any]) -> dict[str, Any]:
                 )
                 taken.add(created.id)
                 imported["rewatches"] += 1
+
+        # 4. Moments, rankings, lists and watch sessions
+        backup.import_data(data, imported)
 
     return {"success": True, "imported": imported}

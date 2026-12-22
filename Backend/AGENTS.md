@@ -20,21 +20,32 @@ Admin: http://127.0.0.1:8000/admin/
 ## Current state
 
 Shipped:
-- Domain models (`AnimeSeries`, `AnimeSeason`, `AnimeMovie`, `EpisodeNote`, `Book`, `Rewatch`, `FavoriteCharacter`, `Genre`, `Studio`, `Folder`, `Image`, `ActivityEvent`).
-- DRF ViewSets & REST API under `/api/` (series, seasons, movies, books — including atomic `/seasons/{id}/progress/`, `/movies/{id}/progress/`, and `/api/books/{id}/progress/` — rewatches, characters, episode-notes, images, folders, activity, stats, lookup, export, import).
-- Streamable HTTP MCP Server (`Backend/animeLog/mcp/`) with 24 tools, 5 resources, 5 prompts.
+- Domain models (`AnimeSeries`, `AnimeSeason`, `AnimeMovie`, `EpisodeNote`, `Rewatch`, `FavoriteCharacter`, `Genre`, `Studio`, `Folder`, `Image`, `ActivityEvent`).
+- Moments redesign, Stage 7: deletes are undoable for an hour. `services/undo.py` keeps every row a delete removes (cascades, m2m links) and every foreign key it nulls in a `DeletedBatch` (migration 0015); `POST /api/undo/{token}/` puts them back with their old ids. DELETE on shows, seasons, movies, characters, moments and lists answers 200 `{"undo": token}` (`views_undo.UndoableDestroyMixin`); removing from a ranking or a list adds `undo` to its response. Use `delete_with_undo` for any new delete the app offers. It refuses to delete `Image`s (their files would go).
+- Moments redesign, Stage 7: the JSON backup (version 2.0) also holds moments, rankings, lists and finished watch sessions, by name rather than id (`services/backup.py`), and import now restores episode notes, genres and dates too.
+- End-to-end tests: `config.e2e_settings` (throwaway database and files in `Backend/.e2e`, dummy keys), `python -m config.e2e_reset`, and `POST /api/e2e/reset/` (routed only in `config.e2e_urls`). Run them from `Frontend/` with `npm run e2e`.
+- Moments redesign, Stage 6: books removed after a JSON backup (migration 0014, D5). Old JSON backups still import; their books are skipped and counted (`skipped_books`).
+- Moments redesign, Stages 2–3: `Moment` + `MomentImage`, `AnimeSeries.gallery_images`, `WatchSession`, `RankEntry` / `RankList` / `RankListItem`, and their API: `/api/moments/`, `/api/sessions/`, `/api/rankings/`, `/api/rank-lists/`, `/api/gallery/`, `/api/search/`, plus gallery and character-page actions on `/api/series/` and `/api/characters/`. Views live in `animeLog/views_moments.py`, serializers in `animeLog/serializers_moments.py`, rules in `animeLog/services/` (`moments`, `sessions`, `rankings`, `progress`, `gallery`, `search`, `images`). Full list: `docs/plans/moments-redesign/README.md` §7.
+- DRF ViewSets & REST API under `/api/` (series, seasons, movies — including atomic `/seasons/{id}/progress/` and `/movies/{id}/progress/` — rewatches, characters, episode-notes, images, folders, activity, stats, lookup, export, import).
+- Streamable HTTP MCP Server (`Backend/animeLog/mcp/`, v1.2.0) with 39 tools (14 for moments, sessions, rankings and rank lists in `moment_tools.py`, plus undoable deletes, `undo_delete`, and `export_journal_backup` in `tools.py`), 5 resources, 5 prompts.
 - Cloudinary media integration & local image fallback.
-- Full automated test suite (72 passing tests under `python manage.py test animeLog`).
+- Full automated test suite (206 passing tests under `python manage.py test animeLog`). Redesign tests live in `test_moments*.py`, `test_sessions*.py`, `test_rankings*.py`, `test_gallery_api.py`, `test_search_api.py`, `test_mcp_moments.py`, `test_undo.py` and `test_backup.py`.
 
 ## Domain rules
 
 `animeLog/models.py` is the schema. Match it.
 
-- `notes` on `Anime`/`Book`/`Rewatch` and `why` on `FavoriteCharacter` are the journal. Do not drop or hide them on the API.
-- `Genre` is shared (`related_name="anime"` / `"books"`). `Studio` is anime-only.
+- `notes` on `Anime`/`Rewatch` and `why` on `FavoriteCharacter` are the journal. Do not drop or hide them on the API.
+- `Genre` and `Studio` are anime tags.
 - Status enums stay as `TextChoices` with the current values (`WATCHING`, `PLAN_TO_WATCH`, …).
 - Nested writes: creating an anime may include genres, studios, favorite characters. Rewatches are added after the anime exists.
 - Prefer `select_related` / `prefetch_related` on list endpoints (anime → genres, studios, characters, rewatches).
+- Rankings: never write `RankEntry.position` directly. Use `services.rankings` (`place`, `move_in_slice`, `place_in_slice`, `remove`). Genre, show and list views are slices of one all-time order per kind.
+- A moment's images are ordered by `MomentImage.position`; the lowest is shown on its card.
+- Only one `WatchSession` may be open (`finished_at` empty). The database enforces it. Start, pause and finish through `services.sessions`; finishing moves progress with `services.progress.apply_progress_delta`, the same rule as the progress endpoints.
+- New endpoints return images through `services.images.image_ref` / `thumb_url`, never raw file URLs in full size for lists.
+- A SQL CHECK passes when a column is NULL. Constraints that need a value must say `field__isnull=False` too.
+- Verify migrations against a copy of `db.sqlite3` (a scratch settings module pointing at the copy), never the real file.
 
 ## How to grow the API
 
@@ -53,7 +64,6 @@ Resources to expose (nouns, plural):
 /api/anime
 /api/anime/{id}/rewatches
 /api/anime/{id}/favorite-characters
-/api/books
 ```
 
 Follow the `rest-api-design` skill for methods and status codes. Do not use its `{ data: { type, attributes } }` envelope.
