@@ -253,7 +253,7 @@ class MomentAPITests(APITestCase):
 
         # Hard delete calls Cloudinary destroy.
         moment = Moment.objects.get(pk=created.data["id"])
-        with patch("cloudinary.uploader.destroy") as destroy_mock:
+        with patch("cloudinary.uploader.destroy") as destroy_mock, self.captureOnCommitCallbacks(execute=True):
             moment.delete()
         destroy_mock.assert_called_once()
         self.assertEqual(destroy_mock.call_args.args[0], "anime_log/clips/frieren-ep5")
@@ -273,7 +273,7 @@ class MomentAPITests(APITestCase):
             format="json",
             **write_auth,
         )
-        with patch("cloudinary.uploader.destroy") as destroy_mock:
+        with patch("cloudinary.uploader.destroy") as destroy_mock, self.captureOnCommitCallbacks(execute=True):
             del_res = self.client.delete(f"/api/moments/{created2.data['id']}/", **write_auth)
             self.assertEqual(del_res.status_code, status.HTTP_200_OK)
             destroy_mock.assert_not_called()
@@ -284,3 +284,38 @@ class MomentAPITests(APITestCase):
             undo._prune()
         destroy_mock.assert_called_once()
         self.assertEqual(destroy_mock.call_args.args[0], "anime_log/clips/undo-test")
+
+    def test_cloudinary_being_down_does_not_stop_a_delete(self):
+        old = Moment.objects.create(kind="SCENE", series=self.series, text="Old", clip_public_id="anime_log/clips/old")
+        new = Moment.objects.create(kind="SCENE", series=self.series, text="New")
+        token = undo.delete_with_undo([old], "Old")
+        DeletedBatch.objects.filter(token=token).update(created_at=timezone.now() - timedelta(hours=2))
+        with (
+            override_settings(CLOUDINARY_STORAGE={"CLOUD_NAME": "c", "API_KEY": "k", "API_SECRET": "s"}),
+            patch("cloudinary.uploader.destroy", side_effect=OSError("no network")) as destroy,
+            self.assertLogs("animeLog.services.clips", "WARNING"),
+            self.captureOnCommitCallbacks(execute=True) as after_commit,
+        ):
+            response = self.client.delete(f"/api/moments/{new.pk}/")
+            destroy.assert_not_called()  # not before the delete is saved
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(after_commit), 1)
+        self.assertFalse(Moment.objects.exists())
+
+    def test_the_same_moment_sent_twice_at_once_is_one_moment(self):
+        payload = {"kind": "scene", "series": self.series.pk, "text": "Once.", "client_id": "same-id"}
+        first = self.client.post("/api/moments/", payload, format="json")
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+        # The second request looked before the first had saved.
+        from .views_moments import MomentViewSet
+
+        look, looks = MomentViewSet._sent_before, []
+
+        def too_early(view, client_id):
+            looks.append(client_id)
+            return None if len(looks) == 1 else look(view, client_id)
+
+        with patch.object(MomentViewSet, "_sent_before", too_early):
+            second = self.client.post("/api/moments/", payload, format="json")
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertEqual(second.data["id"], first.data["id"])

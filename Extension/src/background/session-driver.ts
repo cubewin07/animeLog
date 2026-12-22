@@ -12,27 +12,63 @@ import { isUrlAllowed } from "./allowlist";
 import { ApiClient, ApiError } from "./api";
 import { type ExternalIdCacheStore, resolveDetectedShow } from "./resolve";
 
+/**
+ * What the server knows about a tab's session:
+ * - none: not started there yet (or gone); started as soon as it answers
+ * - blocked: another session is open, waiting for the person to decide
+ * - finished: already logged, so replaying the episode changes nothing
+ */
+export type ServerState = "none" | "running" | "paused" | "blocked" | "finished";
+
 export interface TabSessionState {
   tabId: number;
-  sessionId: number;
+  sessionId: number | null;
   resolved: ResolvedShow;
+  /** The episode on the page; null when the site doesn't say. */
   episodeNumber: number | null;
+  /** The episode the server started, which it picks itself when the page has none. */
+  startedEpisode?: number | null;
+  /** What the video is doing. `server` is brought in line with it. */
   status: "running" | "paused";
+  server: ServerState;
   clientId: string;
 }
 
+/** Chrome stops the service worker after about 30 idle seconds, so the tabs are kept outside it. */
+export interface TabSessionStore {
+  load(): Promise<TabSessionState[]>;
+  save(sessions: TabSessionState[]): Promise<void>;
+}
+
+const STORAGE_KEY = "tabSessions";
+
+export class ChromeTabSessionStore implements TabSessionStore {
+  async load(): Promise<TabSessionState[]> {
+    const data = await chrome.storage.session.get(STORAGE_KEY);
+    return (data[STORAGE_KEY] as TabSessionState[] | undefined) ?? [];
+  }
+  async save(sessions: TabSessionState[]): Promise<void> {
+    await chrome.storage.session.set({ [STORAGE_KEY]: sessions });
+  }
+}
+
+export type SessionApi = Pick<
+  ApiClient,
+  "lookupExternalId" | "startSession" | "pauseSession" | "resumeSession" | "finishSession" | "logSession"
+> &
+  Partial<Pick<ApiClient, "createExternalId" | "updateExternalId">>;
+
 export interface SessionDriverDeps {
   getSettings: () => Promise<ExtensionSettings>;
-  getApi: (settings: ExtensionSettings) => Pick<
-    ApiClient,
-    "lookupExternalId" | "startSession" | "pauseSession" | "resumeSession" | "finishSession"
-  > &
-    Partial<Pick<ApiClient, "createExternalId">>;
+  getApi: (settings: ExtensionSettings) => SessionApi;
   cache: ExternalIdCacheStore;
+  store?: TabSessionStore;
   onConflict?: (conflict: SessionConflict) => Promise<void> | void;
   onFinishPrompt?: (prompt: FinishPromptState) => Promise<void> | void;
+  /** This session is about to run: whatever was queued for it is out of date. */
+  onSessionRunning?: (sessionId: number) => Promise<void> | void;
   onQueueFallback?: (
-    kind: "session-start" | "session-pause" | "session-resume" | "session-finish",
+    kind: "session-pause" | "session-finish" | "session-log",
     payload: Record<string, unknown>,
   ) => Promise<void> | void;
   now?: () => Date;
@@ -47,11 +83,21 @@ export interface VideoEventInput {
   detected: DetectedShow | null;
 }
 
+/** Anything shorter is an ad or a trailer: its end is not the end of the episode. */
+const SHORTEST_EPISODE_SEC = 60;
+
+/** Worth trying again later: no connection, a sleeping server, or a token that needs fixing. */
+function canRetry(err: unknown): boolean {
+  return !(err instanceof ApiError) || err.status === 401 || err.status >= 500;
+}
+
 export class WatchSessionDriver {
   private readonly deps: SessionDriverDeps;
   private readonly pauseDebounceMs: number;
   private readonly tabSessions = new Map<number, TabSessionState>();
   private readonly pauseTimers = new Map<number, ReturnType<typeof setTimeout>>();
+  private loaded = false;
+  private queue: Promise<unknown> = Promise.resolve();
 
   constructor(deps: SessionDriverDeps) {
     this.deps = deps;
@@ -62,62 +108,107 @@ export class WatchSessionDriver {
     return this.tabSessions.get(tabId) ?? null;
   }
 
+  /** One thing at a time: a pause must not overtake the start it belongs to. */
+  private inTurn<T>(work: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(async () => {
+      if (!this.loaded) {
+        for (const session of (await this.deps.store?.load()) ?? []) this.tabSessions.set(session.tabId, session);
+        this.loaded = true;
+      }
+      try {
+        return await work();
+      } finally {
+        await this.deps.store?.save([...this.tabSessions.values()]);
+      }
+    });
+    this.queue = result.catch(() => {});
+    return result;
+  }
+
+  handleVideoEvent(input: VideoEventInput): Promise<void> {
+    return this.inTurn(() => this.videoEvent(input));
+  }
+
+  handleTabClosed(tabId: number): Promise<void> {
+    return this.inTurn(() => this.leaveTab(tabId));
+  }
+
+  handleTabUrlChanged(tabId: number, newUrl: string): Promise<void> {
+    return this.inTurn(async () => {
+      if (!this.tabSessions.has(tabId)) return;
+      const settings = await this.deps.getSettings();
+      if (!isUrlAllowed(newUrl, settings.allowlist)) await this.leaveTab(tabId);
+    });
+  }
+
+  /** Try again whatever the server hasn't heard yet. */
+  sync(): Promise<void> {
+    return this.inTurn(async () => {
+      for (const session of [...this.tabSessions.values()]) await this.reconcile(session);
+    });
+  }
+
+  /** The conflict is settled: start what is still playing. */
+  conflictResolved(): Promise<void> {
+    return this.inTurn(async () => {
+      for (const session of [...this.tabSessions.values()]) {
+        if (session.server !== "blocked") continue;
+        session.server = "none";
+        await this.reconcile(session);
+      }
+    });
+  }
+
+  /** Finished or discarded in the panel. The tab may be on another episode by now; that one stays. */
+  markFinished(sessionId: number): Promise<void> {
+    return this.inTurn(async () => {
+      for (const session of [...this.tabSessions.values()]) {
+        if (session.sessionId !== sessionId) continue;
+        this.clearPauseTimer(session.tabId);
+        this.tabSessions.delete(session.tabId);
+      }
+    });
+  }
+
+  private now(): Date {
+    return this.deps.now ? this.deps.now() : new Date();
+  }
+
   private clearPauseTimer(tabId: number): void {
-    const timer = this.pauseTimers.get(tabId);
-    if (timer !== undefined) {
-      clearTimeout(timer);
-      this.pauseTimers.delete(tabId);
-    }
+    clearTimeout(this.pauseTimers.get(tabId));
+    this.pauseTimers.delete(tabId);
   }
 
   private makeClientId(tabId: number, resolved: ResolvedShow, episode: number | null): string {
-    const today = (this.deps.now ? this.deps.now() : new Date()).toISOString().slice(0, 10);
+    const today = this.now().toISOString().slice(0, 10);
     const target = resolved.season ? `s${resolved.season}` : resolved.movie ? `m${resolved.movie}` : `sh${resolved.series}`;
     return `ext:${tabId}:${target}:e${episode ?? 0}:${today}`.slice(0, 64);
   }
 
-  private isSameEpisode(current: TabSessionState, resolved: ResolvedShow, episode: number | null): boolean {
-    return (
-      current.resolved.season === resolved.season &&
-      current.resolved.movie === resolved.movie &&
-      current.episodeNumber === episode
-    );
-  }
-
-  async handleVideoEvent(input: VideoEventInput): Promise<void> {
+  private async videoEvent(input: VideoEventInput): Promise<void> {
     const settings = await this.deps.getSettings();
     if (settings.sessionTracking === "off") return;
     if (!isUrlAllowed(input.tabUrl, settings.allowlist)) return;
 
-    const api = this.deps.getApi(settings);
     const existing = this.tabSessions.get(input.tabId);
 
     if (input.event === "pause") {
       if (!existing || existing.status !== "running") return;
       this.clearPauseTimer(input.tabId);
       const timer = setTimeout(() => {
-        this.pauseTimers.delete(input.tabId);
-        void this.commitPause(input.tabId);
+        void this.inTurn(async () => {
+          // A play that came in meanwhile has cleared this timer.
+          if (this.pauseTimers.get(input.tabId) !== timer) return;
+          await this.pauseTab(input.tabId);
+        });
       }, this.pauseDebounceMs);
       this.pauseTimers.set(input.tabId, timer);
       return;
     }
 
     if (input.event === "ended") {
-      this.clearPauseTimer(input.tabId);
-      if (!existing) return;
-      if (settings.sessionTracking === "auto") {
-        await this.commitFinish(input.tabId, existing, api);
-      } else {
-        await this.deps.onFinishPrompt?.({
-          tabId: input.tabId,
-          sessionId: existing.sessionId,
-          seriesTitle: existing.resolved.seriesTitle,
-          seasonTitle: existing.resolved.seasonTitle,
-          episodeNumber: existing.episodeNumber,
-          triggeredAt: (this.deps.now ? this.deps.now() : new Date()).toISOString(),
-        });
-      }
+      if (input.video.duration !== null && input.video.duration < SHORTEST_EPISODE_SEC) return;
+      if (existing) await this.episodeEnded(existing, settings);
       return;
     }
 
@@ -126,124 +217,169 @@ export class WatchSessionDriver {
 
     let resolved: ResolvedShow | null = null;
     try {
-      resolved = await resolveDetectedShow(input.detected, api, this.deps.cache);
+      resolved = await resolveDetectedShow(input.detected, this.deps.getApi(settings), this.deps.cache);
     } catch {
       return;
     }
-    if (!resolved || (!resolved.season && !resolved.movie)) {
-      return;
-    }
+    if (!resolved || (!resolved.season && !resolved.movie)) return;
 
     const episode = resolved.season ? (input.detected?.episode ?? null) : null;
-
-    if (existing) {
-      if (this.isSameEpisode(existing, resolved, episode)) {
-        if (existing.status === "paused") {
-          try {
-            await api.resumeSession(existing.sessionId);
-            existing.status = "running";
-          } catch (err) {
-            if (!(err instanceof ApiError)) {
-              await this.deps.onQueueFallback?.("session-resume", { sessionId: existing.sessionId });
-            }
-          }
-        }
-        return;
-      }
-      // Switched episodes on the same tab without finishing the previous one: pause old session.
-      await this.commitPause(input.tabId);
-      this.tabSessions.delete(input.tabId);
+    let session = existing;
+    if (
+      session &&
+      (session.resolved.season !== resolved.season ||
+        session.resolved.movie !== resolved.movie ||
+        session.episodeNumber !== episode)
+    ) {
+      // Switched episodes on the same tab without finishing the previous one.
+      await this.leaveTab(input.tabId);
+      session = undefined;
     }
-
-    const clientId = this.makeClientId(input.tabId, resolved, episode);
-    const startBody = {
-      ...(resolved.season ? { season: resolved.season, episode_number: episode } : { movie: resolved.movie }),
-      source: "EXTENSION" as const,
-      client_id: clientId,
-    };
-
-    try {
-      const session = await api.startSession(startBody);
-      this.tabSessions.set(input.tabId, {
+    if (!session) {
+      session = {
         tabId: input.tabId,
-        sessionId: session.id,
+        sessionId: null,
         resolved,
-        episodeNumber: session.episode_number ?? episode,
+        episodeNumber: episode,
         status: "running",
-        clientId,
-      });
+        server: "none",
+        clientId: this.makeClientId(input.tabId, resolved, episode),
+      };
+      this.tabSessions.set(input.tabId, session);
+    }
+    session.status = "running";
+    if (session.server === "blocked") session.server = "none";
+    await this.reconcile(session);
+  }
+
+  private async pauseTab(tabId: number): Promise<void> {
+    this.clearPauseTimer(tabId);
+    const session = this.tabSessions.get(tabId);
+    if (!session) return;
+    session.status = "paused";
+    await this.reconcile(session);
+  }
+
+  private async leaveTab(tabId: number): Promise<void> {
+    await this.pauseTab(tabId);
+    const session = this.tabSessions.get(tabId);
+    this.tabSessions.delete(tabId);
+    // Nothing is left here to try again from.
+    if (session?.server === "running") {
+      await this.deps.onQueueFallback?.("session-pause", { sessionId: session.sessionId });
+    }
+  }
+
+  /** Bring the server in line with the video. What can't be reached now is tried again by `sync`. */
+  private async reconcile(session: TabSessionState): Promise<void> {
+    const api = this.deps.getApi(await this.deps.getSettings());
+    try {
+      if (session.server === "running" && session.status === "paused") {
+        await api.pauseSession(session.sessionId!);
+        session.server = "paused";
+      } else if (session.server === "paused" && session.status === "running") {
+        await this.resume(session, api);
+      }
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        const data = err.data as { detail?: string; open_session?: WatchSessionRecord } | null;
-        if (data?.open_session) {
-          await this.deps.onConflict?.({
-            tabId: input.tabId,
-            detectedAt: (this.deps.now ? this.deps.now() : new Date()).toISOString(),
-            detail: data.detail || "Another watch session is already open.",
-            openSession: data.open_session,
-            wanted: { resolved, episodeNumber: episode },
-          });
-        }
+      if (canRetry(err)) return;
+      // Finished or discarded somewhere else.
+      session.sessionId = null;
+      session.server = "none";
+    }
+    if (session.server === "none" && session.status === "running") await this.start(session, api);
+  }
+
+  private async resume(session: TabSessionState, api: SessionApi): Promise<void> {
+    await this.deps.onSessionRunning?.(session.sessionId!);
+    await api.resumeSession(session.sessionId!);
+    session.server = "running";
+  }
+
+  private async start(session: TabSessionState, api: SessionApi): Promise<void> {
+    const { resolved, episodeNumber } = session;
+    try {
+      const started = await api.startSession({ ...this.target(session), client_id: session.clientId });
+      await this.adopt(session, started, api);
+    } catch (err) {
+      if (canRetry(err)) return;
+      const data = (err as ApiError).data as { detail?: string; open_session?: WatchSessionRecord | null } | null;
+      const open = (err as ApiError).status === 409 ? data?.open_session : null;
+      if (!open) {
+        this.tabSessions.delete(session.tabId);
         return;
       }
-      if (!(err instanceof ApiError)) {
-        await this.deps.onQueueFallback?.("session-start", startBody);
+      const isThisOne = resolved.season
+        ? open.season === resolved.season && (episodeNumber === null || open.episode_number === episodeNumber)
+        : open.movie === resolved.movie;
+      if (isThisOne) {
+        // Started on the site, or in a tab that is gone: carry on with it.
+        await this.adopt(session, open, api).catch(() => {});
+        return;
       }
+      session.server = "blocked";
+      await this.deps.onConflict?.({
+        tabId: session.tabId,
+        detectedAt: this.now().toISOString(),
+        detail: data?.detail || "Another watch session is already open.",
+        openSession: open,
+        wanted: { resolved, episodeNumber },
+      });
     }
   }
 
-  async commitPause(tabId: number): Promise<void> {
-    this.clearPauseTimer(tabId);
-    const current = this.tabSessions.get(tabId);
-    if (!current || current.status !== "running") return;
-    const settings = await this.deps.getSettings();
-    const api = this.deps.getApi(settings);
+  private async adopt(session: TabSessionState, record: WatchSessionRecord, api: SessionApi): Promise<void> {
+    session.sessionId = record.id;
+    session.startedEpisode = record.episode_number;
+    if (record.finished_at) {
+      session.server = "finished";
+      return;
+    }
+    session.server = record.is_running ? "running" : "paused";
+    if (record.is_running) await this.deps.onSessionRunning?.(record.id);
+    else await this.resume(session, api);
+  }
+
+  private target(session: TabSessionState) {
+    const { resolved, episodeNumber } = session;
+    return {
+      ...(resolved.season ? { season: resolved.season, episode_number: episodeNumber } : { movie: resolved.movie }),
+      source: "EXTENSION" as const,
+    };
+  }
+
+  private async episodeEnded(session: TabSessionState, settings: ExtensionSettings): Promise<void> {
+    this.clearPauseTimer(session.tabId);
+    if (session.server === "none") await this.reconcile(session);
+    if (session.server === "finished" || session.server === "blocked" || !this.tabSessions.has(session.tabId)) return;
+
+    if (settings.sessionTracking === "auto") {
+      await this.finish(session, this.deps.getApi(settings));
+      return;
+    }
+    await this.pauseTab(session.tabId);
+    if (session.sessionId === null) return;
+    await this.deps.onFinishPrompt?.({
+      tabId: session.tabId,
+      sessionId: session.sessionId,
+      seriesTitle: session.resolved.seriesTitle,
+      seasonTitle: session.resolved.seasonTitle,
+      episodeNumber: session.startedEpisode ?? session.episodeNumber,
+      triggeredAt: this.now().toISOString(),
+    });
+  }
+
+  private async finish(session: TabSessionState, api: SessionApi): Promise<void> {
+    this.tabSessions.delete(session.tabId);
+    if (session.sessionId === null) {
+      // The server never answered while it played: log the episode when it does.
+      await this.deps.onQueueFallback?.("session-log", { ...this.target(session), client_id: session.clientId });
+      return;
+    }
+    const body = { advance_progress: true };
     try {
-      await api.pauseSession(current.sessionId);
-      current.status = "paused";
+      await api.finishSession(session.sessionId, body);
     } catch (err) {
-      if (!(err instanceof ApiError)) {
-        await this.deps.onQueueFallback?.("session-pause", { sessionId: current.sessionId });
-      }
+      if (canRetry(err)) await this.deps.onQueueFallback?.("session-finish", { sessionId: session.sessionId, body });
     }
-  }
-
-  private async commitFinish(
-    tabId: number,
-    current: TabSessionState,
-    api: Pick<ApiClient, "finishSession">,
-  ): Promise<void> {
-    this.tabSessions.delete(tabId);
-    try {
-      await api.finishSession(current.sessionId, { advance_progress: true });
-    } catch (err) {
-      if (!(err instanceof ApiError)) {
-        await this.deps.onQueueFallback?.("session-finish", {
-          sessionId: current.sessionId,
-          body: { advance_progress: true },
-        });
-      }
-    }
-  }
-
-  async handleTabClosed(tabId: number): Promise<void> {
-    this.clearPauseTimer(tabId);
-    if (!this.tabSessions.has(tabId)) return;
-    await this.commitPause(tabId);
-    this.tabSessions.delete(tabId);
-  }
-
-  async handleTabUrlChanged(tabId: number, newUrl: string): Promise<void> {
-    const current = this.tabSessions.get(tabId);
-    if (!current) return;
-    const settings = await this.deps.getSettings();
-    if (!isUrlAllowed(newUrl, settings.allowlist)) {
-      await this.handleTabClosed(tabId);
-    }
-  }
-
-  markFinished(tabId: number): void {
-    this.clearPauseTimer(tabId);
-    this.tabSessions.delete(tabId);
   }
 }

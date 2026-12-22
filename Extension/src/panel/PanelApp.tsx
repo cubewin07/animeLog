@@ -5,11 +5,12 @@ import type {
   FinishPromptState,
   MomentKind,
   PanelDraft,
+  PendingClipTrim,
   RecorderStatus,
   ResolvedShow,
   SessionConflict,
 } from "../shared/types";
-import { RecorderSetup, RecordingStrip, TrimTimeline, type PendingClipTrim } from "./ClipStep";
+import { RecorderSetup, RecordingStrip, TrimTimeline } from "./ClipStep";
 import { ConflictNotice, FinishEpisode } from "./SessionNotices";
 import { useFitWindow } from "./useFitWindow";
 import { WhichShow } from "./WhichShow";
@@ -36,6 +37,7 @@ const IDLE: RecorderStatus = {
   clipBytes: 0,
   maxBytes: 0,
   ceilingHit: false,
+  clip: null,
 };
 
 const focusOn = (id: string) => document.getElementById(id)?.focus();
@@ -111,7 +113,6 @@ export function PanelApp() {
           sessionConflict?: SessionConflict | null;
           finishPrompt?: FinishPromptState | null;
           recorder?: RecorderStatus;
-          pendingClipTrim?: PendingClipTrim | null;
         }) => {
           if (res?.capture) {
             setCapture(res.capture);
@@ -130,11 +131,8 @@ export function PanelApp() {
           setFinishPrompt(res?.finishPrompt ?? null);
           if (res?.recorder) {
             setRecorder(res.recorder);
-            if (res.recorder.state === "clipping") setMode("clip");
-          }
-          if (res?.pendingClipTrim) {
-            setClip(res.pendingClipTrim);
-            setMode("clip");
+            if (res.recorder.clip) setClip(res.recorder.clip);
+            if (res.recorder.clip || res.recorder.state === "clipping") setMode("clip");
           }
         },
       )
@@ -158,8 +156,7 @@ export function PanelApp() {
         .then(async (res: { status?: RecorderStatus }) => {
           if (!res?.status) return;
           if (recorder.state === "clipping" && res.status.state !== "clipping") {
-            const { pendingClipTrim } = await chrome.storage.session.get("pendingClipTrim");
-            if (pendingClipTrim) showTrim(pendingClipTrim as PendingClipTrim);
+            if (res.status.clip) showTrim(res.status.clip);
             else await stopClip();
           }
           setRecorder(res.status);
@@ -301,6 +298,13 @@ export function PanelApp() {
     const res = await recorderCall({ type: "recorder-stop-clip" }, "The recording couldn’t be stopped.");
     if (res?.ok && res.clip) showTrim(res.clip);
   };
+  const discardClip = async () => {
+    const res = await recorderCall({ type: "recorder-discard-clip" }, "The clip couldn’t be discarded.");
+    if (!res?.ok) return;
+    setClip(null);
+    setText("");
+    setWhy("");
+  };
   const turnOffRecorder = async () => {
     if ((await recorderCall({ type: "recorder-disarm" }, "The recorder couldn’t be turned off."))?.ok) {
       setRecorder(IDLE);
@@ -401,6 +405,12 @@ export function PanelApp() {
     return () => window.removeEventListener("keydown", onKeyDown);
   });
 
+  /** The same episode can be asked about twice: it ended, and it's in the way of the next one. */
+  function sessionDone(sessionId: number) {
+    if (conflict?.openSession.id === sessionId) setConflict(null);
+    if (finishPrompt?.sessionId === sessionId) setFinishPrompt(null);
+  }
+
   if (recording) {
     return (
       <main ref={panelRef} className="panel" data-kind="clip">
@@ -465,8 +475,8 @@ export function PanelApp() {
           onCancel={() => setLinking(null)}
         />
       )}
-      {!mode && conflict && <ConflictNotice conflict={conflict} onDone={() => setConflict(null)} />}
-      {!mode && finishPrompt && <FinishEpisode prompt={finishPrompt} onDone={() => setFinishPrompt(null)} />}
+      {!mode && conflict && <ConflictNotice conflict={conflict} onDone={() => sessionDone(conflict.openSession.id)} />}
+      {!mode && finishPrompt && <FinishEpisode prompt={finishPrompt} onDone={() => sessionDone(finishPrompt.sessionId)} />}
 
       {!mode && (
         <>
@@ -617,6 +627,11 @@ export function PanelApp() {
                 <p id="status" role="status" className={status?.missing ? "is-missing" : ""}>
                   {status?.text}
                 </p>
+                {mode === "clip" && !saved && (
+                  <button type="button" className="quiet" disabled={saving || recorderBusy} onClick={() => void discardClip()}>
+                    Discard
+                  </button>
+                )}
                 {!saved && (
                   <button type="submit" className="solid" id="save" disabled={saving}>
                     {saving ? "Saving…" : `Save ${mode}`} <kbd>⌘↵</kbd>

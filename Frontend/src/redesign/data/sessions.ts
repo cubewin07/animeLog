@@ -5,7 +5,8 @@ import { ApiError, describeError } from '../api/http';
 import type { AmendedSession, LoggedSession, UnloggedRelease, WatchSession } from '../api/types';
 import { useToast } from '../ui/Toast';
 import { conflictMessage } from './episodeLog';
-import { invalidate, setData } from './store';
+import { refreshAfterWrite } from './refresh';
+import { setData } from './store';
 
 /** Seconds on the episode clock, ticking once a second while it runs. */
 export function useClock(session: WatchSession | null | undefined): number {
@@ -78,7 +79,7 @@ export function useStartWatching() {
 
 /** After a session ends, everything that shows progress, notes or the live pill is out of date. */
 export function refreshAfterSession() {
-  return invalidate('/sessions/', '/series/', '/search/', '/moments/', '/activity/', '/journal/', '/stats/');
+  return refreshAfterWrite('/sessions/', '/series/', '/moments/');
 }
 
 /** Quick-log an episode or movie and refresh every cached slice that shows progress or notes. */

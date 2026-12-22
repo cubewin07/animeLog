@@ -1,24 +1,48 @@
 import type { RuntimeMessage } from "../shared/messages";
-import { deleteOpfsFile, muxClipToWebm } from "./mux";
+import type { RecorderStatus } from "../shared/types";
+import { deleteOldClips } from "./files";
+import { muxClipToWebm } from "./mux";
 import { TabClipRecorder } from "./recorder";
 import { uploadClipChunked } from "./upload";
 
 let recorder: TabClipRecorder | null = null;
+
+const IDLE: RecorderStatus = {
+  state: "idle",
+  tabId: null,
+  bufferSec: 0,
+  clipSec: 0,
+  clipBytes: 0,
+  maxBytes: 0,
+  ceilingHit: false,
+  clip: null,
+};
+
+/** Turn the recorder off and forget its clip. */
+async function dropRecorder(): Promise<void> {
+  const old = recorder;
+  recorder = null;
+  await old?.disarm();
+  await old?.discardClip();
+}
 
 chrome.runtime.onMessage.addListener((msg: RuntimeMessage, _sender, sendResponse) => {
   switch (msg?.type) {
     case "offscreen-arm": {
       void (async () => {
         try {
-          if (recorder) await recorder.disarm();
+          await dropRecorder();
+          await deleteOldClips().catch(() => {});
           recorder = new TabClipRecorder({
             lookbackSec: msg.lookbackSec,
             clipMaxMb: msg.clipMaxMb,
             videoBitrate: msg.videoBitrate,
+            onEnded: () => void chrome.runtime.sendMessage({ type: "recorder-ended" }).catch(() => {}),
           });
           await recorder.arm(msg.streamId, msg.tabId);
           sendResponse({ ok: true, status: recorder.getStatus() });
         } catch (err) {
+          await dropRecorder().catch(() => {});
           sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
         }
       })();
@@ -27,9 +51,16 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, _sender, sendResponse
 
     case "offscreen-disarm": {
       void (async () => {
-        if (recorder) await recorder.disarm();
-        recorder = null;
+        await dropRecorder().catch(() => {});
         sendResponse({ ok: true });
+      })();
+      return true;
+    }
+
+    case "offscreen-discard-clip": {
+      void (async () => {
+        await recorder?.discardClip().catch(() => {});
+        sendResponse({ ok: true, status: recorder?.getStatus() ?? IDLE });
       })();
       return true;
     }
@@ -72,15 +103,7 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, _sender, sendResponse
     case "offscreen-status": {
       sendResponse({
         ok: true,
-        status: recorder?.getStatus() ?? {
-          state: "idle",
-          tabId: null,
-          bufferSec: 0,
-          clipSec: 0,
-          clipBytes: 0,
-          maxBytes: 0,
-          ceilingHit: false,
-        },
+        status: recorder?.getStatus() ?? IDLE,
       });
       return false;
     }
@@ -95,7 +118,7 @@ chrome.runtime.onMessage.addListener((msg: RuntimeMessage, _sender, sendResponse
             endTrimSec: msg.endTrimSec,
           });
           const uploaded = await uploadClipChunked(muxed.blob, msg.signature);
-          await deleteOpfsFile(clip.name);
+          await recorder?.discardClip();
           sendResponse({
             ok: true,
             public_id: uploaded.public_id,

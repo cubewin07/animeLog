@@ -8,7 +8,9 @@ test('⌘K logs the next episode from anywhere', async ({ page, journal }) => {
   const search = page.getByRole('combobox', { name: /Search/ });
   await expect(search).toBeFocused();
   await search.pressSequentially('log frieren');
-  await page.getByRole('option', { name: /Log Frieren episode 5/ }).click();
+  await expect(page.getByRole('option')).toHaveCount(1);
+  await expect(page.getByRole('option')).toContainText('Log Frieren episode 5');
+  await page.keyboard.press('Enter');
 
   await expect(page.getByRole('status').filter({ hasText: 'Episode 5 of Frieren logged' })).toBeVisible();
   await expect.poll(async () => (await journal.get<{ progress: number }>(`/seasons/${show.season}/`)).progress).toBe(5);

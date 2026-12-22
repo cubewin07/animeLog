@@ -40,7 +40,8 @@ export async function uploadClipChunked(
       },
       body: form,
     });
-    const data = (await res.json()) as Record<string, unknown>;
+    // An error from a proxy on the way is a web page, not JSON.
+    const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
     if (!res.ok) {
       const errObj = data?.error as { message?: string } | undefined;
       throw new Error(errObj?.message || res.statusText || `Cloudinary upload failed (${res.status})`);

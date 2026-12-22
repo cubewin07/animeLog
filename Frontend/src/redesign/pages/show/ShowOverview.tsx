@@ -7,6 +7,7 @@ import type { ExternalId, Gallery, Moment, Rewatch, Series } from "../../api/typ
 import { releaseOf, type Release } from "../../data/library";
 import { formatWatchDate, originalForRewatch } from "../../data/rewatches";
 import { withReleaseParam } from "../../data/showReleases";
+import { refreshAfterWrite } from "../../data/refresh";
 import { invalidate } from "../../data/store";
 import { useApi } from "../../data/useApi";
 import { useDeletedToast } from "../../data/useUndo";
@@ -81,7 +82,7 @@ function ReleaseNote({ selected }: { selected: Release | null }) {
       await api.releases.update(selected.type, item.id, {
         notes: draft.trim() || null,
       });
-      await invalidate("/series/", "/search/", "/journal/");
+      await refreshAfterWrite("/series/");
       toast("Note saved");
       setEditing(false);
     } catch (err) {
@@ -403,7 +404,7 @@ function LinkedSites({ series }: { series: Series }) {
       <section>
         <h2>Linked sites</h2>
         <p className="field-error" role="alert">
-          {links.error}
+          {describeError(links.error)}
         </p>
       </section>
     );

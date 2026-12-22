@@ -47,4 +47,17 @@ describe("uploadClipChunked", () => {
     expect(fd.get("folder")).toBe("anime_log/clips");
     expect(fd.get("api_key")).toBe("key-123");
   });
+
+  it("says what went wrong when the answer isn't JSON", async () => {
+    const signature = {
+      cloud_name: "demo",
+      api_key: "k",
+      timestamp: 1,
+      folder: "anime_log/clips",
+      signature: "s",
+      upload_url: "https://api.cloudinary.com/v1_1/demo/video/upload",
+    };
+    const fetchImpl = (async () => new Response("<html>", { status: 502, statusText: "Bad Gateway" })) as typeof fetch;
+    await expect(uploadClipChunked(new Blob(["x"]), signature, { fetchImpl })).rejects.toThrow("Bad Gateway");
+  });
 });

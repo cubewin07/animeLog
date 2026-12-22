@@ -92,6 +92,13 @@ export async function removePending(id: string): Promise<void> {
   }
 }
 
+/** Forget pauses queued for a session that is running again. */
+export async function dropQueuedPauses(sessionId: number): Promise<void> {
+  for (const item of await listPending()) {
+    if (item.kind === "session-pause" && Number(item.payload.sessionId) === sessionId) await removePending(item.id);
+  }
+}
+
 export interface DrainResult {
   sent: number;
   remaining: number;
@@ -110,12 +117,10 @@ export async function drainQueue(api: ApiClient): Promise<DrainResult> {
         const frame = item.frameKey ? await getFrameBlob(item.frameKey) : null;
         await api.createMoment(item.payload as unknown as MomentCreatePayload, frame);
         if (item.frameKey) await deleteFrameBlob(item.frameKey);
-      } else if (item.kind === "session-start") {
-        await api.startSession(item.payload as Parameters<ApiClient["startSession"]>[0]);
       } else if (item.kind === "session-pause") {
         await api.pauseSession(Number(item.payload.sessionId));
-      } else if (item.kind === "session-resume") {
-        await api.resumeSession(Number(item.payload.sessionId));
+      } else if (item.kind === "session-log") {
+        await api.logSession(item.payload as Parameters<ApiClient["logSession"]>[0]);
       } else if (item.kind === "session-finish") {
         await api.finishSession(
           Number(item.payload.sessionId),
@@ -125,9 +130,17 @@ export async function drainQueue(api: ApiClient): Promise<DrainResult> {
       await removePending(item.id);
       sent++;
     } catch (err) {
-      const isAuth = err instanceof ApiError && err.status === 401;
+      const status = err instanceof ApiError ? err.status : 0;
+      const isAuth = status === 401;
+      if (item.kind !== "moment" && [400, 403, 404, 409].includes(status)) {
+        // Already finished, or gone: asking again gets the same answer forever.
+        await removePending(item.id);
+        continue;
+      }
       await enqueuePending({
         ...item,
+        // Refused as it is, so it waits for someone to look at it; it is never thrown away.
+        needsShow: status === 400,
         attempts: item.attempts + 1,
         lastError: err instanceof Error ? err.message : String(err),
       });
