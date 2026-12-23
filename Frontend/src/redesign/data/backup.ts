@@ -10,6 +10,8 @@ export interface ImportCounts {
   ranked?: number;
   lists?: number;
   sessions?: number;
+  /** What you thought of old lessons when they came back. */
+  lesson_revisions?: number;
   /** Links from streaming sites to shows, used by the browser extension. */
   external_ids?: number;
   /** Image links whose image isn't in this library (images aren't in the backup). */
@@ -37,6 +39,9 @@ export function importSummary(imported: ImportCounts): string {
     imported.lists ? count(imported.lists, 'list', 'lists') : null,
     imported.sessions ? count(imported.sessions, 'watched episode', 'watched episodes') : null,
     imported.rewatches ? count(imported.rewatches, 'rewatch', 'rewatches') : null,
+    imported.lesson_revisions
+      ? count(imported.lesson_revisions, 'answer to an old lesson', 'answers to old lessons')
+      : null,
     imported.external_ids ? count(imported.external_ids, 'linked site', 'linked sites') : null,
   ].filter(Boolean);
   const sentences = [parts.length ? `Added ${parts.join(', ')}.` : null];

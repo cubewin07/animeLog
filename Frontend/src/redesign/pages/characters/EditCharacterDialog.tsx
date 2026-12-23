@@ -6,6 +6,7 @@ import type { CharacterOverview } from '../../api/types';
 import { refreshAfterWrite } from '../../data/refresh';
 import { useDeletedToast } from '../../data/useUndo';
 import { Dialog } from '../../ui/Dialog';
+import { QuestionButton } from '../../ui/QuestionButton';
 import { useToast } from '../../ui/Toast';
 import '../../moments/editor.css';
 import '../../titles/titles.css';
@@ -120,6 +121,7 @@ export function EditCharacterDialog({ person, onClose }: { person: CharacterOver
             placeholder="What they did, or what they made you think about."
             onChange={(event) => setWhy(event.target.value)}
           />
+          <QuestionButton kind="character" value={why} series={person.series} character={name} />
         </div>
         {errors.save && (
           <p className="field-error" role="alert">

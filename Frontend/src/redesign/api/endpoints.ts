@@ -22,12 +22,16 @@ import type {
   JournalEntryKind,
   JournalPageResponse,
   JournalStats,
+  LessonRevision,
+  LessonTargetType,
+  LessonVerdict,
   LoggedSession,
   Moment,
   MomentInput,
   MomentKind,
   Movie,
   NamedCount,
+  QuestionKind,
   RankKindSlug,
   RankList,
   RankSlice,
@@ -99,6 +103,13 @@ export const paths = {
   ) => withQuery('/journal/', params as Query),
   recap: (year: number | string) => `/recap/${year}/`,
   search: (q: string) => withQuery('/search/', { q }),
+  lessonToday: () => '/lessons/today/',
+  lessons: (series: number) => withQuery('/lessons/', { series }),
+  thenAndNow: (type: 'season' | 'movie', id: number, episode?: number | null) =>
+    withQuery(`/${type}s/${id}/then-and-now/`, { episode: episode ?? undefined }),
+  curve: (season: number) => `/seasons/${season}/curve/`,
+  questions: (params: { for: QuestionKind; series?: number; episode?: number; character?: string }) =>
+    withQuery('/questions/', params as Query),
 };
 
 /** A delete answers with a token that puts it all back for the next hour (POST /undo/{token}/). */
@@ -246,6 +257,12 @@ export const api = {
     create: (input: RewatchInput) => http.post<Rewatch>('/rewatches/', input),
     update: (id: number, input: RewatchInput) => http.patch<Rewatch>(`/rewatches/${id}/`, input),
     remove: (id: number) => http.delete<Undoable>(`/rewatches/${id}/`),
+  },
+
+  lessons: {
+    answer: (input: { target_type: LessonTargetType; target_id: number; verdict: LessonVerdict; text: string }) =>
+      http.post<LessonRevision>('/lessons/', input),
+    remove: (id: number) => http.delete<Undoable>(`/lessons/${id}/`),
   },
 
   recap: {

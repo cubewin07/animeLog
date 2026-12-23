@@ -272,6 +272,8 @@ export interface Season {
   total_episodes: number | null;
   rating: number | null;
   notes: string | null;
+  /** A letter to yourself from when you started, shown again at the end. */
+  expectation: string | null;
   start_date: string | null;
   finish_date: string | null;
   created_at: string;
@@ -289,6 +291,8 @@ export interface Movie {
   total_minutes: number | null;
   rating: number | null;
   notes: string | null;
+  /** A letter to yourself from when you started, shown again at the end. */
+  expectation: string | null;
   start_date: string | null;
   finish_date: string | null;
   created_at: string;
@@ -394,6 +398,61 @@ export interface RewatchInput {
   finish_date?: string | null;
   rating?: number | null;
   notes?: string | null;
+}
+
+export type QuestionKind = 'lesson' | 'episode' | 'rewatch' | 'character' | 'moment' | 'letter';
+
+export type LessonVerdict = 'STILL_TRUE' | 'DIFFERENT' | 'REVISED';
+export type LessonTargetType = 'season' | 'movie' | 'episode';
+
+/** An old lesson, thought or takeaway that comes back today. */
+export interface Lesson {
+  target_type: LessonTargetType;
+  target_id: number;
+  /** Your newest wording of it. */
+  text: string;
+  /** What you first wrote. */
+  original: string;
+  date: string;
+  rating: number | null;
+  series: { id: number; title: string; cover_url: string | null };
+  release: { type: 'season' | 'movie'; id: number; title: string };
+  episode_number: number | null;
+}
+
+export interface LessonRevision {
+  id: number;
+  target_type: LessonTargetType;
+  target_id: number;
+  verdict: LessonVerdict;
+  text: string;
+  created_at: string;
+}
+
+export interface ThenAndNow {
+  title: string;
+  /** The first and the latest score, when there are two. */
+  drift: [number, number] | null;
+  passes: {
+    /** The rewatch's id; null for the first watch. */
+    rewatch: number | null;
+    rating: number | null;
+    notes: string;
+    date: string | null;
+    change: number | null;
+  }[];
+}
+
+export interface CurvePoint {
+  episode: number;
+  rating: number;
+  note: string;
+}
+
+export interface EpisodeCurve {
+  episodes: number;
+  first: CurvePoint[];
+  rewatches: CurvePoint[][];
 }
 
 export interface NamedCount {

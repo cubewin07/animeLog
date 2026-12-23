@@ -23,6 +23,8 @@ import { useRankDrag } from "../ui/useRankDrag";
 import { TintedHero } from "../ui/TintedHero";
 import { Checkbox } from "../ui/Toggle";
 import { Async, ErrorState } from "../ui/states";
+import { LetterFromStart } from "../ui/Letter";
+import { QuestionButton } from "../ui/QuestionButton";
 import { shareFinaleCard } from "../ui/shareCard";
 import { useToast } from "../ui/Toast";
 import { SLOT, bg, sized } from "../ui/images";
@@ -274,8 +276,12 @@ export function FinishedShow({
               </div>
             </fieldset>
 
-            <label className="finale-lesson-field" htmlFor="finished-lesson">
-              <span className="finale-legend">What stayed with you?</span>
+            <LetterFromStart release={release} />
+
+            <div className="finale-lesson-field">
+              <label className="finale-legend" htmlFor="finished-lesson">
+                What stayed with you?
+              </label>
               <textarea
                 id="finished-lesson"
                 className="field finished-lesson"
@@ -284,7 +290,12 @@ export function FinishedShow({
                 value={lesson}
                 onChange={(event) => setLesson(event.target.value)}
               />
-            </label>
+              <QuestionButton
+                kind="lesson"
+                value={lesson}
+                series={series.id}
+              />
+            </div>
 
             <div className="finale-place">
               <section className="finale-rank">

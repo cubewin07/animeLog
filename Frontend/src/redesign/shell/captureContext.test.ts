@@ -13,6 +13,7 @@ function makeSeason(overrides: Partial<Season> = {}): Season {
     total_episodes: 24,
     rating: null,
     notes: null,
+    expectation: null,
     start_date: '2026-01-01',
     finish_date: null,
     created_at: '2026-01-01T00:00:00Z',

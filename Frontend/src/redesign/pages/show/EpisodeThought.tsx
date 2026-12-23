@@ -5,7 +5,9 @@ import type { EpisodeNote } from '../../api/types';
 import { invalidate } from '../../data/store';
 import { refreshAfterWrite } from '../../data/refresh';
 import { useDeletedToast } from '../../data/useUndo';
+import { QuestionButton } from '../../ui/QuestionButton';
 import { useToast } from '../../ui/Toast';
+import { LessonHistory } from './LessonHistory';
 
 const refresh = () => refreshAfterWrite('/series/');
 
@@ -14,10 +16,12 @@ const refresh = () => refreshAfterWrite('/series/');
  * (logging writes the first one; this is for later).
  */
 export function EpisodeThought({
+  seriesId,
   seasonId,
   episode,
   note,
 }: {
+  seriesId: number;
   seasonId: number;
   episode: number;
   note: EpisodeNote | undefined;
@@ -109,6 +113,7 @@ export function EpisodeThought({
             }
           }}
         />
+        <QuestionButton kind="episode" value={text} series={seriesId} episode={episode} />
         {failure && (
           <p className="field-error" role="alert">
             {failure}
@@ -166,6 +171,7 @@ export function EpisodeThought({
           Edit thought
         </button>
       </p>
+      <LessonHistory series={seriesId} type="episode" id={note.id} />
     </div>
   ) : (
     <p className="episode-thought-empty">

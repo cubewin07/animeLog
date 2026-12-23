@@ -4,6 +4,7 @@ import { api, paths } from "../api/endpoints";
 import { describeError } from "../api/http";
 import type {
   JournalPageResponse,
+  Lesson,
   LoggedSession,
   Moment,
   MomentKind,
@@ -49,11 +50,13 @@ import {
 import { useMomentOpener } from "../moments/useMomentOpener";
 import { EpisodeLoggedBar } from "../ui/EpisodeLoggedBar";
 import { GeneratedCover } from "../ui/GeneratedCover";
+import { LetterPrompt } from "../ui/Letter";
 import { StatusDot } from "../ui/StatusDot";
 import { TintedHero } from "../ui/TintedHero";
 import { MomentCard, MomentGrid } from "../ui/MomentCard";
 import { Async } from "../ui/states";
 import { useToast } from "../ui/Toast";
+import { LessonCard } from "./LessonCard";
 import "./watching.css";
 import { SLOT, bg, sized } from "../ui/images";
 import { tidyMeta } from "../ui/metaText";
@@ -277,6 +280,8 @@ function ContinueCard({
 function UpNext({ seriesList }: { seriesList: readonly Series[] }) {
   const toast = useToast();
   const [startingKey, setStartingKey] = useState<string | null>(null);
+  // Just started from here: a moment to write why, before the first episode.
+  const [started, setStarted] = useState<Release | null>(null);
   const rows = upNext(seriesList);
   const totalPlanned = countPlanned(seriesList);
 
@@ -288,6 +293,7 @@ function UpNext({ seriesList }: { seriesList: readonly Series[] }) {
         status: WATCHING,
         start_date: todayIsoDate(),
       });
+      if (!releaseOf(release).expectation?.trim()) setStarted(release);
       await refreshAfterWrite("/series/");
     } catch (error) {
       toast(describeError(error));
@@ -304,6 +310,13 @@ function UpNext({ seriesList }: { seriesList: readonly Series[] }) {
           <Link to="/library">Plan to watch · {totalPlanned}</Link>
         )}
       </h2>
+      {started && (
+        <LetterPrompt
+          key={releaseKey(started)}
+          release={started}
+          onDone={() => setStarted(null)}
+        />
+      )}
       {rows.length > 0 && (
         <div className="upnext-list">
           {rows.map((release) => {
@@ -363,8 +376,20 @@ function FromYourJournal({
   currentSeriesId: number | null;
 }) {
   const journal = useApi<JournalPageResponse>(paths.journal({ limit: 200 }));
+  const lesson = useApi<{ lesson: Lesson | null }>(paths.lessonToday());
   const today = useMemo(() => new Date(), []);
 
+  if (lesson.pending) return null;
+  if (lesson.data?.lesson) {
+    const { lesson: back } = lesson.data;
+    return (
+      <LessonCard
+        key={`${back.target_type}-${back.target_id}`}
+        lesson={back}
+        today={today}
+      />
+    );
+  }
   if (!journal.data) return null;
   const picked = pickJournalEntry(journal.data.results, today, currentSeriesId);
   if (!picked || !picked.date) return null;

@@ -4,16 +4,18 @@ import { api, paths } from '../../api/endpoints';
 import { describeError } from '../../api/http';
 import type { Rewatch, Series } from '../../api/types';
 import { releaseOf, releasesOf, type Release } from '../../data/library';
-import { formatWatchDate, originalForRewatch, rewatchTargetPayload } from '../../data/rewatches';
+import { formatWatchDate, originalForRewatch, rewatchTargetPayload, rewatchedRelease } from '../../data/rewatches';
 import { releaseKey } from '../../data/showReleases';
 import { refreshAfterWrite } from '../../data/refresh';
 import { useApi } from '../../data/useApi';
 import { useDeletedToast } from '../../data/useUndo';
 import { today } from '../../titles/titles';
 import { DateField } from '../../ui/DateField';
+import { QuestionButton } from '../../ui/QuestionButton';
 import { Select } from '../../ui/Select';
 import { Async } from '../../ui/states';
 import { useToast } from '../../ui/Toast';
+import { ThenAndNowButton } from './ThenAndNow';
 
 interface RewatchDraft {
   targetKey: string;
@@ -137,6 +139,7 @@ function RewatchForm({
           placeholder="What felt different on a second watch…"
           onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
         />
+        <QuestionButton kind="rewatch" value={draft.notes} series={series.id} />
       </div>
 
       {error && (
@@ -165,6 +168,7 @@ function RewatchCard({ rewatch, series }: { rewatch: Rewatch; series: Series }) 
   const thenWatch = originalForRewatch(rewatch, series);
   const thenDate = formatWatchDate(thenWatch.date);
   const nowDate = formatWatchDate(rewatch.finish_date ?? rewatch.start_date);
+  const target = rewatchedRelease(rewatch);
 
   const saveEdit = async (draft: RewatchDraft) => {
     await api.rewatches.update(rewatch.id, {
@@ -195,6 +199,7 @@ function RewatchCard({ rewatch, series }: { rewatch: Rewatch; series: Series }) 
       <header className="rewatch-card-head">
         <span className="dim">{thenWatch.title} · watched again</span>
         <div className="actions">
+          {!editing && target && <ThenAndNowButton target={target} what={thenWatch.title} />}
           {!editing && (
             <button type="button" className="btn btn-quiet" onClick={() => setEditing(true)}>
               Edit rewatch

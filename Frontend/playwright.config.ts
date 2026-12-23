@@ -7,8 +7,9 @@ import { defineConfig, devices } from '@playwright/test';
  *   npm run e2e            the flows: add, watch, rank, undo, backup, keyboard, accessibility
  *   npm run e2e:visual     screenshots compared with e2e/visual.e2e.ts-snapshots (this Mac only)
  */
-const API_PORT = 8010;
-const WEB_PORT = 5183;
+// Other ports (with ANIMELOG_E2E_DIR and --output) let parts of the suite run side by side.
+const API_PORT = Number(process.env.ANIMELOG_E2E_API_PORT ?? 8010);
+const WEB_PORT = Number(process.env.ANIMELOG_E2E_WEB_PORT ?? 5183);
 const CI = !!process.env.CI;
 const python = process.env.ANIMELOG_PYTHON ?? (CI ? 'python' : '.venv/bin/python');
 // Locally the installed Chrome, so nothing needs downloading; CI installs Playwright's Chromium.

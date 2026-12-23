@@ -10,6 +10,7 @@ import { Dialog } from '../../ui/Dialog';
 import { Dropzone } from '../../ui/Dropzone';
 import { CloseIcon } from '../../ui/icons';
 import { SLOT, bg, sized } from '../../ui/images';
+import { QuestionButton } from '../../ui/QuestionButton';
 import { Select } from '../../ui/Select';
 import { useToast } from '../../ui/Toast';
 import '../../moments/editor.css';
@@ -153,6 +154,7 @@ export function NewCharacterDialog({ series: initialSeries, onClose }: { series?
             value={why}
             onChange={(event) => setWhy(event.target.value)}
           />
+          <QuestionButton kind="character" value={why} series={series || undefined} character={name} />
 
           <p className="label">
             Images · {images.length}

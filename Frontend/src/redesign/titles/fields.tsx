@@ -5,6 +5,7 @@ import { useApi } from '../data/useApi';
 import { CloseIcon } from '../ui/icons';
 import { DateField } from '../ui/DateField';
 import { Select } from '../ui/Select';
+import { QuestionButton } from '../ui/QuestionButton';
 import { StatusDot } from '../ui/StatusDot';
 import { STATUSES, withStatus, type AnimeStatus, type ReleaseDraft, type ReleaseErrors } from './titles';
 
@@ -29,11 +30,14 @@ export function ReleaseFields({
   errors,
   onChange,
   full = false,
+  seriesId,
 }: {
   draft: ReleaseDraft;
   errors: ReleaseErrors;
   onChange: (next: ReleaseDraft) => void;
   full?: boolean;
+  /** The show it belongs to, for questions about it. */
+  seriesId?: number;
 }) {
   const id = useId();
   const season = draft.type === 'season';
@@ -148,6 +152,17 @@ export function ReleaseFields({
               value={draft.notes}
               onChange={(event) => set({ notes: event.target.value })}
             />
+            <QuestionButton kind="lesson" value={draft.notes} series={seriesId} />
+          </Field>
+          <Field id={`${id}-letter`} label="Letter to yourself, from when you started">
+            <textarea
+              id={`${id}-letter`}
+              className="field"
+              rows={3}
+              value={draft.expectation}
+              onChange={(event) => set({ expectation: event.target.value })}
+            />
+            <QuestionButton kind="letter" value={draft.expectation} series={seriesId} />
           </Field>
         </>
       )}

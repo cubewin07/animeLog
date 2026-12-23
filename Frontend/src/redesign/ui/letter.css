@@ -1,0 +1,45 @@
+/* The letter to your future self: written when starting, read again at the end. */
+
+.letter-prompt {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+}
+
+.letter-title {
+  font: 700 var(--text-title) / var(--leading-title) var(--font-display);
+}
+
+.letter-hint {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.letter {
+  max-width: var(--measure);
+  margin: 0;
+}
+
+.letter figcaption {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.letter .quote {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.letter-waiting {
+  margin: var(--space-6) 0 0;
+  font-size: var(--text-md);
+}
+
+.letter-waiting + .letter,
+.release-note > .letter,
+.release-note > .letter-prompt {
+  margin-top: var(--space-6);
+}

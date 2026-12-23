@@ -160,7 +160,7 @@ export function ReleaseDialog({
             Fill in from MyAnimeList
           </button>
         ))}
-      <ReleaseFields draft={draft} errors={errors} onChange={setDraft} full />
+      <ReleaseFields draft={draft} errors={errors} onChange={setDraft} full seriesId={series.id} />
       {errors.save && (
         <p className="field-error" role="alert">
           {errors.save}

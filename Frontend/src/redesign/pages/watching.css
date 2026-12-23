@@ -740,3 +740,29 @@
 .watch-next {
   margin: var(--space-5) 0 0;
 }
+
+/* ---------- a lesson that came back ---------- */
+
+.lesson-card {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+}
+
+.lesson-card > *,
+.lesson-card-form > * {
+  margin: 0;
+}
+
+.lesson-card-text {
+  max-width: var(--measure);
+  white-space: pre-line;
+}
+
+.lesson-card-form {
+  display: grid;
+  gap: var(--space-3);
+}

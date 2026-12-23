@@ -8,6 +8,7 @@ import {
   unloggedMessage,
 } from '../data/episodeLog';
 import { amendSession, unlogSession } from '../data/sessions';
+import { QuestionButton } from './QuestionButton';
 import { useToast } from './Toast';
 import './episodeLoggedBar.css';
 
@@ -162,6 +163,13 @@ export function EpisodeLoggedBar({ session, onUndone, onAddMoment, onDismiss }: 
           {thoughtSaved ? 'Saved' : ''}
         </span>
       </label>
+      <QuestionButton
+        key={session.id}
+        kind={session.episode_number ? 'episode' : 'lesson'}
+        value={thought}
+        series={session.series}
+        episode={session.episode_number}
+      />
 
       <div className="logged-bar-adds">
         {MOMENT_BUTTONS.map((btn) => (
