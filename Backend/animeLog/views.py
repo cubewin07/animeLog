@@ -50,6 +50,7 @@ from .services.activity import (
 from .services.finishing import finish_watched, reopen_finished
 from .services.progress import ProgressError, apply_progress_delta
 from .services.stats import journal_stats
+from .views_reflection import EpisodeCurveMixin, ThenAndNowMixin
 from .views_moments import CharacterPageActions, SeriesGalleryActions
 
 
@@ -218,7 +219,7 @@ class SeriesViewSet(UndoableDestroyMixin, SeriesGalleryActions, viewsets.ModelVi
             record_added_release_activity(season)
 
 
-class SeasonViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
+class SeasonViewSet(ThenAndNowMixin, EpisodeCurveMixin, UndoableDestroyMixin, viewsets.ModelViewSet):
     serializer_class = AnimeSeasonSerializer
 
     def get_queryset(self):
@@ -302,7 +303,7 @@ class SeasonViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
             raise serializers.ValidationError({"seasons": error.detail}) from error
 
 
-class MovieViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
+class MovieViewSet(ThenAndNowMixin, UndoableDestroyMixin, viewsets.ModelViewSet):
     serializer_class = AnimeMovieSerializer
 
     def get_queryset(self):

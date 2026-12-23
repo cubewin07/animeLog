@@ -15,6 +15,7 @@ from .models import (
     Folder,
     Genre,
     Image,
+    LessonRevision,
     Moment,
     MomentImage,
     RankEntry,
@@ -162,6 +163,13 @@ class RewatchAdmin(admin.ModelAdmin):
     list_display = ("id", "target_type", "release_title", "episode_number", "series_title", "rating", "start_date", "finish_date")
     list_filter = ("rating", "content_type")
     search_fields = ("notes", "episode_title")
+
+
+@admin.register(LessonRevision)
+class LessonRevisionAdmin(admin.ModelAdmin):
+    list_display = ("id", "target_type", "verdict", "text", "created_at")
+    list_filter = ("verdict",)
+    search_fields = ("text",)
 
 
 @admin.register(FavoriteCharacter)

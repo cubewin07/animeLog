@@ -36,6 +36,18 @@ def escape_yaml_string(val: Optional[str]) -> str:
     return f'"{escaped}"'
 
 
+def _more_words(target, indent: str = "") -> list[str]:
+    """The letter written when starting, and what you thought when the lesson came back."""
+    lines = []
+    if getattr(target, "expectation", None):
+        lines.append(f"{indent}- **When I started:**\n{format_blockquote(target.expectation, prefix=indent + '    > ')}")
+    for revision in reversed(target.lesson_revisions.all()):
+        lines.append(f"{indent}- **{revision.created_at.date().isoformat()}: {revision.get_verdict_display()}**")
+        if revision.text:
+            lines.append(format_blockquote(revision.text, prefix=indent + "    > "))
+    return lines
+
+
 def _export_querysets(
     series_qs: Optional[QuerySet] = None,
     rewatches_qs: Optional[QuerySet] = None,
@@ -47,8 +59,10 @@ def _export_querysets(
             .prefetch_related(
                 "genres",
                 "seasons__studios",
-                "seasons__episode_notes",
+                "seasons__episode_notes__lesson_revisions",
+                "seasons__lesson_revisions",
                 "movies__studios",
+                "movies__lesson_revisions",
                 "favorite_characters",
                 "rewatches",
             )
@@ -147,11 +161,13 @@ def generate_journal_markdown(
             )
             if season.notes:
                 md_lines.append(f"\n{format_blockquote(season.notes)}\n")
+            md_lines.extend(_more_words(season))
 
             for ep in season.episode_notes.all():
                 ep_score = f" [{ep.rating}/10]" if ep.rating else ""
                 ep_quote = f"\n{format_blockquote(ep.note, prefix='    > ')}" if "\n" in ep.note else f": {ep.note}"
                 md_lines.append(f"- **Ep {ep.episode_number}{ep_score}**{ep_quote}")
+                md_lines.extend(_more_words(ep, indent="    "))
 
         for movie in s.movies.all():
             score_str = f" · Rating: {movie.rating}/10" if movie.rating else ""
@@ -160,6 +176,7 @@ def generate_journal_markdown(
             )
             if movie.notes:
                 md_lines.append(f"\n{format_blockquote(movie.notes)}\n")
+            md_lines.extend(_more_words(movie))
 
         md_lines.append("")
 

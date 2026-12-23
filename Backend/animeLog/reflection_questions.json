@@ -1,0 +1,43 @@
+[
+  {"for": ["lesson"], "text": "What was the pivotal moment where a character had to sacrifice something they wanted for something they believed in?"},
+  {"for": ["lesson"], "text": "Where in your own life have you faced a similar dilemma, or where are you avoiding a hard choice now?"},
+  {"for": ["lesson"], "text": "If you had to sum up what {title} taught you in one sentence for your future self, what is it?"},
+  {"for": ["lesson"], "text": "What did you believe before {title} that you hold a little less tightly now?"},
+  {"for": ["lesson"], "text": "Who would you tell to watch {title}, and what do you hope they notice?"},
+
+  {"for": ["episode"], "text": "Which moment in episode {episode} would you describe to a friend first, and why that one?"},
+  {"for": ["episode"], "text": "Whose choice in this episode did you disagree with? What would you have done?"},
+  {"for": ["episode"], "text": "What did this episode make you feel that you did not expect?"},
+  {"for": ["episode"], "text": "What quiet detail in episode {episode} do you want to remember?"},
+
+  {"for": ["rewatch"], "text": "What has real life taught you since the first time that made you see {title} differently?"},
+  {"for": ["rewatch"], "text": "Did you side with someone you dismissed the first time?"},
+  {"for": ["rewatch"], "text": "What quiet detail or foreshadowing hit you hardest now that you already knew the ending?"},
+
+  {"for": ["character"], "text": "Which single choice made {character} unforgettable?"},
+  {"for": ["character"], "text": "What flaw makes {character}'s strength feel earned?"},
+  {"for": ["character"], "text": "When would you like to act a little more like {character}?"},
+  {"for": ["character"], "text": "What does {character} remind you of in someone you know?"},
+
+  {"for": ["moment"], "text": "What would {title} lose without this moment?"},
+  {"for": ["moment"], "text": "What were you thinking about in your own life when this moment landed?"},
+  {"for": ["moment"], "text": "Why this moment, and not the one before it?"},
+
+  {"for": ["letter"], "text": "Why are you starting {title} now, and not a year ago?"},
+  {"for": ["letter"], "text": "What do you hope {title} gives you?"},
+  {"for": ["letter"], "text": "What have you heard about {title}, and do you believe it?"},
+  {"for": ["letter"], "text": "What is going on in your life as you press play?"},
+
+  {"for": ["lesson"], "genres": ["Seinen", "Historical", "Action", "Military"], "text": "How did the protagonist's definition of victory change between the beginning and the end?"},
+  {"for": ["lesson"], "genres": ["Seinen", "Historical", "Action", "Military", "Thriller"], "text": "What was the price paid for revenge or obsession?"},
+  {"for": ["lesson", "episode"], "genres": ["Fantasy", "Adventure", "Drama"], "text": "What routine conversation or relationship in your day-to-day life are you taking for granted?"},
+  {"for": ["lesson"], "genres": ["Fantasy", "Supernatural", "Drama"], "text": "How does awareness of death change how you want to spend this week?"},
+  {"for": ["lesson", "episode"], "genres": ["Psychological", "Sci-Fi", "Mystery", "Thriller", "Suspense"], "text": "Where are you trying to be a solitary hero instead of letting others help?"},
+  {"for": ["lesson"], "genres": ["Psychological", "Sci-Fi"], "text": "If a system promises safety in exchange for moral agency, is the trade worthwhile?"},
+  {"for": ["lesson", "episode"], "genres": ["Slice of Life", "Music", "School", "Sports"], "text": "What gave the characters the courage to start before they felt ready?"},
+  {"for": ["lesson"], "genres": ["Slice of Life", "Music", "Sports", "Award Winning"], "text": "How do they handle the gap between their taste and their current skill?"},
+
+  {"for": ["lesson"], "titles": ["Vinland Saga"], "text": "Thors says \"You have no enemies.\" Who in your life do you treat as an adversary, and what would change if you stopped?"},
+  {"for": ["lesson"], "titles": ["Frieren"], "text": "Frieren understands too late what ten years meant. What are you taking for granted that you will want back?"},
+  {"for": ["lesson", "character"], "titles": ["Steins;Gate"], "characters": ["Okabe"], "text": "Okabe tries to carry every timeline alone. Where are you doing that?"}
+]
