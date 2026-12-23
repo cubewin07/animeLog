@@ -15,6 +15,7 @@ import { QuestionButton } from '../../ui/QuestionButton';
 import { Select } from '../../ui/Select';
 import { Async } from '../../ui/states';
 import { useToast } from '../../ui/Toast';
+import { AroundWatches } from './AroundThen';
 import { ThenAndNowButton } from './ThenAndNow';
 
 interface RewatchDraft {
@@ -23,6 +24,7 @@ interface RewatchDraft {
   finishDate: string;
   rating: string;
   notes: string;
+  context: string;
 }
 
 const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
@@ -142,6 +144,21 @@ function RewatchForm({
         <QuestionButton kind="rewatch" value={draft.notes} series={series.id} />
       </div>
 
+      <div className="title-field">
+        <label className="label" htmlFor="rewatch-context">
+          Your life at the time
+        </label>
+        <textarea
+          id="rewatch-context"
+          className="field release-note-input"
+          rows={2}
+          value={draft.context}
+          disabled={saving}
+          placeholder="Who you watched with, where, what was going on…"
+          onChange={(event) => setDraft({ ...draft, context: event.target.value })}
+        />
+      </div>
+
       {error && (
         <p className="field-error" role="alert">
           {error}
@@ -163,6 +180,7 @@ function RewatchCard({ rewatch, series }: { rewatch: Rewatch; series: Series }) 
   const toast = useToast();
   const deleted = useDeletedToast();
   const [editing, setEditing] = useState(false);
+  const [showsAround, setShowsAround] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const thenWatch = originalForRewatch(rewatch, series);
@@ -176,6 +194,7 @@ function RewatchCard({ rewatch, series }: { rewatch: Rewatch; series: Series }) 
       finish_date: draft.finishDate || null,
       rating: draft.rating ? Number(draft.rating) : null,
       notes: draft.notes.trim() || null,
+      context: draft.context.trim() || null,
     });
     await refreshRewatches();
     toast('Rewatch saved');
@@ -200,6 +219,16 @@ function RewatchCard({ rewatch, series }: { rewatch: Rewatch; series: Series }) 
         <span className="dim">{thenWatch.title} · watched again</span>
         <div className="actions">
           {!editing && target && <ThenAndNowButton target={target} what={thenWatch.title} />}
+          {!editing && !rewatch.episode_number && (
+            <button
+              type="button"
+              className="btn btn-quiet"
+              aria-expanded={showsAround}
+              onClick={() => setShowsAround(!showsAround)}
+            >
+              Around this time<span className="visually-hidden">: {thenWatch.title}</span>
+            </button>
+          )}
           {!editing && (
             <button type="button" className="btn btn-quiet" onClick={() => setEditing(true)}>
               Edit rewatch
@@ -237,6 +266,7 @@ function RewatchCard({ rewatch, series }: { rewatch: Rewatch; series: Series }) 
             finishDate: rewatch.finish_date ?? '',
             rating: rewatch.rating != null ? String(rewatch.rating) : '',
             notes: rewatch.notes ?? '',
+            context: rewatch.context ?? '',
           }}
           submitLabel="Save rewatch"
           onSave={saveEdit}
@@ -257,9 +287,11 @@ function RewatchCard({ rewatch, series }: { rewatch: Rewatch; series: Series }) 
             <p className={rewatch.notes?.trim() ? 'then-now-note' : 'then-now-note dim'}>
               {rewatch.notes?.trim() || 'Nothing written yet.'}
             </p>
+            {rewatch.context?.trim() && <p className="then-now-note then-now-life">{rewatch.context.trim()}</p>}
           </div>
         </div>
       )}
+      {!editing && showsAround && <AroundWatches type="rewatch" id={rewatch.id} />}
     </article>
   );
 }
@@ -295,6 +327,7 @@ export function ShowRewatches({ series, selected }: { series: Series; selected: 
       finish_date: draft.finishDate || null,
       rating: draft.rating ? Number(draft.rating) : null,
       notes: draft.notes.trim() || null,
+      context: draft.context.trim() || null,
     });
     await refreshRewatches();
     toast('Rewatch saved');
@@ -323,6 +356,7 @@ export function ShowRewatches({ series, selected }: { series: Series; selected: 
               finishDate: '',
               rating: '',
               notes: '',
+              context: '',
             }}
             submitLabel="Save rewatch"
             onSave={create}

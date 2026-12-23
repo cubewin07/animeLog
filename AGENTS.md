@@ -25,7 +25,7 @@ Source of truth: `Backend/animeLog/models.py`.
 | Model | Role |
 |-------|------|
 | `AnimeSeries` / `AnimeSeason` / `AnimeMovie` | A show you are logging and its releases. `notes` is the lesson/memory. A series has a `gallery_images` set and a chosen `cover_image`. |
-| `Rewatch` | A later pass through an anime. First-class because rewatching is how lessons deepen. |
+| `Rewatch` | A later pass through an anime. First-class because rewatching is how lessons deepen. Seasons, movies and rewatches also keep a `context`: your life at the time. |
 | `FavoriteCharacter` | A character worth remembering. `why` is the lesson; `cover_image` is the portrait; `images` is their gallery. |
 | `Moment` | A scene, line or character moment from a show, with ordered images (`MomentImage`) and the characters involved. Asked for in the moments redesign. |
 | `WatchSession` | One sitting with an episode or movie: the watch-along clock, then a score and one thought. At most one open at a time. |

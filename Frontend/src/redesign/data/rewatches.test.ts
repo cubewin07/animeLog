@@ -13,6 +13,7 @@ const season: Season = {
   rating: 10,
   notes: "Erwin's charge.",
   expectation: null,
+  context: null,
   start_date: '2023-03-01',
   finish_date: '2023-03-20',
   created_at: '2023-03-01T00:00:00Z',
@@ -31,6 +32,7 @@ const movie: Movie = {
   rating: 9,
   notes: 'Nothing left unsaid.',
   expectation: null,
+  context: null,
   start_date: '2024-03-01',
   finish_date: '2024-03-10',
   created_at: '2024-03-01T00:00:00Z',
@@ -59,6 +61,7 @@ const baseRewatch: Rewatch = {
   finish_date: '2026-08-15',
   rating: 10,
   notes: 'Hits harder knowing the ending.',
+        context: null,
 };
 
 describe('originalForRewatch', () => {

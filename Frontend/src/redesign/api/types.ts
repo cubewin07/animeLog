@@ -274,6 +274,8 @@ export interface Season {
   notes: string | null;
   /** A letter to yourself from when you started, shown again at the end. */
   expectation: string | null;
+  /** Your life at the time: who you watched with, where, what was going on. */
+  context: string | null;
   start_date: string | null;
   finish_date: string | null;
   created_at: string;
@@ -293,6 +295,8 @@ export interface Movie {
   notes: string | null;
   /** A letter to yourself from when you started, shown again at the end. */
   expectation: string | null;
+  /** Your life at the time: who you watched with, where, what was going on. */
+  context: string | null;
   start_date: string | null;
   finish_date: string | null;
   created_at: string;
@@ -389,6 +393,8 @@ export interface Rewatch {
   finish_date: string | null;
   rating: number | null;
   notes: string | null;
+  /** Your life at the time. */
+  context: string | null;
 }
 
 export interface RewatchInput {
@@ -398,6 +404,41 @@ export interface RewatchInput {
   finish_date?: string | null;
   rating?: number | null;
   notes?: string | null;
+  context?: string | null;
+}
+
+/** Another watch near the one you look at. */
+export interface AroundWatch {
+  key: string;
+  is_rewatch: boolean;
+  series: { id: number; title: string; cover_url: string | null };
+  /** Null when the whole show was watched again. */
+  release: { type: 'season' | 'movie'; id: number; title: string } | null;
+  from: string;
+  to: string;
+  ongoing: boolean;
+  rating: number | null;
+}
+
+/** The days of a watch; both null when it has no dates. */
+export interface Around {
+  from: string | null;
+  to: string | null;
+  ongoing: boolean;
+  watches: AroundWatch[];
+  /** Further watches near it that are not listed. */
+  more: number;
+}
+
+/** What Pulse recorded over a span of days. */
+export interface WorkDays {
+  /** Days with anything recorded. */
+  days: number;
+  commits: number;
+  focus_min: number;
+  active_min: number;
+  /** `owner/name`, the busiest first. */
+  projects: string[];
 }
 
 export type QuestionKind = 'lesson' | 'episode' | 'rewatch' | 'character' | 'moment' | 'letter';
@@ -438,6 +479,8 @@ export interface ThenAndNow {
     rewatch: number | null;
     rating: number | null;
     notes: string;
+    /** Your life at the time; empty when nothing was written. */
+    context: string;
     date: string | null;
     change: number | null;
   }[];

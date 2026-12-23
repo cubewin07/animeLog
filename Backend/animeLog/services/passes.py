@@ -18,19 +18,27 @@ def then_and_now(release, episode=None) -> dict:
         first = {
             "rating": note.rating if note else None,
             "notes": (note.note if note else "") or "",
+            "context": "",
             "date": _day(note.created_at.date()) if note else None,
         }
     else:
         first = {
             "rating": release.rating,
             "notes": release.notes or "",
+            "context": release.context or "",
             "date": _day(release.finish_date or release.start_date),
         }
     rewatches = release.rewatches.filter(episode_number=episode)
     # One with no dates can't be placed, so it goes last
     ordered = sorted(rewatches, key=lambda r: (r.start_date or r.finish_date or date.max, r.pk))
     passes = [{"rewatch": None, **first}] + [
-        {"rewatch": r.pk, "rating": r.rating, "notes": r.notes or "", "date": _day(r.finish_date or r.start_date)}
+        {
+            "rewatch": r.pk,
+            "rating": r.rating,
+            "notes": r.notes or "",
+            "context": r.context or "",
+            "date": _day(r.finish_date or r.start_date),
+        }
         for r in ordered
     ]
     before = None

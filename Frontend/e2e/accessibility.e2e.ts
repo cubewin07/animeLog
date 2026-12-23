@@ -44,7 +44,12 @@ async function fill(journal: Journal) {
   // Enough for the episode curve, a returning lesson and a sealed letter
   await journal.note(frieren.season, 2, 'The song again.', 7);
   await journal.patch(`/seasons/${frieren.season}/`, { expectation: 'Something quiet.' });
-  await journal.patch(`/seasons/${mushishi.season}/`, { notes: 'Leave things be.', finish_date: '2024-02-01' });
+  await journal.patch(`/seasons/${mushishi.season}/`, {
+    notes: 'Leave things be.',
+    context: 'Rain all week.',
+    start_date: '2024-01-02',
+    finish_date: '2024-02-01',
+  });
   const [himmel] = await journal.get<{ id: number }[]>(`/characters/?series=${frieren.id}`);
   return { frieren, mushishi, himmel };
 }

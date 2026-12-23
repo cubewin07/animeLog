@@ -280,6 +280,7 @@ def import_journal_json(data: dict[str, Any]) -> dict[str, Any]:
                         "rating": sea.get("rating"),
                         "notes": sea.get("notes") or "",
                         "expectation": sea.get("expectation") or None,
+                        "context": sea.get("context") or None,
                         "progress": sea.get("progress") or 0,
                         "total_episodes": sea.get("total_episodes"),
                         "start_date": sea.get("start_date"),
@@ -318,6 +319,7 @@ def import_journal_json(data: dict[str, Any]) -> dict[str, Any]:
                         "rating": mov.get("rating"),
                         "notes": mov.get("notes") or "",
                         "expectation": mov.get("expectation") or None,
+                        "context": mov.get("context") or None,
                         "progress_minutes": mov.get("progress_minutes") or 0,
                         "total_minutes": mov.get("total_minutes"),
                         "start_date": mov.get("start_date"),
@@ -371,7 +373,10 @@ def import_journal_json(data: dict[str, Any]) -> dict[str, Any]:
                     taken.add(existing.id)
                     continue
                 created = Rewatch.objects.create(
-                    content_object=target_obj, episode_title=r.get("episode_title"), **fields
+                    content_object=target_obj,
+                    episode_title=r.get("episode_title"),
+                    context=r.get("context") or None,
+                    **fields,
                 )
                 taken.add(created.id)
                 imported["rewatches"] += 1

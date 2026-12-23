@@ -37,6 +37,7 @@ Shipped:
 `animeLog/models.py` is the schema. Match it.
 
 - `notes` on `Anime`/`Rewatch` and `why` on `FavoriteCharacter` are the journal. Do not drop or hide them on the API.
+- `context` on seasons, movies and rewatches is your life at the time. `/around/` on each lists what else was watched then (`services/around.py`); `/api/work-days/` reads Pulse (`services/pulse_days.py`, `PULSE_COMMAND`), is closed to client tokens and stores nothing.
 - `Genre` and `Studio` are anime tags.
 - Status enums stay as `TextChoices` with the current values (`WATCHING`, `PLAN_TO_WATCH`, …).
 - Nested writes: creating an anime may include genres, studios, favorite characters. Rewatches are added after the anime exists.

@@ -102,6 +102,10 @@ CLOUDINARY_STORAGE = {
     'API_SECRET': env('CLOUDINARY_API_SECRET'),
 }
 
+# Pulse, for what you were working on when you watched something (services/pulse_days.py).
+# Empty finds the installed one; /usr/bin/false turns it off.
+PULSE_COMMAND = env('PULSE_COMMAND', default='')
+
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
 

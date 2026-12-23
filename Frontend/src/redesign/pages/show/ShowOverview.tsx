@@ -24,6 +24,7 @@ import { MomentCard, MomentGrid } from "../../ui/MomentCard";
 import { useToast } from "../../ui/Toast";
 import { Async } from "../../ui/states";
 import { EpisodeDialog, inSeason } from "./ShowEpisodes";
+import { AroundThen } from "./AroundThen";
 import { LessonHistory } from "./LessonHistory";
 import { ShowReleases } from "./ShowReleases";
 import { ThenAndNowButton } from "./ThenAndNow";
@@ -430,6 +431,12 @@ export function ShowOverview({
           )}
         </Async>
       </section>
+      {selected && (
+        <AroundThen
+          key={`${selected.type}-${releaseOf(selected).id}`}
+          release={selected}
+        />
+      )}
       <Characters series={series} />
       <RewatchPreview series={series} selected={selected} />
       <GalleryPreview series={series} />

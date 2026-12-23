@@ -550,6 +550,14 @@ button.show-hero-cover.is-generated:active {
   line-height: 1.55;
 }
 
+/* Your life then, set apart from what you thought of the show. */
+.then-now-life {
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--rule);
+  color: var(--ink-2);
+  white-space: pre-line;
+}
+
 @media (max-width: 820px) {
   .rewatch-dates,
   .then-now {

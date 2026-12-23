@@ -14,6 +14,7 @@ const season = (overrides: Partial<Season> = {}): Season => ({
   rating: null,
   notes: null,
   expectation: null,
+  context: null,
   start_date: null,
   finish_date: null,
   created_at: '2026-01-01T00:00:00Z',
