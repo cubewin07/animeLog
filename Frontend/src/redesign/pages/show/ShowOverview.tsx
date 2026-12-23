@@ -3,9 +3,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, paths } from "../../api/endpoints";
 import { describeError } from "../../api/http";
-import type { ExternalId, Gallery, Moment, Rewatch, Series } from "../../api/types";
-import { releaseOf, type Release } from "../../data/library";
-import { formatWatchDate, originalForRewatch } from "../../data/rewatches";
+import type { EpisodeCurve as Curve, ExternalId, Gallery, Moment, Rewatch, Series } from "../../api/types";
+import { COMPLETED, WATCHING, releaseOf, statusOf, type Release } from "../../data/library";
+import { formatWatchDate, originalForRewatch, rewatchedRelease } from "../../data/rewatches";
 import { withReleaseParam } from "../../data/showReleases";
 import { refreshAfterWrite } from "../../data/refresh";
 import { invalidate } from "../../data/store";
@@ -15,13 +15,18 @@ import { AddImagesTile } from "../../gallery/AddImagesTile";
 import { useGalleryViewer } from "../../gallery/useGalleryViewer";
 import { useUpload } from "../../gallery/useUpload";
 import { useMomentOpener } from "../../moments/useMomentOpener";
+import { EpisodeCurve } from "../../ui/EpisodeCurve";
 import { EpisodeMap } from "../../ui/EpisodeMap";
+import { LetterFromStart, LetterPrompt } from "../../ui/Letter";
+import { QuestionButton } from "../../ui/QuestionButton";
 import { ImageTile } from "../../ui/ImageTile";
 import { MomentCard, MomentGrid } from "../../ui/MomentCard";
 import { useToast } from "../../ui/Toast";
 import { Async } from "../../ui/states";
 import { EpisodeDialog, inSeason } from "./ShowEpisodes";
+import { LessonHistory } from "./LessonHistory";
 import { ShowReleases } from "./ShowReleases";
+import { ThenAndNowButton } from "./ThenAndNow";
 import { NewCharacterDialog } from "../characters/NewCharacterDialog";
 import { SLOT, bg, sized } from "../../ui/images";
 import { tidyMeta } from "../../ui/metaText";
@@ -110,6 +115,11 @@ function ReleaseNote({ selected }: { selected: Release | null }) {
             disabled={saving}
             onChange={(event) => setDraft(event.target.value)}
           />
+          <QuestionButton
+            kind="lesson"
+            value={draft}
+            series={selected.series.id}
+          />
           {error && (
             <p className="field-error" role="alert">
               {error}
@@ -150,10 +160,51 @@ function ReleaseNote({ selected }: { selected: Release | null }) {
               ? `Edit ${selected.type === "season" ? "season" : "movie"} note`
               : "Write a note"}
           </button>
+          <LessonHistory
+            series={selected.series.id}
+            type={selected.type}
+            id={item.id}
+          />
         </>
       )}
+      <Letter selected={selected} />
     </section>
   );
+}
+
+/** The letter to yourself: asked for while nothing is watched yet, sealed until the end. */
+function Letter({ selected }: { selected: Release }) {
+  const key = `${selected.type}-${releaseOf(selected).id}`;
+  const [skipped, setSkipped] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
+  const status = statusOf(selected);
+  if (!releaseOf(selected).expectation?.trim()) {
+    const watched =
+      selected.type === "season"
+        ? selected.season.progress
+        : selected.movie.progress_minutes;
+    const starting = status === WATCHING && !watched;
+    if (!starting || skipped === key) return null;
+    return (
+      <LetterPrompt key={key} release={selected} onDone={() => setSkipped(key)} />
+    );
+  }
+  if (status === COMPLETED || opened === key)
+    return <LetterFromStart release={selected} />;
+  return (
+    <p className="dim letter-waiting">
+      Your letter to yourself opens when you finish.{" "}
+      <button type="button" className="link-btn" onClick={() => setOpened(key)}>
+        Read it now
+      </button>
+    </p>
+  );
+}
+
+/** The season's scores, episode by episode, once there are two to join. */
+function Feelings({ season }: { season: number }) {
+  const curve = useApi<Curve>(paths.curve(season));
+  return curve.data ? <EpisodeCurve curve={curve.data} /> : null;
 }
 
 function Characters({ series }: { series: Series }) {
@@ -263,6 +314,7 @@ function RewatchPreview({
   const thenWatch = originalForRewatch(latest, series);
   const thenDate = formatWatchDate(thenWatch.date);
   const nowDate = formatWatchDate(latest.finish_date ?? latest.start_date);
+  const target = rewatchedRelease(latest);
   return (
     <section>
       <h2>
@@ -272,9 +324,12 @@ function RewatchPreview({
         </Link>
       </h2>
       <div className="rewatch-card">
-        <span className="dim then-now-label">
-          {thenWatch.title} · watched again
-        </span>
+        <div className="rewatch-card-head">
+          <span className="dim then-now-label">
+            {thenWatch.title} · watched again
+          </span>
+          {target && <ThenAndNowButton target={target} what={thenWatch.title} />}
+        </div>
         <div className="then-now">
           <div className="then-now-col">
             <span className="dim then-now-label">
@@ -340,6 +395,7 @@ export function ShowOverview({
           onSelect={(ep) => setOpenEpisode(ep)}
         />
       )}
+      {season && <Feelings key={season.id} season={season.id} />}
       <section>
         <h2>
           Moments{" "}

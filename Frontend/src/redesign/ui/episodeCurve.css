@@ -1,0 +1,149 @@
+/* Your score for each episode, on the show's Overview. Lines differ by dash as well as by ink. */
+
+.curve-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-8) 0 var(--space-4);
+}
+
+.curve-head h2 {
+  margin: 0;
+}
+
+.curve-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.curve-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.curve-plot {
+  position: relative;
+}
+
+.curve-plot > svg {
+  display: block;
+  max-width: 100%;
+  touch-action: pan-y;
+}
+
+.curve-grid {
+  stroke: var(--rule);
+}
+
+.curve-cursor {
+  stroke: var(--field);
+}
+
+.curve-label {
+  fill: var(--ink-2);
+  font: 400 var(--text-xs) / 1 var(--font-ui);
+}
+
+.curve-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.curve-line.is-pass-1 {
+  stroke: var(--ink-2);
+  stroke-dasharray: 7 5;
+}
+
+.curve-line.is-pass-2 {
+  stroke: var(--ink-2);
+  stroke-dasharray: 1 5;
+}
+
+.curve-line.is-pass-3 {
+  stroke: var(--ink-2);
+  stroke-dasharray: 10 4 1 4;
+}
+
+.curve-dot {
+  fill: var(--ink);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+
+.curve-dot.is-rewatch {
+  fill: var(--bg);
+  stroke: var(--ink-2);
+}
+
+.curve-tip {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-1);
+  width: max-content;
+  max-width: min(260px, 48%);
+  margin-left: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shade);
+  font-size: var(--text-sm);
+  pointer-events: none;
+}
+
+.curve-tip.is-left {
+  margin-left: calc(-1 * var(--space-3));
+  transform: translateX(-100%);
+}
+
+.curve-tip-note {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.curve-table {
+  margin-top: var(--space-2);
+  font-size: var(--text-md);
+}
+
+.curve-table summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.curve-table-scroll {
+  max-height: 320px;
+  overflow: auto;
+}
+
+.curve-table table {
+  border-collapse: collapse;
+}
+
+.curve-table :is(th, td) {
+  padding: var(--space-2) var(--space-4) var(--space-2) 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: start;
+  vertical-align: top;
+}
+
+.curve-table td {
+  max-width: var(--measure);
+}

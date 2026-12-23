@@ -564,3 +564,72 @@ button.show-hero-cover.is-generated:active {
     border-top: 1px solid var(--rule);
   }
 }
+
+/* Every pass side by side (Then and now). */
+.passes-drift {
+  margin: 0 0 var(--space-5);
+  font: 800 var(--text-h2) / var(--leading-title) var(--font-display);
+}
+
+.passes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: var(--space-6) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.passes li {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--rule);
+}
+
+.passes h3 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.passes .then-now-note {
+  white-space: pre-line;
+}
+
+.passes-change {
+  color: var(--ink-2);
+  font: 400 var(--text-md) / 1 var(--font-ui);
+}
+
+/* What you thought when a lesson came back. */
+.lesson-history {
+  max-width: var(--measure);
+  margin-top: var(--space-5);
+}
+
+.lesson-history h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+}
+
+.lesson-history ol {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lesson-history p {
+  margin: 0;
+}
+
+.lesson-history-meta {
+  font-size: var(--text-sm);
+}
+
+.lesson-history-text {
+  font: 600 var(--text-md) / var(--leading-serif) var(--font-display);
+  white-space: pre-line;
+}

@@ -18,7 +18,7 @@ from django.db.models import F, QuerySet
 from django.db.models.deletion import Collector
 from django.utils import timezone
 
-from ..models import DeletedBatch, Image, RankEntry, RankListItem, Rewatch, validate_rank_target
+from ..models import DeletedBatch, Image, LessonRevision, RankEntry, RankListItem, Rewatch, validate_rank_target
 
 KEEP_FOR = timedelta(hours=1)
 
@@ -102,7 +102,7 @@ def _check_generic_targets(objects):
     """Ensure restored GenericForeignKey targets still exist and still match their ranking kind."""
     for o in objects:
         item = o.object
-        if not isinstance(item, (RankEntry, RankListItem, Rewatch)):
+        if not isinstance(item, (RankEntry, RankListItem, Rewatch, LessonRevision)):
             continue
         model_cls = item.content_type.model_class()
         if model_cls is None:

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Movie, Rewatch, Season, Series } from '../api/types';
-import { originalForRewatch, rewatchTargetPayload } from './rewatches';
+import { originalForRewatch, rewatchTargetPayload, rewatchedRelease } from './rewatches';
 
 const season: Season = {
   id: 3,
@@ -12,6 +12,7 @@ const season: Season = {
   total_episodes: 22,
   rating: 10,
   notes: "Erwin's charge.",
+  expectation: null,
   start_date: '2023-03-01',
   finish_date: '2023-03-20',
   created_at: '2023-03-01T00:00:00Z',
@@ -29,6 +30,7 @@ const movie: Movie = {
   total_minutes: 90,
   rating: 9,
   notes: 'Nothing left unsaid.',
+  expectation: null,
   start_date: '2024-03-01',
   finish_date: '2024-03-10',
   created_at: '2024-03-01T00:00:00Z',
@@ -89,6 +91,28 @@ describe('originalForRewatch', () => {
       rating: 9.5,
       notes: "Erwin's charge.",
     });
+  });
+});
+
+describe('an episode rewatch', () => {
+  const note = { id: 1, season: 3, episode_number: 4, episode_title: null, note: 'The wall.', rating: 8, created_at: '2023-01-05T09:00:00Z' };
+  const again = { ...baseRewatch, episode_number: 4 };
+
+  it('is compared with that episode, not the season', () => {
+    const noted = { ...series, seasons: [{ ...season, episode_notes: [note] }] };
+    expect(originalForRewatch(again, noted)).toEqual({
+      title: 'Season 3 · Episode 4',
+      date: note.created_at,
+      rating: 8,
+      notes: 'The wall.',
+    });
+    expect(originalForRewatch(again, series)).toMatchObject({ rating: null, notes: null });
+  });
+
+  it('knows which release and episode it is of', () => {
+    expect(rewatchedRelease(again)).toEqual({ type: 'season', id: 3, episode: 4 });
+    expect(rewatchedRelease({ ...baseRewatch, target_type: 'movie', target_id: 7 })).toEqual({ type: 'movie', id: 7, episode: null });
+    expect(rewatchedRelease({ ...baseRewatch, target_type: 'series', target_id: 1 })).toBeNull();
   });
 });
 

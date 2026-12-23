@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test as base, type APIRequestContext, type Page } from '@playwright/test';
 
 /** The tests' own Django (playwright.config.ts), reached directly to set up data quickly. */
-const API = 'http://127.0.0.1:8010/api';
+const API = `http://127.0.0.1:${process.env.ANIMELOG_E2E_API_PORT ?? 8010}/api`;
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
 type Status = 'WATCHING' | 'COMPLETED' | 'ON_HOLD' | 'DROPPED' | 'PLAN_TO_WATCH';

@@ -36,6 +36,8 @@ export interface ReleaseDraft {
   /** '' or '1'…'10'. */
   rating: string;
   notes: string;
+  /** The letter to yourself from when you started. */
+  expectation: string;
 }
 
 export type ReleaseErrors = Partial<Record<'title' | 'number' | 'total' | 'progress' | 'finishDate', string>>;
@@ -60,6 +62,7 @@ export function newRelease(type: ReleaseType, series?: Pick<Series, 'seasons'>):
     finishDate: '',
     rating: '',
     notes: '',
+    expectation: '',
   };
 }
 
@@ -82,6 +85,7 @@ export function releaseFromSeason(season: Season): ReleaseDraft {
     finishDate: season.finish_date ?? '',
     rating: text(season.rating),
     notes: season.notes ?? '',
+    expectation: season.expectation ?? '',
   };
 }
 
@@ -97,6 +101,7 @@ export function releaseFromMovie(movie: Movie): ReleaseDraft {
     finishDate: movie.finish_date ?? '',
     rating: text(movie.rating),
     notes: movie.notes ?? '',
+    expectation: movie.expectation ?? '',
   };
 }
 
@@ -157,6 +162,7 @@ export function releaseInput(draft: ReleaseDraft) {
     finish_date: planned ? null : draft.finishDate || null,
     rating: planned ? null : draft.rating ? Number(draft.rating) : null,
     notes: draft.notes.trim() || null,
+    expectation: draft.expectation.trim() || null,
   };
   const total = draft.total.trim() ? Number(draft.total) : null;
   const progress = planned ? 0 : Number(draft.progress || 0);

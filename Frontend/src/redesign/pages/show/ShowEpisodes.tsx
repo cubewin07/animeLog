@@ -48,7 +48,7 @@ export function EpisodeDialog({
       title={`${series.title}${many ? ` · ${season.title}` : ''} · Episode ${episode}`}
       onClose={onClose}
     >
-      <EpisodeThought seasonId={season.id} episode={episode} note={note} />
+      <EpisodeThought seriesId={series.id} seasonId={season.id} episode={episode} note={note} />
       <AddButtons onAdd={add} />
       {moments.length ? (
         <MomentGrid>

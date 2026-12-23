@@ -1,0 +1,22 @@
+/* A question for an empty reflection box. */
+
+.question {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  max-width: var(--measure);
+}
+
+.question-text {
+  margin: 0;
+  font: 600 var(--text-md) / var(--leading-serif) var(--font-display);
+}
+
+.question-text:empty {
+  display: none;
+}
+
+.question-ask {
+  min-height: var(--target);
+  font-size: var(--text-md);
+}

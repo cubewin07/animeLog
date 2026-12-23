@@ -21,9 +21,12 @@ from ..models import (
     AnimeSeason,
     AnimeSeries,
     CaptureSource,
+    EpisodeNote,
     ExternalId,
     FavoriteCharacter,
     Image,
+    LessonRevision,
+    LessonVerdict,
     Moment,
     MomentImage,
     MomentKind,
@@ -46,6 +49,8 @@ def _ref(obj) -> Optional[dict]:
         return {"type": "season", "series": obj.series.title, "season_number": obj.season_number}
     if isinstance(obj, AnimeMovie):
         return {"type": "movie", "series": obj.series.title, "title": obj.title}
+    if isinstance(obj, EpisodeNote):
+        return {**_ref(obj.season), "type": "episode", "episode_number": obj.episode_number}
     if isinstance(obj, Moment):
         return {"type": "moment", "uuid": str(obj.uuid)}
     if isinstance(obj, FavoriteCharacter):
@@ -129,6 +134,17 @@ def export_data() -> dict[str, Any]:
             {"provider": link.provider, "value": link.value, "target": _ref(link.season or link.movie or link.series)}
             for link in ExternalId.objects.select_related("series", "season__series", "movie__series")
         ],
+        "lesson_revisions": [
+            {
+                "uuid": str(r.uuid),
+                "target": _ref(r.content_object),
+                "verdict": r.verdict,
+                "text": r.text,
+                "created_at": r.created_at.isoformat(),
+            }
+            for r in LessonRevision.objects.prefetch_related("content_object").order_by("created_at", "id")
+            if r.content_object
+        ],
     }
 
 
@@ -167,6 +183,12 @@ def _resolve(ref) -> Optional[Any]:
         return series
     if kind == "season":
         return series.seasons.filter(season_number=ref.get("season_number")).first()
+    if kind == "episode":
+        return EpisodeNote.objects.filter(
+            season__series=series,
+            season__season_number=_whole(ref.get("season_number"), 1),
+            episode_number=_whole(ref.get("episode_number"), 1),
+        ).first()
     if kind == "movie":
         return series.movies.filter(title__iexact=ref.get("title") or "").first()
     if kind == "character":
@@ -358,6 +380,26 @@ def _import_external_ids(items, counts):
             counts["external_ids"] = counts.get("external_ids", 0) + 1
 
 
+def _import_lesson_revisions(items, counts):
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict) or not _valid_uuid(item.get("uuid")):
+            continue
+        target = _resolve(item.get("target"))
+        text = item["text"].strip() if isinstance(item.get("text"), str) else ""
+        verdict = item.get("verdict")
+        if not isinstance(target, (AnimeSeason, AnimeMovie, EpisodeNote)) or verdict not in LessonVerdict.values:
+            continue
+        if verdict == LessonVerdict.REVISED and not text:
+            continue
+        if LessonRevision.objects.filter(uuid=item["uuid"]).exists():
+            continue
+        revision = LessonRevision.objects.create(
+            uuid=item["uuid"], content_object=target, verdict=verdict, text=text
+        )
+        restore_created_at(revision, item.get("created_at"))
+        counts["lesson_revisions"] = counts.get("lesson_revisions", 0) + 1
+
+
 def import_data(data: dict[str, Any], counts: dict[str, int]) -> None:
     """Merge moments, rankings, lists and sessions from a backup. Run after shows and characters."""
     _import_moments(data.get("moments"), counts)
@@ -365,3 +407,4 @@ def import_data(data: dict[str, Any], counts: dict[str, int]) -> None:
     _import_lists(data.get("rank_lists"), counts)
     _import_sessions(data.get("sessions"), counts)
     _import_external_ids(data.get("external_ids"), counts)
+    _import_lesson_revisions(data.get("lesson_revisions"), counts)

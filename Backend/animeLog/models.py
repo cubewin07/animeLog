@@ -136,6 +136,14 @@ class AnimeSeries(models.Model):
         return self.title
 
 
+class LessonQuerySet(models.QuerySet):
+    """Seasons, movies and episode notes: where a lesson can be written."""
+
+    def with_lesson(self):
+        field = "note" if self.model._meta.model_name == "episodenote" else "notes"
+        return self.exclude(**{f"{field}__isnull": True}).exclude(**{field: ""})
+
+
 class AnimeSeason(models.Model):
     series = models.ForeignKey(
         AnimeSeries,
@@ -171,12 +179,20 @@ class AnimeSeason(models.Model):
     start_date = models.DateField(null=True, blank=True)
     finish_date = models.DateField(null=True, blank=True)
     notes = models.TextField(null=True, blank=True)
+    expectation = models.TextField(
+        null=True,
+        blank=True,
+        help_text="A letter to your future self, written when starting and shown again at the end",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     studios = models.ManyToManyField(Studio, blank=True, related_name="anime_seasons")
     rewatches = GenericRelation("Rewatch", related_query_name="anime_season")
+    lesson_revisions = GenericRelation("LessonRevision", related_query_name="anime_season")
     rank_entries = GenericRelation("RankEntry", related_query_name="anime_season")
     rank_list_items = GenericRelation("RankListItem", related_query_name="anime_season")
+
+    objects = LessonQuerySet.as_manager()
 
     class Meta:
         verbose_name = "Anime Season"
@@ -263,12 +279,20 @@ class AnimeMovie(models.Model):
     start_date = models.DateField(null=True, blank=True)
     finish_date = models.DateField(null=True, blank=True)
     notes = models.TextField(null=True, blank=True)
+    expectation = models.TextField(
+        null=True,
+        blank=True,
+        help_text="A letter to your future self, written when starting and shown again at the end",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     studios = models.ManyToManyField(Studio, blank=True, related_name="anime_movies")
     rewatches = GenericRelation("Rewatch", related_query_name="anime_movie")
+    lesson_revisions = GenericRelation("LessonRevision", related_query_name="anime_movie")
     rank_entries = GenericRelation("RankEntry", related_query_name="anime_movie")
     rank_list_items = GenericRelation("RankListItem", related_query_name="anime_movie")
+
+    objects = LessonQuerySet.as_manager()
 
     class Meta:
         verbose_name = "Anime Movie"
@@ -335,6 +359,9 @@ class EpisodeNote(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     rewatches = GenericRelation("Rewatch", related_query_name="episode_note")
+    lesson_revisions = GenericRelation("LessonRevision", related_query_name="episode_note")
+
+    objects = LessonQuerySet.as_manager()
 
     class Meta:
         verbose_name = "Episode Note"
@@ -460,6 +487,52 @@ class Rewatch(models.Model):
 
     def __str__(self):
         return f"Rewatch: {self.release_title}"
+
+
+class LessonVerdict(models.TextChoices):
+    STILL_TRUE = "STILL_TRUE", "Still true"
+    DIFFERENT = "DIFFERENT", "I see it differently now"
+    REVISED = "REVISED", "Revised"
+
+
+class LessonRevisionQuerySet(models.QuerySet):
+    def for_series(self, series_id):
+        return self.filter(
+            models.Q(anime_season__series_id=series_id)
+            | models.Q(anime_movie__series_id=series_id)
+            | models.Q(episode_note__season__series_id=series_id)
+        )
+
+
+class LessonRevision(models.Model):
+    """What you thought of an old lesson when it came back. The lesson itself stays as you wrote it."""
+
+    uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    content_type = models.ForeignKey(
+        ContentType,
+        on_delete=models.CASCADE,
+        limit_choices_to=models.Q(app_label="animeLog", model__in=["animeseason", "animemovie", "episodenote"]),
+    )
+    object_id = models.PositiveIntegerField()
+    content_object = GenericForeignKey("content_type", "object_id")
+    verdict = models.CharField(max_length=16, choices=LessonVerdict.choices)
+    text = models.TextField(blank=True, default="", help_text="The new wording, or what changed")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = LessonRevisionQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "Lesson revision"
+        verbose_name_plural = "Lesson revisions"
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["content_type", "object_id"])]
+
+    @property
+    def target_type(self) -> str:
+        return {"animeseason": "season", "animemovie": "movie", "episodenote": "episode"}[self.content_type.model]
+
+    def __str__(self):
+        return f"{self.get_verdict_display()}: {self.content_object}"
 
 
 class FavoriteCharacter(models.Model):

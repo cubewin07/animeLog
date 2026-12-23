@@ -343,6 +343,7 @@ class AnimeSeasonSerializer(serializers.ModelSerializer):
             "start_date",
             "finish_date",
             "notes",
+            "expectation",
             "created_at",
             "studios",
             "episode_notes",
@@ -476,6 +477,7 @@ class AnimeMovieSerializer(serializers.ModelSerializer):
             "start_date",
             "finish_date",
             "notes",
+            "expectation",
             "created_at",
             "studios",
             "rewatches",
@@ -583,6 +585,7 @@ class InitialSeasonPayloadSerializer(serializers.Serializer):
     start_date = serializers.DateField(required=False, allow_null=True)
     finish_date = serializers.DateField(required=False, allow_null=True)
     notes = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    expectation = serializers.CharField(required=False, allow_null=True, allow_blank=True)
     studios = WritableNestedManyToManyField(
         queryset=Studio.objects.all(), many=True, required=False
     )

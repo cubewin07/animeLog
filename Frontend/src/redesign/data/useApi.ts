@@ -19,7 +19,9 @@ export function useApi<T>(path: string | null): ApiResource<T> {
     (listener: () => void) => (path ? subscribe(path, listener) : () => {}),
     [path]
   );
-  const snapshot = useSyncExternalStore(subscribeToPath, () => (path ? peek<T>(path) : (IDLE as Snapshot<T>)));
+  const read = () => (path ? peek<T>(path) : (IDLE as Snapshot<T>));
+  // The same on both sides: unit tests render to a string, where React asks for the second one.
+  const snapshot = useSyncExternalStore(subscribeToPath, read, read);
 
   useEffect(() => {
     if (path) void load<T>(path, () => api.get<T>(path));

@@ -10,6 +10,7 @@ import { Dropzone } from '../ui/Dropzone';
 import { CloseIcon } from '../ui/icons';
 import { KIND_INFO } from '../ui/kinds';
 import { MomentCard } from '../ui/MomentCard';
+import { QuestionButton } from '../ui/QuestionButton';
 import { useToast } from '../ui/Toast';
 import { checkDraft, draftToInput, previewOf, showFirst, type Draft, type DraftErrors, type DraftImage } from './draft';
 import './editor.css';
@@ -284,6 +285,7 @@ export function MomentEditor({ initial, onClose, onSaved }: MomentEditorProps) {
               />
             </div>
           </div>
+          <QuestionButton kind="moment" value={draft.why} series={draft.series} />
           {(errors.episode || errors.time) && <p className="field-error">{errors.episode ?? errors.time}</p>}
 
           <p className="label">
