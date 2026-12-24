@@ -7,7 +7,7 @@ from django.core.management import call_command
 from django.test import override_settings
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 
 from .auth import check_mcp_asgi_auth
 from .models import AnimeSeason, AnimeSeries, ClientToken
@@ -50,6 +50,16 @@ class ClientTokenTests(APITestCase):
         self.assertEqual(detail.status_code, status.HTTP_200_OK)
         self.assertNotIn("token", detail.data)
         self.assertNotIn("key_hash", detail.data)
+
+    def test_web_app_can_save_while_signed_in_to_admin(self):
+        client = APIClient(enforce_csrf_checks=True)
+        client.force_login(self.user)
+        client.cookies["csrftoken"] = "a" * 32
+        body = {"name": "From the web app", "scopes": ["read"]}
+        origin = {"HTTP_ORIGIN": "http://localhost:5173"}
+        res = client.post("/api/client-tokens/", body, format="json", HTTP_X_CSRFTOKEN="a" * 32, **origin)
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        self.assertEqual(client.post("/api/client-tokens/", body, format="json", **origin).status_code, status.HTTP_403_FORBIDDEN)
 
     def test_management_command_creates_token(self):
         out = StringIO()

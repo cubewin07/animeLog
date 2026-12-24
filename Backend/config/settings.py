@@ -156,6 +156,8 @@ CORS_ALLOWED_ORIGINS = [
     'http://127.0.0.1:3000',
 ]
 CORS_ALLOW_CREDENTIALS = True
+# A browser signed in to /admin sends its session with the web app's writes, so CSRF is checked against these.
+CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
 
 # Require authentication across the API & MCP (enable when hosted)
 API_REQUIRE_AUTH = env.bool('API_REQUIRE_AUTH', default=False)
