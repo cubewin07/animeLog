@@ -28,7 +28,25 @@ class CannotRestore(Exception):
 
 
 def _prune():
-    DeletedBatch.objects.filter(created_at__lt=timezone.now() - KEEP_FOR).delete()
+    expired = list(DeletedBatch.objects.filter(created_at__lt=timezone.now() - KEEP_FOR))
+    if not expired:
+        return
+    clip_ids = set()
+    for batch in expired:
+        try:
+            for item in serializers.deserialize("json", batch.payload):
+                clip_id = getattr(item.object, "clip_public_id", "")
+                if clip_id:
+                    clip_ids.add(clip_id)
+        except Exception:
+            continue
+    DeletedBatch.objects.filter(pk__in=[b.pk for b in expired]).delete()
+    if clip_ids:
+        from ..models import Moment
+        from . import clips
+
+        still_used = set(Moment.objects.filter(clip_public_id__in=clip_ids).values_list("clip_public_id", flat=True))
+        clips.destroy_clips_later(sorted(clip_ids - still_used))
 
 
 @transaction.atomic
