@@ -141,6 +141,11 @@ def _complete(session, *, episode_score=None, advance_progress=True, release=Non
                 apply_progress_delta(release, session.episode_number - release.progress)
             except ProgressError as exc:
                 raise ValidationError({exc.field: exc.message})
+        thought = (session.thought or "").strip()
+        if thought:
+            old_note = EpisodeNote.objects.filter(season=release, episode_number=session.episode_number).first()
+            session.added_thought = old_note is None or thought not in (old_note.note or "")
+            session.save(update_fields=["added_thought"])
         episode_note = _keep_episode_note(release, session.episode_number, episode_score, session.thought)
     else:
         release = release or AnimeMovie.objects.select_for_update().select_related("series").get(pk=session.movie_id)
@@ -161,9 +166,12 @@ def _complete(session, *, episode_score=None, advance_progress=True, release=Non
                 )
             except ProgressError as exc:
                 raise ValidationError({exc.field: exc.message})
-        if episode_score is not None and release.rating is None:
-            release.rating = episode_score
-            release.save(update_fields=["rating"])
+        if episode_score is not None:
+            session.set_rating = release.rating is None
+            session.save(update_fields=["set_rating"])
+            if session.set_rating:
+                release.rating = episode_score
+                release.save(update_fields=["rating"])
 
     completed_now = not was_completed and release.status == AnimeStatus.COMPLETED
     return release, completed_now, episode_note
@@ -290,7 +298,9 @@ def amend(session, *, episode_score=_UNSET, thought=_UNSET):
         prev_note = note.note if note else ""
 
         if thought is not _UNSET:
-            base = _strip_thought(prev_note, prev_thought)
+            base = _strip_thought(prev_note, prev_thought) if session.added_thought is not False else prev_note
+            session.added_thought = bool(session.thought) and session.thought not in base
+            session.save(update_fields=["added_thought"])
             if session.thought:
                 if not base:
                     updated_text = session.thought
@@ -328,7 +338,10 @@ def amend(session, *, episode_score=_UNSET, thought=_UNSET):
     else:
         if episode_score is not _UNSET:
             release = AnimeMovie.objects.select_for_update().get(pk=session.movie_id)
-            if release.rating is None or (prev_score is not None and release.rating == prev_score):
+            own_rating = session.set_rating is not False and prev_score is not None and release.rating == prev_score
+            session.set_rating = session.episode_score is not None and (release.rating is None or own_rating)
+            session.save(update_fields=["set_rating"])
+            if release.rating is None or own_rating:
                 release.rating = session.episode_score
                 release.save(update_fields=["rating"])
 
@@ -353,7 +366,7 @@ def unlog(session):
                     raise ValidationError({exc.field: exc.message})
 
         thought = (session.thought or "").strip()
-        if thought:
+        if thought and session.added_thought is not False:
             note = EpisodeNote.objects.filter(
                 season_id=session.season_id, episode_number=session.episode_number
             ).first()
@@ -386,7 +399,7 @@ def unlog(session):
                     )
                 except ProgressError as exc:
                     raise ValidationError({exc.field: exc.message})
-        if session.episode_score is not None and release.rating == session.episode_score:
+        if session.set_rating is not False and session.episode_score is not None and release.rating == session.episode_score:
             release.rating = None
             release.save(update_fields=["rating"])
 

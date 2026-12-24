@@ -343,6 +343,19 @@ class SessionServiceUnlogTests(TestCase):
         self.assertEqual((reverted.progress_minutes, reverted.status, reverted.rating), (0, AnimeStatus.WATCHING, None))
         self.assertFalse(WatchSession.objects.filter(pk=session.pk).exists())
 
+    def test_unlog_keeps_a_rating_and_note_written_before_the_session(self):
+        self.movie.rating = 9
+        self.movie.save(update_fields=["rating"])
+        session, _ = session_service.start(movie=self.movie)
+        session, _, _, _ = session_service.finish(session, episode_score=9)
+        self.assertEqual(session_service.unlog(session).rating, 9)
+
+        EpisodeNote.objects.create(season=self.season, episode_number=2, note="Great finale.")
+        session, _ = session_service.start(season=self.season, episode_number=2)
+        session, _, _, _ = session_service.finish(session, thought="Great finale.")
+        session_service.unlog(session)
+        self.assertEqual(EpisodeNote.objects.get().note, "Great finale.")
+
     def test_unlog_rejects_open_session(self):
         open_session, _ = session_service.start(season=self.season, episode_number=2)
         with self.assertRaises(ValidationError):

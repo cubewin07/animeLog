@@ -720,6 +720,16 @@ class WatchSession(models.Model):
         blank=True,
         help_text="Release progress (episodes or minutes) before this session moved it, so unlog can restore it",
     )
+    added_thought = models.BooleanField(
+        null=True,
+        editable=False,
+        help_text="This session wrote its thought into the episode note, so unlog may take it out (empty: unknown)",
+    )
+    set_rating = models.BooleanField(
+        null=True,
+        editable=False,
+        help_text="This session set the movie's rating, so unlog may clear it (empty: unknown)",
+    )
     source = models.CharField(
         max_length=16,
         choices=CaptureSource.choices,
