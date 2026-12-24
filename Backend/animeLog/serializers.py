@@ -378,6 +378,13 @@ class AnimeSeasonSerializer(serializers.ModelSerializer):
                     "progress": f"Progress ({progress}) cannot exceed total episodes ({total})."
                 }
             )
+        if self.instance is None or "status" in attrs or "rating" in attrs:
+            status = attrs.get("status") if "status" in attrs else getattr(self.instance, "status", AnimeStatus.PLAN_TO_WATCH)
+            rating = attrs.get("rating") if "rating" in attrs else getattr(self.instance, "rating", None)
+            if status == AnimeStatus.PLAN_TO_WATCH and (progress or 0) == 0 and rating is not None:
+                raise serializers.ValidationError(
+                    {"rating": "A Plan to watch entry cannot have a score."}
+                )
         return attrs
 
     def update(self, instance, validated_data):
@@ -416,6 +423,12 @@ class AnimeSeasonSerializer(serializers.ModelSerializer):
                 validated_data["status"] = AnimeStatus.COMPLETED
                 if "finish_date" not in validated_data or not validated_data["finish_date"]:
                     validated_data["finish_date"] = date.today()
+
+        if validated_data.get("status") == AnimeStatus.COMPLETED:
+            if total is not None and progress == 0:
+                validated_data["progress"] = total
+            if not validated_data.get("finish_date"):
+                validated_data["finish_date"] = date.today()
 
         return super().create(validated_data)
 
@@ -488,6 +501,13 @@ class AnimeMovieSerializer(serializers.ModelSerializer):
                     "progress_minutes": f"Progress minutes ({progress}) cannot exceed total minutes ({total})."
                 }
             )
+        if self.instance is None or "status" in attrs or "rating" in attrs:
+            status = attrs.get("status") if "status" in attrs else getattr(self.instance, "status", AnimeStatus.PLAN_TO_WATCH)
+            rating = attrs.get("rating") if "rating" in attrs else getattr(self.instance, "rating", None)
+            if status == AnimeStatus.PLAN_TO_WATCH and (progress or 0) == 0 and rating is not None:
+                raise serializers.ValidationError(
+                    {"rating": "A Plan to watch entry cannot have a score."}
+                )
         return attrs
 
     def update(self, instance, validated_data):
@@ -523,6 +543,12 @@ class AnimeMovieSerializer(serializers.ModelSerializer):
                 validated_data["status"] = AnimeStatus.COMPLETED
                 if "finish_date" not in validated_data or not validated_data["finish_date"]:
                     validated_data["finish_date"] = date.today()
+
+        if validated_data.get("status") == AnimeStatus.COMPLETED:
+            if total is not None and progress == 0:
+                validated_data["progress_minutes"] = total
+            if not validated_data.get("finish_date"):
+                validated_data["finish_date"] = date.today()
 
         return super().create(validated_data)
 
@@ -567,6 +593,12 @@ class InitialSeasonPayloadSerializer(serializers.Serializer):
         if total is not None and prog > total:
             raise serializers.ValidationError(
                 {"progress": f"Progress ({prog}) cannot exceed total episodes ({total})."}
+            )
+        status = attrs.get("status", AnimeStatus.PLAN_TO_WATCH)
+        rating = attrs.get("rating")
+        if status == AnimeStatus.PLAN_TO_WATCH and prog == 0 and rating is not None:
+            raise serializers.ValidationError(
+                {"rating": "A Plan to watch entry cannot have a score."}
             )
         return attrs
 
@@ -678,12 +710,29 @@ class AnimeSeriesSerializer(serializers.ModelSerializer):
         return data
 
 
+class NamedCountSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    count = serializers.IntegerField()
+
+
+class MomentCountsSerializer(serializers.Serializer):
+    scene = serializers.IntegerField()
+    line = serializers.IntegerField()
+    character = serializers.IntegerField()
+
+
 class JournalStatsSerializer(serializers.Serializer):
     activeWatching = serializers.IntegerField()
     totalCompleted = serializers.IntegerField()
     totalLessons = serializers.IntegerField()
     rewatchesCount = serializers.IntegerField()
     charactersCount = serializers.IntegerField()
+    episodesWatched = serializers.IntegerField()
+    minutesWatched = serializers.IntegerField()
+    momentCounts = MomentCountsSerializer()
+    scoreSpread = serializers.ListField(child=serializers.IntegerField())
+    topGenres = NamedCountSerializer(many=True)
+    topStudios = NamedCountSerializer(many=True)
 
 
 class ActivityEventSerializer(serializers.ModelSerializer):

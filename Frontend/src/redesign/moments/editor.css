@@ -41,17 +41,17 @@
   color: var(--ochre);
 }
 
-.editor-kind[aria-pressed='true'] {
+.editor-kind[aria-pressed="true"] {
   border-color: currentColor;
   box-shadow: inset 0 0 0 1px currentColor;
 }
 
 .editor-line {
-  font-size: 19px;
+  font-size: var(--text-quote);
 }
 
 .editor-name {
-  font: 800 22px var(--font-display);
+  font: 800 var(--text-title) / var(--leading-title) var(--font-display);
 }
 
 .editor-row {

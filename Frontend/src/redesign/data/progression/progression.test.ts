@@ -339,7 +339,7 @@ describe('streak calculation', () => {
 });
 
 describe('achievements & full progression', () => {
-  it('computes all 17 achievements including First Cour, Every Episode Counts, Changed My Mind and Studio Loyalist', () => {
+  it('computes all 20 achievements including First Cour, Every Episode Counts, Changed My Mind and Studio Loyalist', () => {
     const studioA = { id: 1, name: 'Kyoto Animation' };
     const studioB = { id: 2, name: 'Madhouse' };
 
@@ -451,7 +451,7 @@ describe('achievements & full progression', () => {
       '2026-11-12'
     );
 
-    expect(progression.achievements).toHaveLength(17);
+    expect(progression.achievements).toHaveLength(20);
     const byId = Object.fromEntries(progression.achievements.map((a) => [a.id, a]));
 
     expect(byId['first-cour'].unlocked).toBe(true);
@@ -497,6 +497,34 @@ describe('achievements & full progression', () => {
     expect(byId['first-cour'].unlocked).toBe(false);
     expect(byId['changed-my-mind'].unlocked).toBe(false);
     expect(byId['every-episode-counts'].unlocked).toBe(false);
+    expect(byId['quotable']).toMatchObject({ current: 0, goal: 25, unlocked: false });
+  });
+
+  it('tracks Quotable, Scene Catcher, and Character Study moment achievements', () => {
+    const streak = computeStreak([], '2026-11-12');
+    const partial = computeAchievements({
+      seriesList: [],
+      characterList: [],
+      rewatchList: [],
+      momentCounts: { scene: 4, line: 7, character: 10 },
+      streak,
+    });
+    const pById = Object.fromEntries(partial.map((a) => [a.id, a]));
+    expect(pById['scene-catcher']).toMatchObject({ current: 4, goal: 10, unlocked: false });
+    expect(pById['quotable']).toMatchObject({ current: 7, goal: 25, unlocked: false });
+    expect(pById['character-study']).toMatchObject({ current: 10, goal: 10, unlocked: true });
+
+    const full = computeAchievements({
+      seriesList: [],
+      characterList: [],
+      rewatchList: [],
+      momentCounts: { scene: 12, line: 25, character: 15 },
+      streak,
+    });
+    const fById = Object.fromEntries(full.map((a) => [a.id, a]));
+    expect(fById['quotable'].unlocked).toBe(true);
+    expect(fById['scene-catcher'].unlocked).toBe(true);
+    expect(fById['character-study'].unlocked).toBe(true);
   });
 });
 

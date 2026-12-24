@@ -59,11 +59,18 @@ export interface StreakSummary {
 export type AchievementCategory =
   | 'watching'
   | 'journaling'
+  | 'moments'
   | 'curation'
   | 'rewatch'
   | 'characters'
   | 'exploration'
   | 'habit';
+
+export interface MomentCounts {
+  scene: number;
+  line: number;
+  character: number;
+}
 
 export interface Achievement {
   id: string;
@@ -81,6 +88,7 @@ export interface ProgressionInput {
   characterList: FavoriteCharacter[];
   rewatchList: Rewatch[];
   activityList: ActivityEvent[];
+  momentCounts?: MomentCounts;
 }
 
 export interface ProgressionStats {

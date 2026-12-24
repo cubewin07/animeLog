@@ -10,11 +10,13 @@ from django.contrib.contenttypes.models import ContentType
 from django.contrib.contenttypes.prefetch import GenericPrefetch
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 
 from animeLog.models import (
     AnimeMovie,
     AnimeSeason,
     AnimeSeries,
+    AnimeStatus,
     FavoriteCharacter,
     Moment,
     MOMENT_KIND_FOR_RANK,
@@ -119,13 +121,30 @@ def candidates(kind):
     return moment_qs.filter(kind=MOMENT_KIND_FOR_RANK[kind])
 
 
+def _watched_shows(queryset):
+    """Shows you have started: at least one season or movie is past Plan to watch.
+
+    You can't weigh a show you haven't seen against the ones you have, so it stays off
+    the "Not ranked yet" shelf until then. A show with no seasons or movies yet has
+    nothing that says it's unwatched, and stays.
+    """
+    seasons = AnimeSeason.objects.filter(series=OuterRef("pk"))
+    movies = AnimeMovie.objects.filter(series=OuterRef("pk"))
+    started_season = seasons.exclude(status=AnimeStatus.PLAN_TO_WATCH, progress=0)
+    started_movie = movies.exclude(status=AnimeStatus.PLAN_TO_WATCH, progress_minutes=0)
+    return queryset.filter(
+        Exists(started_season) | Exists(started_movie) | (~Exists(seasons) & ~Exists(movies))
+    )
+
+
 def unranked(kind):
-    """Candidates that have no place yet ("Not ranked yet")."""
+    """Candidates that have no place yet ("Not ranked yet"). For anime, only shows you've started."""
     model = candidates(kind).model
     taken = RankEntry.objects.filter(
         kind=kind, content_type=ContentType.objects.get_for_model(model)
     ).values_list("object_id", flat=True)
-    return candidates(kind).exclude(pk__in=taken)
+    queryset = candidates(kind).exclude(pk__in=taken)
+    return _watched_shows(queryset) if kind == RankKind.ANIME else queryset
 
 
 def unranked_in(kind, *, genre=None, series=None, rank_list=None):

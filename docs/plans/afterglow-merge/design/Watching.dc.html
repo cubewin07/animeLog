@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Watching</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&amp;family=Zen+Kaku+Gothic+New:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{opacity:.85}
+button{font-family:inherit;cursor:pointer}
+input{font-family:inherit}
+</style>
+</helmet>
+<div style="background: {{c.bg}}; color: {{c.ink}}; font-family: 'Zen Kaku Gothic New', system-ui, sans-serif; min-height: 100%; padding-bottom: 96px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 10px 4vw; border-bottom: 1px solid {{c.rule}}">
+<a href="#" style="display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 700"><span style="display: inline-flex; width: 28px; height: 28px; background: {{c.red}}; color: {{c.onAccent}}; align-items: center; justify-content: center; font-family: 'Shippori Mincho B1', serif; font-weight: 800; border-radius: 3px">録</span>AnimeLog</a>
+<nav aria-label="Places" style="display: flex; flex-wrap: wrap; gap: 2px; font-size: 15px">
+<a href="#" aria-current="page" style="padding: 12px 10px; text-decoration: none; font-weight: 700; border-bottom: 2px solid {{c.ink}}">Watching</a>
+<a href="Library.dc.html" style="padding: 12px 10px; text-decoration: none; color: {{c.ink2}}">Library</a>
+<a href="#" style="padding: 12px 10px; text-decoration: none; color: {{c.ink2}}">Characters</a>
+<a href="#" style="padding: 12px 10px; text-decoration: none; color: {{c.ink2}}">Gallery</a>
+<a href="#" style="padding: 12px 10px; text-decoration: none; color: {{c.ink2}}">Favorites</a>
+<a href="Journal.dc.html" style="padding: 12px 10px; text-decoration: none; color: {{c.ink2}}">Journal</a>
+</nav>
+<div style="flex: 1 1 200px; display: flex; justify-content: flex-end; gap: 10px; align-items: center; flex-wrap: wrap">
+<a href="Command.dc.html" style="display: flex; align-items: center; gap: 10px; min-width: 240px; height: 40px; box-sizing: border-box; padding: 0 12px; border: 1px solid {{c.field}}; border-radius: 3px; text-decoration: none; color: {{c.ink2}}; font-size: 14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span style="flex: 1">Search or run an action</span><kbd style="font-family: inherit; font-size: 12px; border: 1px solid {{c.rule2}}; border-radius: 3px; padding: 1px 5px">⌘K</kbd></a>
+<a href="Me.dc.html" style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 3px; background: {{c.paper}}; text-decoration: none; font-size: 14px; font-weight: 700">Level 12<span style="font-weight: 400; color: {{c.ink2}}">· 9-day streak</span></a>
+</div>
+</header>
+
+<main style="max-width: 1180px; margin: 0 auto; padding: 34px 4vw 0; display: flex; flex-direction: column; gap: 44px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px">
+<h1 style="margin: 0; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 44px; line-height: 1.1">Watching</h1>
+<p style="margin: 0; color: {{c.ink2}}; font-size: 15px">This week: 4 episodes, 3 moments saved, 1 thought written.</p>
+</div>
+
+<section aria-label="Frieren, now watching" style="display: flex; flex-direction: column">
+<div style="position: relative; display: flex; flex-wrap: wrap; gap: 32px; padding: 32px; border-radius: 4px 4px 0 0; background: {{c.glow}}; border: 1px solid {{c.rule}}">
+<div style="flex: none; width: 190px; aspect-ratio: 2 / 3; border-radius: 3px; background: #34506A; color: #EAF1F7; position: relative; overflow: hidden; box-shadow: 0 18px 40px -16px rgba(0,0,0,.6)">
+<div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(0,0,0,0) 40%, rgba(0,0,0,.35))"></div>
+<div style="position: absolute; top: 18px; right: 16px; writing-mode: vertical-rl; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 26px; letter-spacing: 2px">葬送のフリーレン</div>
+<div style="position: absolute; left: 14px; bottom: 14px; right: 14px; font-size: 13px; font-weight: 700; line-height: 1.3">Frieren: Beyond Journey's End</div>
+</div>
+<div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 14px; justify-content: center">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: {{c.ink2}}"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{c.red}}"></span>Watching · Season 1</div>
+<h2 style="margin: 0; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 40px; line-height: 1.1">Frieren: Beyond Journey's End</h2>
+<div style="display: flex; flex-direction: column; gap: 8px; max-width: 560px">
+<div style="display: flex; justify-content: space-between; font-size: 15px; font-variant-numeric: tabular-nums"><span>Episode {{ep}} of 28</span><span style="color: {{c.ink2}}">{{left}} to go</span></div>
+<div aria-hidden="true" style="display: grid; grid-template-columns: repeat(28, minmax(0, 1fr)); gap: 3px">
+<sc-for list="{{ticks}}" as="t" hint-placeholder-count="28">
+<sc-if value="{{t.lit}}" hint-placeholder-val="{{ true }}"><span style="height: 10px; border-radius: 1px; background: {{c.tint}}"></span></sc-if>
+<sc-if value="{{t.dim}}" hint-placeholder-val="{{ false }}"><span style="height: 10px; border-radius: 1px; background: {{c.rule2}}"></span></sc-if>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px">
+<button type="button" onClick="{{log}}" style="height: 48px; padding: 0 22px; border: 0; border-radius: 3px; background: {{c.red}}; color: {{c.onAccent}}; font-size: 16px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Log episode {{next}}</button>
+<a href="Session.dc.html" style="height: 48px; box-sizing: border-box; padding: 0 20px; border: 1px solid {{c.ink}}; border-radius: 3px; text-decoration: none; font-size: 16px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg>Watch episode {{next}} with clock</a>
+<a href="Show.dc.html" style="height: 48px; padding: 0 14px; text-decoration: none; font-size: 15px; color: {{c.ink2}}; display: inline-flex; align-items: center">Open show</a>
+</div>
+</div>
+</div>
+
+<sc-if value="{{logged}}" hint-placeholder-val="{{ true }}">
+<div role="status" style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 16px 24px; background: {{c.paper}}; border: 1px solid {{c.rule}}; border-top: 0; border-radius: 0 0 4px 4px">
+<b style="font-size: 15px">Episode {{ep}} logged</b>
+<div style="display: flex; align-items: center; gap: 4px" aria-label="Score">
+<sc-for list="{{scores}}" as="s" hint-placeholder-count="10">
+<sc-if value="{{s.on}}" hint-placeholder-val="{{ false }}"><button type="button" aria-pressed="true" onClick="{{s.pick}}" style="width: 34px; height: 34px; border-radius: 3px; border: 1px solid {{c.ink}}; background: {{c.ink}}; color: {{c.bg}}; font-weight: 700; font-size: 14px">{{s.n}}</button></sc-if>
+<sc-if value="{{s.off}}" hint-placeholder-val="{{ true }}"><button type="button" aria-pressed="false" onClick="{{s.pick}}" style="width: 34px; height: 34px; border-radius: 3px; border: 1px solid {{c.rule2}}; background: transparent; color: {{c.ink}}; font-size: 14px">{{s.n}}</button></sc-if>
+</sc-for>
+</div>
+<label style="flex: 1 1 220px; display: flex; min-width: 0"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">One thought</span><input placeholder="One thought (optional)" style="flex: 1; min-width: 0; height: 40px; border: 0; border-bottom: 1px solid {{c.field}}; background: transparent; color: {{c.ink}}; font-size: 16px"></label>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<button type="button" style="height: 40px; padding: 0 12px; border-radius: 3px; border: 1px solid {{c.rule2}}; background: transparent; color: {{c.blue}}; font-weight: 700; font-size: 14px">+ Scene</button>
+<button type="button" style="height: 40px; padding: 0 12px; border-radius: 3px; border: 1px solid {{c.rule2}}; background: transparent; color: {{c.red}}; font-weight: 700; font-size: 14px">+ Line</button>
+<button type="button" style="height: 40px; padding: 0 12px; border-radius: 3px; border: 1px solid {{c.rule2}}; background: transparent; color: {{c.ochre}}; font-weight: 700; font-size: 14px">+ Character</button>
+</div>
+<button type="button" onClick="{{undo}}" style="height: 40px; padding: 0 12px; border: 0; background: transparent; color: {{c.ink}}; font-size: 14px; text-decoration: underline">Undo</button>
+</div>
+</sc-if>
+<sc-if value="{{notLogged}}" hint-placeholder-val="{{ false }}"><div style="height: 1px; background: {{c.rule}}"></div></sc-if>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 32px">
+<section style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 24px">Up next</h2><a href="Library.dc.html" style="font-size: 15px; font-weight: 500">Plan to watch · 1</a></div>
+<div style="display: flex; gap: 18px; padding: 18px; background: {{c.paper}}; border: 1px solid {{c.rule}}; border-radius: 4px; align-items: center">
+<div style="flex: none; width: 76px; aspect-ratio: 2 / 3; border-radius: 2px; background: #7A6516; color: #FFF7D6; position: relative; overflow: hidden"><div style="position: absolute; top: 8px; right: 8px; writing-mode: vertical-rl; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 16px">ピンポン</div></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><b style="font-size: 16px">Ping Pong the Animation</b><span style="font-size: 14px; color: {{c.ink2}}">11 episodes · added 25 Aug</span></div>
+<button type="button" style="height: 44px; padding: 0 16px; border: 1px solid {{c.ink}}; border-radius: 3px; background: transparent; color: {{c.ink}}; font-weight: 700; font-size: 15px">Start watching</button>
+</div>
+<a href="#" style="display: flex; align-items: center; justify-content: center; height: 56px; border: 1px dashed {{c.rule2}}; border-radius: 4px; text-decoration: none; color: {{c.ink2}}; font-size: 15px">+ Add a show to watch next</a>
+</section>
+
+<section style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 24px">From your journal</h2><a href="Journal.dc.html" style="font-size: 15px; font-weight: 500">Read more</a></div>
+<a href="Journal.dc.html" style="display: block; text-decoration: none; color: inherit">
+<div style="aspect-ratio: 16 / 6; background: #141416; border-radius: 3px; display: flex; align-items: center; justify-content: center; padding: 0 24px; box-sizing: border-box">
+<span style="color: #ffffff; font-weight: 700; font-size: 21px; text-align: center; -webkit-text-stroke: 4px #0b0b0d; paint-order: stroke fill">You have no enemies. No one in this world is your enemy.</span>
+</div>
+<div style="display: flex; justify-content: space-between; gap: 12px; padding-top: 10px; font-size: 14px; color: {{c.ink2}}"><span><b style="color: {{c.red}}">Lesson</b> · Vinland Saga, Season 1</span><span>3 months ago</span></div>
+</a>
+</section>
+</div>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 24px">Moments lately</h2><a href="#" style="font-size: 15px; font-weight: 500">All 12</a></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 20px">
+<button type="button" aria-label="Scene, Frieren episode 14" style="text-align: left; padding: 0; border: 0; background: transparent; color: inherit; display: flex; flex-direction: column; gap: 8px">
+<div style="width: 100%; aspect-ratio: 16 / 9; border-top: 3px solid {{c.blue}}; border-radius: 3px; background: linear-gradient(180deg, #7FA6C9 0 58%, #34506A 58%); position: relative"><span style="position: absolute; left: 10px; top: 10px; background: rgba(10,10,12,.7); color: #fff; font-size: 12px; padding: 3px 7px; border-radius: 2px; font-variant-numeric: tabular-nums">14:32</span></div>
+<span style="font-size: 13px; font-weight: 700; color: {{c.blue}}">Scene</span>
+<span style="font-size: 15px; line-height: 1.5">Frieren casts the field of flowers spell, the one Himmel liked.</span>
+<span style="font-size: 13px; color: {{c.ink2}}">Frieren · Episode 14</span>
+</button>
+<button type="button" aria-label="Line by Rintaro Okabe" style="text-align: left; padding: 0; border: 0; background: transparent; color: inherit; display: flex; flex-direction: column; gap: 8px">
+<div style="width: 100%; aspect-ratio: 16 / 9; border-radius: 3px; background: #141416; display: flex; align-items: center; justify-content: center"><span style="color: #ffffff; font-weight: 700; font-size: 19px; -webkit-text-stroke: 4px #0b0b0d; paint-order: stroke fill">El Psy Kongroo.</span></div>
+<span style="font-size: 13px; font-weight: 700; color: {{c.red}}">Line · Rintaro Okabe</span>
+<span style="font-size: 13px; color: {{c.ink2}}">Steins;Gate · Episode 24</span>
+</button>
+<button type="button" aria-label="Character moment, Erwin Smith" style="text-align: left; padding: 0; border: 0; background: transparent; color: inherit; display: flex; flex-direction: column; gap: 8px">
+<div style="width: 100%; aspect-ratio: 16 / 9; border-radius: 3px; background: linear-gradient(180deg, #A4613A 0 50%, #5A3424 50%); box-shadow: inset 0 0 0 3px {{c.ochre}}; position: relative; overflow: hidden"><div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 12px; background: rgba(8,8,10,.86); color: #fff; display: flex; flex-direction: column; border-top: 3px solid {{c.ochre}}"><b style="font-family: 'Shippori Mincho B1', serif; font-size: 20px">Erwin Smith</b><span style="font-size: 12px">Attack on Titan</span></div></div>
+<span style="font-size: 13px; font-weight: 700; color: {{c.ochre}}">Character moment</span>
+<span style="font-size: 15px; line-height: 1.5">Leads the final charge so the others can reach the Beast Titan.</span>
+</button>
+</div>
+</section>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { ep: 14, logged: true, score: 8 };
+}
+renderVals() {
+const dark = (this.props.theme ?? 'dark') === 'dark';
+const c = dark ? {
+bg: '#0E0F12', paper: '#17181C', rule: '#2A2C33', rule2: '#43474F', field: '#6A6E77',
+ink: '#ECE9E2', ink2: '#A29E95', red: '#FF6D60', blue: '#8CB0EC', ochre: '#E5A955', onAccent: '#111214',
+tint: '#9EC1E0', glow: 'linear-gradient(180deg, rgba(127,166,201,.30), rgba(127,166,201,.06) 70%), #121318'
+} : {
+bg: '#F1EEE6', paper: '#FBF9F4', rule: '#DBD6CA', rule2: '#BDB6A7', field: '#8A8477',
+ink: '#19191B', ink2: '#6C6961', red: '#C4302A', blue: '#2B59A6', ochre: '#955B17', onAccent: '#FFFFFF',
+tint: '#3F6E99', glow: 'linear-gradient(180deg, rgba(127,166,201,.34), rgba(127,166,201,.08) 70%), #FBF9F4'
+};
+const ep = this.state.ep;
+const ticks = Array.from({ length: 28 }, (_, i) => ({ lit: i < ep, dim: i >= ep }));
+const scores = Array.from({ length: 10 }, (_, i) => ({
+n: i + 1, on: this.state.score === i + 1, off: this.state.score !== i + 1,
+pick: () => this.setState({ score: i + 1 })
+}));
+return {
+c, ep, ticks, scores,
+next: Math.min(ep + 1, 28), left: 28 - ep,
+logged: this.state.logged, notLogged: !this.state.logged,
+log: () => this.setState({ ep: Math.min(ep + 1, 28), logged: true, score: null }),
+undo: () => this.setState({ ep: Math.max(ep - 1, 0), logged: false })
+};
+}
+}
+</script>
+</body>
+</html>

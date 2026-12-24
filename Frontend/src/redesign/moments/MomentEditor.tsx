@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { api, paths } from '../api/endpoints';
 import { describeError } from '../api/http';
 import type { Character, Moment, MomentKind } from '../api/types';
-import { invalidate } from '../data/store';
+import { refreshAfterWrite } from '../data/refresh';
 import { useDeletedToast } from '../data/useUndo';
 import { useApi } from '../data/useApi';
 import { Dialog } from '../ui/Dialog';
@@ -23,7 +23,7 @@ function kindWord(kind: MomentKind) {
 
 /** Everything a save changes: moments, rankings, galleries, characters, search, show pages. */
 export function refreshAfterMoment() {
-  return invalidate('/moments/', '/rankings/', '/gallery/', '/characters/', '/search/', '/series/');
+  return refreshAfterWrite('/moments/', '/rankings/', '/gallery/', '/characters/', '/series/');
 }
 
 interface MomentEditorProps {

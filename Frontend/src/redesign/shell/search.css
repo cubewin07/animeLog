@@ -1,4 +1,4 @@
-/* Top-bar search (DESIGN §6 Search). */
+/* Search and actions (DESIGN §5.9): a field-shaped trigger in the top bar, a centred dialog. */
 
 .topbar-search {
   position: relative;
@@ -6,60 +6,142 @@
   margin-left: auto;
 }
 
-.topbar-search input {
+.search-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   width: 100%;
   min-height: 38px;
-  padding: 7px 34px;
+  padding: 7px 10px;
   border: 1px solid var(--field);
   border-radius: var(--radius);
   background: var(--paper);
+  color: var(--ink-2);
   font-size: var(--text-md);
+  text-align: left;
+  cursor: text;
 }
 
-.topbar-search input:focus {
-  outline: none;
-  border-color: var(--ink);
+.search-trigger:hover {
+  border-color: var(--ink-2);
 }
 
-.topbar-search input::-webkit-search-cancel-button {
-  display: none;
+.search-trigger-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .search-icon {
-  position: absolute;
-  left: 10px;
-  top: 50%;
+  flex: none;
   width: 16px;
   height: 16px;
-  transform: translateY(-50%);
   color: var(--ink-2);
-  pointer-events: none;
 }
 
-.topbar-search kbd {
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  transform: translateY(-50%);
+/* No glow (DESIGN §5.9): paper, a rule and the pop shadow. Held near the top so it doesn't jump as results change. */
+.palette {
+  width: min(700px, calc(100% - 24px));
+  max-height: min(640px, calc(100dvh - 24px));
+  margin: max(12px, 12vh) auto auto;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shade-pop);
+  overflow: hidden;
 }
 
-.topbar-search input:not(:placeholder-shown) ~ kbd {
+.palette[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.palette::backdrop {
+  background: rgba(8, 8, 10, 0.5);
+}
+
+.palette-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-bottom: 1px solid var(--rule);
+}
+
+.palette-head .search-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.palette-head input {
+  flex: 1;
+  min-width: 0;
+  height: 60px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-lg);
+}
+
+.palette-head input:focus {
+  outline: none;
+}
+
+.palette-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+
+.palette-cancel {
   display: none;
 }
 
-.search-results {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 8px);
-  z-index: var(--z-popover);
-  width: min(540px, 92vw);
-  max-height: 72vh;
+.palette-results {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 6px 0 10px;
-  border: 1px solid var(--rule-2);
-  border-radius: var(--radius-lg);
-  background: var(--bg);
-  box-shadow: var(--shade-pop);
+}
+
+.palette-keys {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--rule);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+/* Touch: no keyboard hints, and Cancel instead of an Esc badge. */
+@media (hover: none) {
+  .palette-keys,
+  .palette-esc {
+    display: none;
+  }
+
+  .palette-cancel {
+    display: inline;
+  }
 }
 
 .search-group {
@@ -73,7 +155,7 @@
   color: var(--ink-2);
 }
 
-.search-results .error-state {
+.palette-results .error-state {
   margin: 0 16px;
 }
 
@@ -87,7 +169,8 @@
 }
 
 .search-option[aria-selected='true'] {
-  background: var(--paper);
+  background: var(--hold);
+  box-shadow: inset 2px 0 0 var(--ink);
 }
 
 .search-thumb {
@@ -108,6 +191,28 @@
   aspect-ratio: var(--ratio-frame);
 }
 
+.search-badge {
+  flex: none;
+  width: 22px;
+  text-align: center;
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.search-badge.is-watch,
+.search-badge.is-line {
+  color: var(--red);
+}
+
+.search-badge.is-scene {
+  color: var(--blue);
+}
+
+.search-badge.is-character {
+  color: var(--ochre);
+}
+
 .search-text b {
   display: -webkit-box;
   overflow: hidden;
@@ -121,6 +226,11 @@
   display: block;
   color: var(--ink-2);
   font-size: var(--text-sm);
+}
+
+/* On the highlighted row --ink-2 falls short of 4.5:1. */
+.search-option[aria-selected='true'] .search-text small {
+  color: var(--ink);
 }
 
 .search-text .kind-label {
@@ -140,15 +250,19 @@
     margin-left: 4px;
   }
 
-  .topbar-search kbd {
+  .search-trigger {
+    min-height: var(--target);
+  }
+
+  .search-trigger kbd {
     display: none;
   }
 
-  .search-results {
-    position: fixed;
-    left: 8px;
-    right: 8px;
-    top: 62px;
-    width: auto;
+  /* Phones: nearly the whole screen, from the top (DESIGN §5.9). */
+  .palette {
+    width: calc(100% - 12px);
+    height: calc(100dvh - 12px);
+    max-height: none;
+    margin: 6px auto auto;
   }
 }

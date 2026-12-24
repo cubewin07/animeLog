@@ -6,6 +6,7 @@ import { coverOf } from '../data/library';
 import { useApi } from '../data/useApi';
 import { NotFound } from '../pages/PlacePage';
 import { Dropzone } from '../ui/Dropzone';
+import { GeneratedCover } from '../ui/GeneratedCover';
 import { imageFiles } from '../ui/files';
 import { Async } from '../ui/states';
 import { AddImagesDialog } from './AddImagesDialog';
@@ -105,7 +106,13 @@ export function GalleryPage() {
               {cover ? (
                 <span className="picker-cover im" style={bg(sized(cover, SLOT.thumb))} aria-hidden="true" />
               ) : (
-                <span className="picker-cover hold" aria-hidden="true" />
+                <GeneratedCover
+                  title={s.title}
+                  japaneseTitle={s.japanese_title}
+                  slot="compact"
+                  className="picker-cover"
+                  decorative
+                />
               )}
               <span className="picker-name">{s.title}</span>
             </Link>

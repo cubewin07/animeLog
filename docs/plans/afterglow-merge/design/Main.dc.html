@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Merge plan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&amp;family=Zen+Kaku+Gothic+New:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0;background:#0E0F12}
+a{color:#ECE9E2}a:hover{color:#ffffff}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px;line-height:1.5}
+.t th,.t td{border-bottom:1px solid #2A2C33;padding:12px 14px;text-align:left;vertical-align:top}
+.t thead th{font-weight:700;color:#A29E95;font-size:13px;border-bottom:1px solid #3A3D45}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+</style>
+</helmet>
+<div style="background: #0E0F12; color: #ECE9E2; font-family: 'Zen Kaku Gothic New', system-ui, sans-serif; min-height: 100%; padding: 64px 4vw 96px; box-sizing: border-box">
+<div style="max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 56px">
+
+<header style="display: flex; flex-direction: column; gap: 18px; padding-bottom: 8px; position: relative">
+<div style="display: flex; gap: 12px; align-items: center; font-size: 14px; color: #A29E95">
+<span style="display: inline-flex; width: 28px; height: 28px; background: #FF6D60; color: #111214; align-items: center; justify-content: center; font-family: 'Shippori Mincho B1', serif; font-weight: 800; border-radius: 3px">録</span>
+<span>AnimeLog · merge proposal · 11 December 2026</span>
+</div>
+<h1 style="margin: 0; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 52px; line-height: 1.1; max-width: 960px; text-wrap: balance">Keep how Moments captures. Bring back how Afterglow remembers.</h1>
+<p style="margin: 0; font-size: 18px; line-height: 1.65; color: #C9C5BC; max-width: 820px">Moments, the version you ship now, is the better tool for catching scenes, lines and characters while you watch, and for ranking them. Afterglow is the better place to spend time in: a dark screen lit by each show's own colour, everything you wrote kept as one journal, and a look back at your year. This plan builds on Moments' structure and gives it Afterglow's look. Books stay out.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px">
+<span style="border: 1px solid #3A3D45; border-radius: 3px; padding: 6px 10px">Structure and capture: Moments</span>
+<span style="border: 1px solid #3A3D45; border-radius: 3px; padding: 6px 10px">Look, memory and the long view: Afterglow</span>
+<span style="border: 1px solid #3A3D45; border-radius: 3px; padding: 6px 10px">Anime only</span>
+</div>
+</header>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 26px">What comes from where</h2>
+<div style="overflow-x: auto; background: #16171B; border: 1px solid #2A2C33; border-radius: 4px">
+<table class="t" style="min-width: 900px">
+<thead><tr>
+<th scope="col" style="width: 13%">Part</th>
+<th scope="col" style="width: 23%">Moments (now)</th>
+<th scope="col" style="width: 23%">Afterglow</th>
+<th scope="col" style="width: 41%">Merged</th>
+</tr></thead>
+<tbody>
+<tr><th scope="row">Look</th><td>Paper and ink, light</td><td>Graphite, lit by the cover's colour</td><td>Afterglow's dark is the default; paper stays as the light theme. Same layout and tokens; only the surfaces change.</td></tr>
+<tr><th scope="row">Type</th><td>Shippori Mincho, Zen Kaku Gothic</td><td>Geist, Newsreader</td><td>Moments' fonts. They set Japanese titles well and feel like anime.</td></tr>
+<tr><th scope="row">Kind colours</th><td>Blue scene, red line, ochre character</td><td>None</td><td>Kept, only as labels and card edges. Large colour fills come from the show.</td></tr>
+<tr><th scope="row">Logging</th><td>Watch session with a clock, then a Finish episode dialog</td><td>+1, then a quiet bar</td><td>Both buttons on the card, and both end in the same <b>Episode logged</b> bar.</td></tr>
+<tr><th scope="row">Capture</th><td>S / L / C inside a session</td><td>L opens a Log menu; ⌘K runs actions</td><td>S / L / C on every page, with the show taken from where you are. ⌘K runs actions. No Log menu.</td></tr>
+<tr><th scope="row">Home</th><td>Watching cards, moments lately</td><td>Hero, Up next, a note from your past</td><td>A tinted card for the show you're on, Up next, From your journal, moments lately.</td></tr>
+<tr><th scope="row">Library</th><td>All / Watching / Finished</td><td>A shelf with five statuses</td><td>Five statuses with counts. A status is a dot and a word.</td></tr>
+<tr><th scope="row">Show page</th><td>Overview, Episodes, Moments, Gallery</td><td>Season switcher, season note, Then → Now</td><td>Moments' tabs plus <b>Rewatches</b>, with the season switcher in the header.</td></tr>
+<tr><th scope="row">Finishing</th><td>Cover, lesson, score, all-time place, lists</td><td>Full-art finale, share card</td><td>One full-screen finale with all of it.</td></tr>
+<tr><th scope="row">Writing</th><td>Notes: thoughts and lessons</td><td>Journal with read mode</td><td>Journal: every word you wrote, including each moment's "why", read one at a time with ← →.</td></tr>
+<tr><th scope="row">Progress</th><td>XP only on Notes</td><td>Me page, achievements, heatmap, yearly Recap</td><td>Me and the yearly Recap return. XP shows there and in the level chip, nowhere else.</td></tr>
+<tr><th scope="row">Tools</th><td>Search (⌘K), Undo</td><td>Find art, MyAnimeList import</td><td>Find art and MyAnimeList list import come last, after Stage 8 adds ExternalId.</td></tr>
+<tr><th scope="row">Left out</th><td><br></td><td>Books, Library table view, Make a card, Log menu</td><td>Not coming back.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 40px">
+<section style="flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 26px">What I changed from the first read</h2>
+<ol style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 14px; font-size: 15px; line-height: 1.6; color: #D6D2C9">
+<li><b style="color: #ECE9E2">The Log menu on L would clash</b> with L for "add a line" in a session. Dropped: S, L and C work on every page, and ⌘K covers everything else.</li>
+<li><b style="color: #ECE9E2">+1 and Finish episode did the same job twice.</b> Now there's one bar (score, one thought, add a moment, Undo) whichever way you logged.</li>
+<li><b style="color: #ECE9E2">Some "new" items already ship.</b> Delete dialogs that name what goes, Undo, and search-first Add show landed in Stages 6–7. Only the five-status quick form is new.</li>
+<li><b style="color: #ECE9E2">Two themes as two different looks</b> would mean designing everything twice. Instead there's one layout and one set of tokens, and a show's colour looks the same in both themes.</li>
+<li><b style="color: #ECE9E2">Navigation keeps your six places.</b> Only Notes is renamed, to Journal. Me opens from the level chip.</li>
+<li><b style="color: #ECE9E2">MyAnimeList import waits for ExternalId</b> (Stage 8, #6), so importing again matches shows you already have instead of adding copies.</li>
+</ol>
+</section>
+
+<section style="flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 26px">Build order</h2>
+<div style="display: flex; flex-direction: column; border-top: 1px solid #2A2C33">
+<div style="display: flex; gap: 16px; padding: 14px 0; border-bottom: 1px solid #2A2C33"><span style="font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 28px; color: #FF6D60; width: 28px; flex: none; line-height: 1">1</span><div style="font-size: 15px; line-height: 1.55"><b>Look.</b> Tokens, show colour, generated covers, status dots. Front end only.<div style="color: #A29E95; font-size: 14px">You check: Watching and a show page, in both themes.</div></div></div>
+<div style="display: flex; gap: 16px; padding: 14px 0; border-bottom: 1px solid #2A2C33"><span style="font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 28px; color: #ECE9E2; width: 28px; flex: none; line-height: 1">2</span><div style="font-size: 15px; line-height: 1.55"><b>One logging flow.</b> Log episode, the Episode logged bar, sessions that end in it, S / L / C anywhere, ⌘K actions, Up next, From your journal.<div style="color: #A29E95; font-size: 14px">You check: log three episodes in under ten seconds.</div></div></div>
+<div style="display: flex; gap: 16px; padding: 14px 0; border-bottom: 1px solid #2A2C33"><span style="font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 28px; color: #ECE9E2; width: 28px; flex: none; line-height: 1">3</span><div style="font-size: 15px; line-height: 1.55"><b>Show depth.</b> Season switcher and season note, Rewatches tab, the merged finale. The Rewatch model is still in the backend.<div style="color: #A29E95; font-size: 14px">You check: finish a season from start to end.</div></div></div>
+<div style="display: flex; gap: 16px; padding: 14px 0; border-bottom: 1px solid #2A2C33"><span style="font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 28px; color: #ECE9E2; width: 28px; flex: none; line-height: 1">4</span><div style="font-size: 15px; line-height: 1.55"><b>Journal and Me.</b> Timeline, read mode, and Me, with XP moved off the Notes page.<div style="color: #A29E95; font-size: 14px">You check: the numbers match your data.</div></div></div>
+<div style="display: flex; gap: 16px; padding: 14px 0; border-bottom: 1px solid #2A2C33"><span style="font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 28px; color: #ECE9E2; width: 28px; flex: none; line-height: 1">5</span><div style="font-size: 15px; line-height: 1.55"><b>Recap, Find art, MyAnimeList import.</b><div style="color: #A29E95; font-size: 14px">You check: your 2026 recap.</div></div></div>
+</div>
+</section>
+</div>
+
+<section style="display: flex; flex-direction: column; gap: 14px; background: #16171B; border: 1px solid #2A2C33; border-radius: 4px; padding: 28px 32px">
+<h2 style="margin: 0; font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 24px">Decide before building</h2>
+<ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.6; color: #D6D2C9">
+<li><b style="color: #ECE9E2">Default theme:</b> start in dark (Afterglow) or keep following the system setting? These screens assume dark.</li>
+<li><b style="color: #ECE9E2">Favorites or Rankings?</b> The screens keep Favorites, the name you have now.</li>
+<li><b style="color: #ECE9E2">XP in the finale:</b> show what finishing earned, or keep XP on Me only? The screens keep it on Me only.</li>
+</ul>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2560}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
