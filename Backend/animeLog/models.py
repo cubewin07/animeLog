@@ -184,6 +184,11 @@ class AnimeSeason(models.Model):
         blank=True,
         help_text="A letter to your future self, written when starting and shown again at the end",
     )
+    context = models.TextField(
+        null=True,
+        blank=True,
+        help_text="Your life at the time: who you watched with, where, what was going on",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     studios = models.ManyToManyField(Studio, blank=True, related_name="anime_seasons")
@@ -283,6 +288,11 @@ class AnimeMovie(models.Model):
         null=True,
         blank=True,
         help_text="A letter to your future self, written when starting and shown again at the end",
+    )
+    context = models.TextField(
+        null=True,
+        blank=True,
+        help_text="Your life at the time: who you watched with, where, what was going on",
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -433,6 +443,11 @@ class Rewatch(models.Model):
         help_text="Rewatch rating score (1-10)",
     )
     notes = models.TextField(null=True, blank=True)
+    context = models.TextField(
+        null=True,
+        blank=True,
+        help_text="Your life at the time: who you watched with, where, what was going on",
+    )
 
     class Meta:
         verbose_name = "Rewatch"

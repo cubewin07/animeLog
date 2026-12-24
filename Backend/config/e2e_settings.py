@@ -31,6 +31,8 @@ MEDIA_ROOT = E2E_DIR / "media"
 MEDIA_URL = "/api/e2e-media/"
 ROOT_URLCONF = "config.e2e_urls"
 ANIMELOG_BACKUP_DIR = E2E_DIR / "backups"
+# Made-up working days, never your own.
+PULSE_COMMAND = str(Path(__file__).resolve().parent / "e2e_pulse.py")
 
 # Keep the test output readable: requests are only logged when they fail.
 LOGGING = {

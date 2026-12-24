@@ -107,6 +107,9 @@ export const paths = {
   lessons: (series: number) => withQuery('/lessons/', { series }),
   thenAndNow: (type: 'season' | 'movie', id: number, episode?: number | null) =>
     withQuery(`/${type}s/${id}/then-and-now/`, { episode: episode ?? undefined }),
+  around: (type: 'season' | 'movie' | 'rewatch', id: number) =>
+    `/${type === 'rewatch' ? 'rewatches' : `${type}s`}/${id}/around/`,
+  workDays: (start: string, end: string) => withQuery('/work-days/', { start, end }),
   curve: (season: number) => `/seasons/${season}/curve/`,
   questions: (params: { for: QuestionKind; series?: number; episode?: number; character?: string }) =>
     withQuery('/questions/', params as Query),

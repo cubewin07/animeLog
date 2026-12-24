@@ -2,6 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views_undo import UndoView
+from .views_context import WorkDaysView
 from .views_journal import JournalView
 from .views_recap import RecapView
 from .views_reflection import LessonRevisionViewSet, QuestionsView
@@ -56,6 +57,7 @@ router.register(r"lessons", LessonRevisionViewSet, basename="lesson")
 
 urlpatterns = [
     path("questions/", QuestionsView.as_view(), name="questions"),
+    path("work-days/", WorkDaysView.as_view(), name="work-days"),
     path("activity/", ActivityListView.as_view(), name="activity-list"),
     path("stats/", StatsView.as_view(), name="journal-stats"),
     path("lookup/", MetadataLookupView.as_view(), name="metadata-lookup"),

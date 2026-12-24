@@ -164,6 +164,16 @@ export function ReleaseFields({
             />
             <QuestionButton kind="letter" value={draft.expectation} series={seriesId} />
           </Field>
+          <Field id={`${id}-context`} label="Your life at the time">
+            <textarea
+              id={`${id}-context`}
+              className="field"
+              rows={2}
+              value={draft.context}
+              placeholder="Who you watched with, where, what was going on…"
+              onChange={(event) => set({ context: event.target.value })}
+            />
+          </Field>
         </>
       )}
     </div>

@@ -36,9 +36,14 @@ def escape_yaml_string(val: Optional[str]) -> str:
     return f'"{escaped}"'
 
 
+def _life_then(target, indent: str = "") -> list[str]:
+    context = getattr(target, "context", None)
+    return [f"{indent}- **Life then:**\n{format_blockquote(context, prefix=indent + '    > ')}"] if context else []
+
+
 def _more_words(target, indent: str = "") -> list[str]:
-    """The letter written when starting, and what you thought when the lesson came back."""
-    lines = []
+    """The letter written when starting, your life then, and what you thought when the lesson came back."""
+    lines = _life_then(target, indent)
     if getattr(target, "expectation", None):
         lines.append(f"{indent}- **When I started:**\n{format_blockquote(target.expectation, prefix=indent + '    > ')}")
     for revision in reversed(target.lesson_revisions.all()):
@@ -189,6 +194,7 @@ def generate_journal_markdown(
         )
         if r.notes:
             md_lines.append(f"{format_blockquote(r.notes, prefix='    > ')}")
+        md_lines.extend(_life_then(r, indent="    "))
 
     md_lines.append("\n## Memorable Characters & Virtues\n")
     for c in characters_qs:

@@ -38,6 +38,7 @@ function ThenAndNowDialog({ target, onClose }: { target: Target; onClose: () => 
                       <p className={pass.notes.trim() ? 'then-now-note' : 'then-now-note dim'}>
                         {pass.notes.trim() || (i ? 'Nothing written yet.' : 'No original note saved.')}
                       </p>
+                      {pass.context.trim() && <p className="then-now-note then-now-life">{pass.context.trim()}</p>}
                     </li>
                   );
                 })}

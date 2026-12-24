@@ -76,7 +76,7 @@ def search(q):
     for model, kind in ((AnimeSeason, "season"), (AnimeMovie, "movie")):
         for release in (
             model.objects.select_related("cover_image", "series__cover_image")
-            .filter(notes__icontains=q)
+            .filter(Q(notes__icontains=q) | Q(context__icontains=q))
             .order_by("-created_at", "-id")[: LIMITS["notes"]]
         ):
             notes.append(
@@ -85,7 +85,9 @@ def search(q):
                     "id": release.pk,
                     "series": _series(release.series),
                     "title": release.title,
-                    "snippet": snippet(release.notes, q),
+                    "snippet": snippet(
+                        release.notes if q.casefold() in (release.notes or "").casefold() else release.context, q
+                    ),
                     "image_url": _cover(release.cover_image, release.series.cover_image),
                     "created_at": release.created_at,
                 }
