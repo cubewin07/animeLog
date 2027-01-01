@@ -3,6 +3,7 @@ import type { Series } from '../../api/types';
 import { releaseOf, releasesOf, type Release } from '../../data/library';
 import { ReleaseDialog } from '../../titles/ReleaseDialog';
 import { type ReleaseType } from '../../titles/titles';
+import { MetaLine } from '../../ui/MetaLine';
 import { StatusDot } from '../../ui/StatusDot';
 
 function lengthLine(release: Release) {
@@ -32,7 +33,7 @@ export function ShowReleases({ series }: { series: Series }) {
                 <span>
                   <b>{item.title}</b>
                   <span className="dim num">
-                    <StatusDot status={item.status} /> · {lengthLine(release)}
+                    <MetaLine parts={[<StatusDot key="status" status={item.status} />, lengthLine(release)]} />
                   </span>
                 </span>
                 <span className={`release-score num${item.rating ? '' : ' dim'}`} aria-label={item.rating ? `Score ${item.rating} out of 10` : undefined}>

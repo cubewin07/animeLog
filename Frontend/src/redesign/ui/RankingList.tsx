@@ -8,7 +8,7 @@ import { moveInto } from "./reorder";
 import type { RankDrag } from "./useRankDrag";
 import "./ranking.css";
 import { SLOT, sized, useLazyBackground } from "./images";
-import { tidyMeta } from "./metaText";
+import { MetaLine } from "./MetaLine";
 
 export interface RankingEntry {
   rank: number;
@@ -154,16 +154,14 @@ export function RankingList({
             <span className="rank-text">
               <b>{entry.target.title}</b>
               <small>
-                {tidyMeta(
-                  [
+                <MetaLine
+                  parts={[
                     entry.target.subtitle,
                     isSlice && entry.rank !== position
                       ? `${ordinal(entry.rank)} all-time`
                       : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" · "),
-                )}
+                  ]}
+                />
               </small>
               {detail?.(entry.target)}
             </span>

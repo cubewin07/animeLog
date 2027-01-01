@@ -1,0 +1,24 @@
+/* A "A · B · C" line whose dots disappear where it wraps (DESIGN §4). */
+
+.meta-line {
+  --meta-gap: 1em;
+  display: block;
+  margin-left: calc(var(--meta-gap) * -1);
+  /* Hides the gutter at the line start, and the dot in it, without cutting descenders. */
+  clip-path: inset(-4px -4px -4px var(--meta-gap));
+}
+
+.meta-part {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  padding-left: var(--meta-gap);
+}
+
+.meta-dot {
+  position: absolute;
+  left: 0;
+  width: var(--meta-gap);
+  text-align: center;
+  white-space: nowrap;
+}

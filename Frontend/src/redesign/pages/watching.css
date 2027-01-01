@@ -107,7 +107,7 @@
 
 .status-shelf-status {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
   margin: 0;
   font-size: var(--text-xs);
@@ -117,6 +117,8 @@
 
 .status-shelf-card h3 {
   margin: 0;
+  padding-bottom: 0.2em;
+  margin-bottom: -0.2em;
   font: 700 var(--text-base) / 1.25 var(--font-display);
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -438,7 +440,7 @@
 
 .cw-status {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
   margin: 0;
   font-size: var(--text-sm);
@@ -456,6 +458,9 @@
 
 .cw h3 {
   margin: 0;
+  /* Room for descenders: the clamp clips at the padding edge, and the margin gives it back. */
+  padding-bottom: 0.2em;
+  margin-bottom: -0.2em;
   font: 800 clamp(19px, 1.5vw, 23px) / 1.18 var(--font-display);
   text-wrap: balance;
   display: -webkit-box;
@@ -547,21 +552,19 @@
   margin-inline-start: auto;
 }
 
-/* Below 520px card width, keep Log + Watch evenly paired on row 1 and Open show flush-left below (never orphaned on the right). */
+/* Below 520px card width, Log + Watch share the row evenly. The title and cover already open the show,
+   so Open show steps aside instead of taking a row of its own. */
 @container (max-width: 519.98px) {
   .cw-footer .btn:not(.cw-open) {
     flex: 1 1 auto;
   }
 
-  .cw-footer .cw-open {
-    margin-inline-start: 0;
-    flex: 1 1 100%;
-    justify-content: flex-start;
-    padding-inline: 2px;
+  .cw-footer .btn:not(.cw-open) ~ .cw-open {
+    display: none;
   }
 }
 
-/* Below 400px card width, stack both action buttons full-width above Open show. */
+/* Below 400px card width, the two actions stack. */
 @container (max-width: 399.98px) {
   .cw-footer .btn {
     white-space: normal;

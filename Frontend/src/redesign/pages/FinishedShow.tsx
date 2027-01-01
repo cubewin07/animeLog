@@ -29,7 +29,7 @@ import { shareFinaleCard } from "../ui/shareCard";
 import { useToast } from "../ui/Toast";
 import { SLOT, bg, sized } from "../ui/images";
 import "./finished.css";
-import { tidyMeta } from "../ui/metaText";
+import { MetaLine } from "../ui/MetaLine";
 
 const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
@@ -256,7 +256,7 @@ export function FinishedShow({
               <p className="eyebrow">You finished</p>
               <h1>{series.title}</h1>
               <p className="dim finale-meta num">
-                {tidyMeta(metaParts.join(" · "))}
+                <MetaLine parts={metaParts} />
               </p>
             </div>
 

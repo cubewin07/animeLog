@@ -117,11 +117,13 @@ h2 {
 
 h2 a,
 h2 .link {
+  /* A taller hit area than the words, without moving them (WCAG 2.5.8). */
+  margin-block: -6px;
   font: 500 var(--text-md) var(--font-ui);
   color: var(--ink-2);
   background: none;
   border: 0;
-  padding: 0;
+  padding: 6px 0;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -406,7 +408,8 @@ button.hold:hover,
 /* ---------- states ---------- */
 
 .empty {
-  padding: var(--space-5) 0;
+  margin: 0;
+  padding: var(--space-3) 0;
   color: var(--ink-2);
 }
 
@@ -433,6 +436,17 @@ button.hold:hover,
     50% {
       opacity: 0.55;
     }
+  }
+}
+
+/* Phone: the title and its button share a row, down to the longest pair ("Characters"). */
+@media (max-width: 480px) {
+  .page-head {
+    gap: var(--space-3) var(--space-2);
+  }
+
+  .page-head .btn {
+    padding-inline: var(--space-3);
   }
 }
 

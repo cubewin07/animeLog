@@ -31,7 +31,7 @@ import { SimilarShows } from "./SimilarShows";
 import { ThenAndNowButton } from "./ThenAndNow";
 import { NewCharacterDialog } from "../characters/NewCharacterDialog";
 import { SLOT, bg, sized } from "../../ui/images";
-import { tidyMeta } from "../../ui/metaText";
+import { MetaLine } from "../../ui/MetaLine";
 
 /** Ranked moments first (best rank on top), then the newest. */
 export function bestMoments(moments: Moment[], count: number) {
@@ -102,7 +102,7 @@ function ReleaseNote({ selected }: { selected: Release | null }) {
   return (
     <section className="release-note">
       <h2>What it left me with</h2>
-      <p className="dim release-note-meta num">{tidyMeta(meta)}</p>
+      <p className="dim release-note-meta num"><MetaLine parts={meta} /></p>
       {editing ? (
         <div className="release-note-edit">
           <label className="visually-hidden" htmlFor="overview-release-note">

@@ -4,7 +4,8 @@ import type { RankKindSlug, RankTarget, Series } from "../api/types";
 import { rankingLine } from "../data/library";
 import { useApi } from "../data/useApi";
 import { RankingBoard } from "../rankings/RankingBoard";
-import { tidyMeta } from "../ui/metaText";
+import { MetaLine } from "../ui/MetaLine";
+import { usePageTitle } from "../ui/usePageTitle";
 
 const KINDS: { slug: RankKindSlug; label: string }[] = [
   { slug: "anime", label: "Anime" },
@@ -15,6 +16,7 @@ const KINDS: { slug: RankKindSlug; label: string }[] = [
 
 /** Favorites: one all-time order per kind, seen whole, by genre or through your own lists (README §3, §5). */
 export function FavoritesPage() {
+  usePageTitle("Favorites");
   const { kind = "anime" } = useParams();
   const navigate = useNavigate();
   const current = KINDS.find((k) => k.slug === kind);
@@ -28,7 +30,9 @@ export function FavoritesPage() {
         ? shows.data?.find((s) => s.id === target.id)
         : undefined;
     return show ? (
-      <small className="rank-facts">{tidyMeta(rankingLine(show))}</small>
+      <small className="rank-facts">
+        <MetaLine parts={rankingLine(show)} />
+      </small>
     ) : null;
   };
 

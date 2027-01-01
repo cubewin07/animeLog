@@ -20,7 +20,8 @@ import { ErrorState, Loading } from "../ui/states";
 import { useUrlText } from "../ui/useUrlText";
 import { JournalReadDialog } from "./JournalReadDialog";
 import "./journal.css";
-import { tidyMeta } from "../ui/metaText";
+import { MetaLine } from "../ui/MetaLine";
+import { usePageTitle } from "../ui/usePageTitle";
 
 const PAGE_SIZE = 50;
 
@@ -68,6 +69,7 @@ function EntryThumb({ entry }: { entry: JournalEntry }) {
 
 /** Journal: unified timeline of episode thoughts, lessons, moment whys, characters, and rewatches. */
 export function JournalPage() {
+  usePageTitle("Journal");
   const [params, setParams] = useSearchParams();
   const { kind, q, read } = parseJournalParams(params);
   const updateQuery = (next: {
@@ -157,12 +159,11 @@ export function JournalPage() {
       </div>
 
       <div className="journal-toolbar">
-        <div className="journal-kinds" role="group" aria-label="Kind">
+        <div className="segments journal-kinds" role="group" aria-label="Kind">
           {JOURNAL_FILTERS.map((f) => (
             <button
               key={f.key}
               type="button"
-              className="journal-kind-tab"
               aria-pressed={kind === f.key}
               onClick={() => updateQuery({ kind: f.key })}
             >
@@ -252,7 +253,7 @@ export function JournalPage() {
                               </span>
                               <p className="journal-text">{entry.text}</p>
                               <span className="journal-meta num">
-                                {tidyMeta(journalRowMeta(entry, { withinMonth: true }))}
+                                <MetaLine parts={journalRowMeta(entry, { withinMonth: true })} />
                               </span>
                             </div>
                           </button>

@@ -47,3 +47,8 @@
 .adds:first-child {
   margin-top: 0;
 }
+
+/* "Nothing saved yet": the way to save something follows at once. */
+.empty + .adds {
+  margin-top: var(--space-2);
+}

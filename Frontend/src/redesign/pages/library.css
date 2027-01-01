@@ -64,7 +64,6 @@
 
 .show-card-name {
   display: -webkit-box;
-  min-height: 2.7em;
   margin-top: var(--space-3);
   overflow: hidden;
   font-weight: 700;
