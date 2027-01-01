@@ -441,12 +441,6 @@ class AnimeSeasonSerializer(serializers.ModelSerializer):
         data["cover_image_url"] = img_url
         data["image_url"] = img_url
         data["studios"] = StudioSerializer(instance.studios.all(), many=True).data
-        data["episode_notes"] = EpisodeNoteSerializer(
-            instance.episode_notes.all(), many=True
-        ).data
-        data["rewatches"] = RewatchSerializer(
-            instance.rewatches.all(), many=True
-        ).data
         return data
 
 
@@ -563,9 +557,6 @@ class AnimeMovieSerializer(serializers.ModelSerializer):
         data["cover_image_url"] = img_url
         data["image_url"] = img_url
         data["studios"] = StudioSerializer(instance.studios.all(), many=True).data
-        data["rewatches"] = RewatchSerializer(
-            instance.rewatches.all(), many=True
-        ).data
         return data
 
 
@@ -689,18 +680,6 @@ class AnimeSeriesSerializer(serializers.ModelSerializer):
         data["cover_image_url"] = img_url
         data["image_url"] = img_url
         data["genres"] = GenreSerializer(instance.genres.all(), many=True).data
-        data["seasons"] = AnimeSeasonSerializer(
-            instance.seasons.all(), many=True
-        ).data
-        data["movies"] = AnimeMovieSerializer(
-            instance.movies.all(), many=True
-        ).data
-        data["favorite_characters"] = FavoriteCharacterSerializer(
-            instance.favorite_characters.all(), many=True
-        ).data
-        data["rewatches"] = RewatchSerializer(
-            instance.rewatches.all(), many=True
-        ).data
 
         # Derived de-duplicated studios
         seen_studios = {}
