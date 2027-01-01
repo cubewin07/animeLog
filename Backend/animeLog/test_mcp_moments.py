@@ -287,20 +287,24 @@ class MomentMCPToolTests(TestCase):
         self.assertIn("finished", open_res["error"].lower())
 
     async def test_get_recap(self):
-        from datetime import date
+        from datetime import date, datetime, timezone
 
         self.season.status = AnimeStatus.COMPLETED
         self.season.progress = 2
         self.season.rating = 10
         self.season.finish_date = date(2026, 5, 1)
         await self.season.asave(update_fields=["status", "progress", "rating", "finish_date"])
-        await moment_tools.add_moment(
+        added = await moment_tools.add_moment(
             series_id=self.show.pk,
             kind="line",
             text="El Psy Kongroo.",
             why="Signature.",
             characters=["Okabe"],
             season_id=self.season.pk,
+        )
+        # The recap goes by when a moment was saved, which must not depend on today's year
+        await Moment.objects.filter(pk=added["moment"]["id"]).aupdate(
+            created_at=datetime(2026, 5, 1, tzinfo=timezone.utc)
         )
 
         res = await moment_tools.get_recap(2026)
