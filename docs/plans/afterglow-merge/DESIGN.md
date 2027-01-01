@@ -193,6 +193,7 @@ Links to `/me` from the right side of the top bar (after the search/action trigg
 
 ### 5.5c Around this time (issue #14)
 - **On the Overview, between Moments and Characters:** your own words about your life then (`context`, "Add what was going on"), the dates, up to 12 other things you watched within a week of them (`GET /seasons|movies/{id}/around/`), and one line from Pulse ("You were working on tiny-game: 7 commits and 2 h in focus on 2 days."). Hidden for a planned show; without dates it asks for them.
+- **Similar series (Overview, after Characters):** up to 6 shows you have started that share its genres, closest first, each with the genres they share (`data/similar.ts`; a genre few of your shows have counts for more). Six covers across, three on a phone. A show without genres asks for them.
 - **Rewatches:** each has its own `context`, set beside its note by a `--rule` line, and an `Around this time` button. Then and now shows the lives side by side too.
 - **Pulse is optional:** `GET /work-days/` runs `pulse query` (0.4 or later) and copies nothing into the journal. No Pulse, an old one or no recorded days: the line is left out, never an error. No glow.
 

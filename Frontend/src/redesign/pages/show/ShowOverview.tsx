@@ -27,6 +27,7 @@ import { EpisodeDialog, inSeason } from "./ShowEpisodes";
 import { AroundThen } from "./AroundThen";
 import { LessonHistory } from "./LessonHistory";
 import { ShowReleases } from "./ShowReleases";
+import { SimilarShows } from "./SimilarShows";
 import { ThenAndNowButton } from "./ThenAndNow";
 import { NewCharacterDialog } from "../characters/NewCharacterDialog";
 import { SLOT, bg, sized } from "../../ui/images";
@@ -438,6 +439,7 @@ export function ShowOverview({
         />
       )}
       <Characters series={series} />
+      <SimilarShows series={series} />
       <RewatchPreview series={series} selected={selected} />
       <GalleryPreview series={series} />
       <ShowReleases series={series} />
