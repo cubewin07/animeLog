@@ -7,6 +7,8 @@ import { useCallback, useState, type CSSProperties } from 'react';
 export const SLOT = {
   /** Library and Characters wall cards */
   wall: 340,
+  /** The image viewer's stage */
+  stage: 760,
   /** Gallery tiles on a show or character page */
   tile: 360,
   /** Cover and portrait pickers */

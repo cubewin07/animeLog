@@ -36,6 +36,7 @@
 
 .status-fieldset legend {
   margin-top: 0;
+  padding: 0;
   margin-bottom: var(--space-2);
 }
 
@@ -227,6 +228,10 @@
   height: 14px;
 }
 
+.genre-chips + .mal-row {
+  margin-top: var(--space-3);
+}
+
 /* Seasons and movies on the show page */
 
 .releases {
@@ -258,6 +263,11 @@
 @media (max-width: 600px) {
   .title-grid.is-three {
     grid-template-columns: 1fr 1fr;
+  }
+
+  /* Status and Score take a row of their own, so "Plan to watch" is never cut. */
+  .title-grid.is-three > .title-field:has(.cselect) {
+    grid-column: 1 / -1;
   }
 
   .mal-result {
