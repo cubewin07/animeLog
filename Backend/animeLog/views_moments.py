@@ -1,9 +1,10 @@
 """API views for the moments redesign."""
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from django.http import Http404
+from django.utils import timezone
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -11,11 +12,26 @@ from rest_framework.response import Response
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.views import APIView
 
-from .models import AnimeSeries, FavoriteCharacter, Moment, MomentKind, RankEntry, RankKind, RankList, WatchSession
+from .auth import SessionOnlyPermission
+from .models import (
+    AnimeSeries,
+    ClientToken,
+    ExternalId,
+    FavoriteCharacter,
+    Moment,
+    MomentKind,
+    RankEntry,
+    RankKind,
+    RankList,
+    WatchSession,
+)
 from .serializers_moments import (
     MOMENT_KIND_ALIASES,
     SLUG_FOR_RANK_KIND,
     AmendSessionSerializer,
+    ClientTokenCreateSerializer,
+    ClientTokenSerializer,
+    ExternalIdSerializer,
     FinishSessionSerializer,
     GalleryUploadSerializer,
     LogSessionSerializer,
@@ -30,6 +46,8 @@ from .serializers_moments import (
     rank_kind_from,
     rank_target_ref,
 )
+from .services import clips as clip_service
+from .services import external_ids as external_id_service
 from .services import gallery as gallery_service
 from .services import undo
 from .views_undo import UndoableDestroyMixin
@@ -53,6 +71,7 @@ class MomentViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
     """
 
     serializer_class = MomentSerializer
+    scope_write = "moments:write"
 
     def get_queryset(self):
         queryset = Moment.objects.select_related("series").prefetch_related(
@@ -81,11 +100,32 @@ class MomentViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
 
     def create(self, request, *args, **kwargs):
         client_id = request.data.get("client_id")
-        if client_id:
-            existing = self.get_queryset().filter(client_id=client_id).first()
-            if existing is not None:
-                return Response(self.get_serializer(existing).data, status=status.HTTP_200_OK)
-        return super().create(request, *args, **kwargs)
+        if not client_id:
+            return super().create(request, *args, **kwargs)
+        existing = self._sent_before(client_id)
+        if existing is not None:
+            return existing
+        try:
+            with transaction.atomic():
+                return super().create(request, *args, **kwargs)
+        except (IntegrityError, serializers.ValidationError):
+            # The same moment, sent twice at once: the other request got there first.
+            existing = self._sent_before(client_id)
+            if existing is None:
+                raise
+            return existing
+
+    def _sent_before(self, client_id):
+        moment = self.get_queryset().filter(client_id=client_id).first()
+        return None if moment is None else Response(self.get_serializer(moment).data, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=["post"], url_path="clip-upload")
+    def clip_upload(self, request):
+        try:
+            payload = clip_service.sign_clip_upload()
+        except RuntimeError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return Response(payload, status=status.HTTP_200_OK)
 
 
 def _drf_error(exc):
@@ -112,6 +152,7 @@ class WatchSessionViewSet(
     """
 
     serializer_class = WatchSessionSerializer
+    scope_write = "sessions:write"
 
     def get_queryset(self):
         queryset = WatchSession.objects.select_related(
@@ -497,3 +538,73 @@ class SearchView(APIView):
 
     def get(self, request):
         return Response(search(request.query_params.get("q", "")))
+
+
+class ExternalIdViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
+    """Maps external provider IDs (myanimelist, anikoto, …) to AnimeLog shows/releases.
+
+    GET /external-ids/?provider=X&value=Y returns the single match or 404.
+    GET /external-ids/?series=&season=&movie=&provider= lists matching links.
+    POST / PATCH / DELETE manage links (DELETE is undoable).
+    """
+
+    serializer_class = ExternalIdSerializer
+    scope_write = "external-ids:write"
+
+    def get_queryset(self):
+        queryset = ExternalId.objects.select_related("series", "season", "movie")
+        provider = (self.request.query_params.get("provider") or "").strip().lower()
+        if provider:
+            queryset = queryset.filter(provider=provider)
+        value = (self.request.query_params.get("value") or "").strip()
+        if value:
+            queryset = queryset.filter(value=value)
+        for name, field in (("series", "series_id"), ("season", "season_id"), ("movie", "movie_id")):
+            pk = _int_param(self.request, name)
+            if pk is not None:
+                queryset = queryset.filter(**{field: pk})
+        return queryset
+
+    def list(self, request, *args, **kwargs):
+        provider = (request.query_params.get("provider") or "").strip()
+        value = (request.query_params.get("value") or "").strip()
+        if provider and value:
+            found = external_id_service.lookup(provider, value)
+            if found is None:
+                return Response({"detail": "External ID not found."}, status=status.HTTP_404_NOT_FOUND)
+            return Response(self.get_serializer(found).data, status=status.HTTP_200_OK)
+        return super().list(request, *args, **kwargs)
+
+
+class ClientTokenViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Personal scoped API tokens. Managed only by session users (never by tokens)."""
+
+    serializer_class = ClientTokenSerializer
+    permission_classes = [SessionOnlyPermission]
+    queryset = ClientToken.objects.all()
+
+    def create(self, request, *args, **kwargs):
+        payload = ClientTokenCreateSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        token, raw_key = ClientToken.create_token(
+            name=payload.validated_data["name"],
+            scopes=payload.validated_data["scopes"],
+        )
+        data = dict(self.get_serializer(token).data)
+        data["token"] = raw_key
+        return Response(data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"])
+    def revoke(self, request, pk=None):
+        token = self.get_object()
+        if token.revoked_at is None:
+            token.revoked_at = timezone.now()
+            token.save(update_fields=["revoked_at"])
+        return Response(self.get_serializer(token).data, status=status.HTTP_200_OK)
+
+    def destroy(self, request, *args, **kwargs):
+        return self.revoke(request, *args, **kwargs)

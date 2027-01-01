@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.contrib.contenttypes.admin import GenericTabularInline
+from django.utils import timezone
 from django.utils.html import format_html
 
 from .models import (
@@ -7,7 +8,9 @@ from .models import (
     AnimeMovie,
     AnimeSeason,
     AnimeSeries,
+    ClientToken,
     EpisodeNote,
+    ExternalId,
     FavoriteCharacter,
     Folder,
     Genre,
@@ -253,3 +256,32 @@ class RankListAdmin(admin.ModelAdmin):
     @admin.display(description="Items")
     def item_count(self, obj):
         return obj.items.count()
+
+
+@admin.register(ClientToken)
+class ClientTokenAdmin(admin.ModelAdmin):
+    list_display = ("id", "name", "prefix", "scopes", "is_active", "last_used_at", "revoked_at", "created_at")
+    list_filter = ("revoked_at",)
+    search_fields = ("name", "prefix")
+    readonly_fields = ("key_hash", "prefix", "created_at", "last_used_at")
+    actions = ("revoke_selected",)
+
+    def has_add_permission(self, request):
+        return False
+
+    @admin.display(boolean=True, description="Active")
+    def is_active(self, obj):
+        return obj.is_active
+
+    @admin.action(description="Revoke selected client tokens")
+    def revoke_selected(self, request, queryset):
+        queryset.filter(revoked_at__isnull=True).update(revoked_at=timezone.now())
+
+
+@admin.register(ExternalId)
+class ExternalIdAdmin(admin.ModelAdmin):
+    list_display = ("id", "provider", "value", "series", "season", "movie", "created_at")
+    list_filter = ("provider",)
+    search_fields = ("value", "series__title")
+    raw_id_fields = ("series", "season", "movie")
+    readonly_fields = ("created_at",)

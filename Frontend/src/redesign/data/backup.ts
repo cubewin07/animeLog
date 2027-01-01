@@ -10,6 +10,8 @@ export interface ImportCounts {
   ranked?: number;
   lists?: number;
   sessions?: number;
+  /** Links from streaming sites to shows, used by the browser extension. */
+  external_ids?: number;
   /** Image links whose image isn't in this library (images aren't in the backup). */
   skipped_images?: number;
   /** Moments whose show isn't here. */
@@ -35,6 +37,7 @@ export function importSummary(imported: ImportCounts): string {
     imported.lists ? count(imported.lists, 'list', 'lists') : null,
     imported.sessions ? count(imported.sessions, 'watched episode', 'watched episodes') : null,
     imported.rewatches ? count(imported.rewatches, 'rewatch', 'rewatches') : null,
+    imported.external_ids ? count(imported.external_ids, 'linked site', 'linked sites') : null,
   ].filter(Boolean);
   const sentences = [parts.length ? `Added ${parts.join(', ')}.` : null];
   if (imported.ranked) {

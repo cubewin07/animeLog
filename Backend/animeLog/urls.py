@@ -4,7 +4,16 @@ from rest_framework.routers import DefaultRouter
 from .views_undo import UndoView
 from .views_journal import JournalView
 from .views_recap import RecapView
-from .views_moments import GalleryView, MomentViewSet, SearchView, RankingViewSet, RankListViewSet, WatchSessionViewSet
+from .views_moments import (
+    ClientTokenViewSet,
+    ExternalIdViewSet,
+    GalleryView,
+    MomentViewSet,
+    RankListViewSet,
+    RankingViewSet,
+    SearchView,
+    WatchSessionViewSet,
+)
 
 from .views import (
     ActivityListView,
@@ -40,6 +49,8 @@ router.register(r"moments", MomentViewSet, basename="moment")
 router.register(r"sessions", WatchSessionViewSet, basename="watch-session")
 router.register(r"rankings", RankingViewSet, basename="ranking")
 router.register(r"rank-lists", RankListViewSet, basename="rank-list")
+router.register(r"external-ids", ExternalIdViewSet, basename="external-id")
+router.register(r"client-tokens", ClientTokenViewSet, basename="client-token")
 
 urlpatterns = [
     path("activity/", ActivityListView.as_view(), name="activity-list"),
