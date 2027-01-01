@@ -49,7 +49,7 @@ test('a new character whose images failed is finished on the next try, not added
     return route.fulfill({ status: 502, json: { detail: 'Storage is down' } });
   });
   await page.goto('/characters');
-  await page.getByRole('button', { name: '+ Add character' }).first().click();
+  await page.getByRole('button', { name: '+ Add a character' }).first().click();
   const dialog = page.getByRole('dialog', { name: 'New character' });
   await dialog.getByLabel('Name').fill('Himmel');
   await dialog.getByRole('combobox', { name: 'Show' }).click();

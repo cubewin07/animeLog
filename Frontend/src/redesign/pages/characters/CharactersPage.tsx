@@ -12,6 +12,7 @@ import { NewCharacterDialog } from './NewCharacterDialog';
 import '../library.css';
 import './characters.css';
 import { SLOT, bg, sized, useLazyBackground } from '../../ui/images';
+import { usePageTitle } from '../../ui/usePageTitle';
 
 type Sort = 'rank' | 'most' | 'az';
 
@@ -154,7 +155,7 @@ function AllCharacters({ onAdd }: { onAdd: () => void }) {
                 <CharacterCard key={person.id} person={person} counts={counts.get(person.id) ?? none} />
               ))}
               <button type="button" className="show-card is-portrait character-add" onClick={onAdd}>
-                <span className="show-card-cover hold">+ Add character</span>
+                <span className="show-card-cover hold">+ Add a character</span>
               </button>
             </div>
           </>
@@ -164,8 +165,9 @@ function AllCharacters({ onAdd }: { onAdd: () => void }) {
   );
 }
 
-/** Characters: your ranking (default) or a wall of everyone, plus + Add character (README §3). */
+/** Characters: your ranking (default) or a wall of everyone, plus + Add a character (README §3). */
 export function CharactersPage() {
+  usePageTitle('Characters');
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'all' ? 'all' : 'rank';
   const people = useApi<Character[]>(paths.characters());
@@ -178,7 +180,12 @@ export function CharactersPage() {
 
   return (
     <main className="page">
-      <h1>Characters</h1>
+      <div className="page-head">
+        <h1>Characters</h1>
+        <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
+          + Add a character
+        </button>
+      </div>
       <div className="toolbar">
         <div className="segments" role="group" aria-label="View">
           <button type="button" aria-pressed={view === 'rank'} onClick={() => choose('rank')}>
@@ -188,9 +195,6 @@ export function CharactersPage() {
             All characters <span className="dim num">{people.data?.length ?? ''}</span>
           </button>
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
-          + Add character
-        </button>
       </div>
       {view === 'rank' ? (
         <RankingBoard
