@@ -74,6 +74,25 @@ Then asked: "fix those bugs + enhance the workflow for my ranking". Fixed, one c
 11. The Library button reads *+ Add a show*; Watching's card and shelf buttons are 44px.
 12. **Ranking workflow** (still drag and shelf: no comparisons, no typed numbers). Every drop says where it landed with *Undo*; the landed row flashes and scrolls into view; `×` on each row, or dragging a ranked row back onto the shelf, takes it off the ranking with *Undo*; Home / End while a card is picked up; shelf cards show the same facts as rows; *Place it* / *Place them* on an unranked show's or character's page opens the ranking on that card.
 
+## Polish pass (2027-01-01)
+
+Every page at 1440×900 and 390×844, light and dark, on top of PR #44:
+
+1. **Everywhere.** The browser tab is named after the page (`ui/usePageTitle`). Meta lines no longer leave a "·" hanging at a line's end (`ui/MetaLine`, replaces `tidyMeta`). A status word shares the baseline of the text beside it. Empty sections sit closer to the button that fills them, and text links have a taller hit area. The top bar is solid: over dark content its grey tabs fell to 4.2:1.
+2. **Watching.** Card titles no longer lose the tails of g, j and y. On a narrow card *Open show* steps aside; the cover and title already open the show.
+3. **Library, Characters, Gallery.** One filled *+ Add …* button, at the right of the title, also on a phone. No gap under one-line titles; the ring round the chosen show in the Gallery strip is whole.
+4. **Show.** A fully watched season offers *Mark finished* (with *Undo*). A finished show without a score says *Score it*; an unfinished one shows no score instead of "—". The Moments tab has the three add buttons. On a phone, galleries are two across and the tab row scrolls to the current tab.
+5. **Journal.** Its kind tabs are the same tabs as everywhere else.
+6. **Me and Recap.** No half-full XP bar at the top level; numbers have separators. The Recap's first slide, and its share card, list what the year had and leave out zeros; dates are written out; the buttons stay on a phone's screen.
+7. **Settings, Find art, Nothing here.** The app name field matches the other fields, with plainer words. Find art says *Waiting* only while it is looking things up. An unknown address offers two ways on.
+
+A second round, at 820×1180 and 1920×1080 too, and in every dialog and a live episode:
+
+8. **Tablets (601–820 px).** The cover sits beside the title on show, character and live-episode pages; Library's search and sort share a row; the gallery has three columns; ranking rows keep their three buttons side by side.
+9. **Dialogs.** On a phone the title, fields and buttons share one left edge. The first field no longer floats under a double gap. *Plan to watch* is never cut in the season form. The image viewer shows the small picture at once instead of an empty stage, then one sized for the stage instead of the original.
+10. **Me and Recap.** The heatmap fills the width everywhere. Six figures are one row, 3 × 2 or 2 × 3, never with holes. In January the button offers the year that just ended. The Recap's progress marks are 24 px tall to press.
+11. **Live episode.** The red mark keeps its shape when the live title squeezes the top bar. S, L and C hints show only where there's likely a keyboard.
+
 ## Tasks
 
 | Task | Agent | Branch | Status |

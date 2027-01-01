@@ -24,34 +24,6 @@
   border-bottom: 1px solid var(--rule);
 }
 
-.journal-kinds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-}
-
-.journal-kind-tab {
-  flex: none;
-  min-height: var(--target);
-  padding: 0 var(--space-3);
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--ink-2);
-  font-size: var(--text-md);
-  white-space: nowrap;
-}
-
-.journal-kind-tab:hover {
-  color: var(--ink);
-}
-
-.journal-kind-tab[aria-pressed="true"] {
-  border-bottom-color: var(--ink);
-  color: var(--ink);
-  font-weight: 700;
-}
-
 .journal-tools {
   display: flex;
   align-items: center;
@@ -305,14 +277,6 @@
 }
 
 @media (max-width: 820px) {
-  .journal-kinds {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    max-width: 100%;
-    /* A tab row, like .segments: swipe it; a scrollbar under the first tabs reads as a stray rule. */
-    scrollbar-width: none;
-  }
-
   .journal-tools {
     width: 100%;
   }

@@ -21,7 +21,7 @@ interface Picked {
   preview: string;
 }
 
-/** + Add character: name, show, why they matter, images (the first is the portrait), with a preview card. */
+/** + Add a character: name, show, why they matter, images (the first is the portrait), with a preview card. */
 export function NewCharacterDialog({ series: initialSeries, onClose }: { series?: number; onClose: () => void }) {
   const navigate = useNavigate();
   const toast = useToast();

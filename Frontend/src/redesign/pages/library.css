@@ -28,7 +28,18 @@
   }
 
   .library-tools .find-box {
+    flex: 1 1 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .library-tools .find-box,
+  .library-sort {
     flex: 1 1 100%;
+  }
+
+  .library-sort .cselect {
+    flex: 1;
   }
 }
 
@@ -64,7 +75,6 @@
 
 .show-card-name {
   display: -webkit-box;
-  min-height: 2.7em;
   margin-top: var(--space-3);
   overflow: hidden;
   font-weight: 700;

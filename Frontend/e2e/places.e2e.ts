@@ -59,3 +59,15 @@ test('the Recap steps through its slides with the keyboard', async ({ page, jour
   await page.getByRole('button', { name: 'Close recap' }).click();
   await expect(page).toHaveURL(/\/me$/);
 });
+
+test('the browser tab is named after the page', async ({ page, journal }) => {
+  const show = await journal.show({ title: 'Mushishi' });
+  await page.goto('/library');
+  await expect(page).toHaveTitle('Library · AnimeLog');
+  await page.goto(`/show/${show.id}`);
+  await expect(page).toHaveTitle('Mushishi · AnimeLog');
+  await page.goto('/nowhere');
+  await expect(page).toHaveTitle('Nothing here · AnimeLog');
+  await page.getByRole('link', { name: 'Open the Library' }).click();
+  await expect(page).toHaveURL(/\/library$/);
+});

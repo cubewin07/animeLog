@@ -22,6 +22,7 @@ import { FinishedShow } from './FinishedShow';
 import { NotFound } from './PlacePage';
 import './watching.css';
 import { SLOT, bg, sized } from '../ui/images';
+import { usePageTitle } from '../ui/usePageTitle';
 
 const KEYS: Record<string, MomentKind> = { s: 'SCENE', l: 'LINE', c: 'CHARACTER' };
 
@@ -318,6 +319,11 @@ export function WatchPage() {
   const [justLogged, setJustLogged] = useState<LoggedSession | null>(null);
   const session = useApi<WatchSession>(/^\d+$/.test(sessionId) ? paths.session(sessionId) : null);
   const show = useApi<Series>(session.data ? paths.oneSeries(session.data.series) : null);
+  const watched = session.data;
+  usePageTitle(
+    watched &&
+      (watched.episode_number ? `Episode ${watched.episode_number}, ${watched.series_title}` : watched.series_title)
+  );
 
   if (!/^\d+$/.test(sessionId)) return <NotFound />;
   if (session.pending) {

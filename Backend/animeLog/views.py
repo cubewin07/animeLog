@@ -174,7 +174,7 @@ class SeriesViewSet(UndoableDestroyMixin, SeriesGalleryActions, viewsets.ModelVi
             .prefetch_related(
                 "genres",
                 "favorite_characters__cover_image",
-                "favorite_characters__images",
+                "favorite_characters__images__folder",
                 "rewatches",
                 "seasons__studios",
                 "seasons__cover_image",

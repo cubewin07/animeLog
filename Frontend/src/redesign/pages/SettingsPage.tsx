@@ -11,6 +11,7 @@ import { ThemeSwitch } from '../shell/ThemeSwitch';
 import { Async } from '../ui/states';
 import { Checkbox, ToggleSwitch } from '../ui/Toggle';
 import './settings.css';
+import { usePageTitle } from '../ui/usePageTitle';
 
 function download(name: string, text: string, type: string) {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -92,8 +93,8 @@ function ConnectedAppsSection() {
     <section>
       <h2>Connected apps</h2>
       <p className="dim">
-        Personal scoped tokens for the watch-capture browser extension or MCP clients. Each token is shown once when
-        created.
+        Lets the browser extension or an AI assistant (MCP) use your journal. Each app gets its own token, which you
+        copy into it; take it back here at any time.
       </p>
 
       <form className="token-form" onSubmit={(e) => void handleCreate(e)}>
@@ -103,10 +104,10 @@ function ConnectedAppsSection() {
           </label>
           <input
             id="token-name"
-            className="input"
+            className="field"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Dia extension"
+            placeholder="Which app is it for?"
             disabled={busy}
           />
           <button type="submit" className="btn btn-primary" disabled={busy || !name.trim() || scopes.length === 0}>
@@ -115,7 +116,7 @@ function ConnectedAppsSection() {
         </div>
 
         <fieldset className="token-scopes">
-          <legend className="visually-hidden">Token scopes</legend>
+          <legend className="label">What it may do</legend>
           {ALL_SCOPES.map((s) => (
             <Checkbox
               key={s.id}
@@ -152,7 +153,7 @@ function ConnectedAppsSection() {
       <Async
         resource={tokens}
         isEmpty={(list) => list.length === 0}
-        empty="No connected app tokens yet."
+        empty="No apps connected yet."
       >
         {(list) => (
           <ul className="token-list">
@@ -181,6 +182,7 @@ function ConnectedAppsSection() {
 
 /** Settings: the theme, and a backup you can download and bring back. */
 export function SettingsPage() {
+  usePageTitle('Settings');
   const [busy, setBusy] = useState<'json' | 'markdown' | 'import' | null>(null);
   const [note, setNote] = useState<Note>(null);
   const picker = useRef<HTMLInputElement>(null);

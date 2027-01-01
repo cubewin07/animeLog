@@ -3,6 +3,8 @@ import type { Page } from '@playwright/test';
 import { expect, test, toast } from './support';
 
 const axe = async (page: Page) => {
+  // From the top: a button half under the sticky bar is scrolled there, not too small.
+  await page.evaluate(() => scrollTo(0, 0));
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();

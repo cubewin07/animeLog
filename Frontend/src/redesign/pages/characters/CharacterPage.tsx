@@ -24,6 +24,7 @@ import '../../gallery/gallery.css';
 import '../../moments/addButtons.css';
 import { ImageTile } from '../../ui/ImageTile';
 import { SLOT, bg, sized } from '../../ui/images';
+import { usePageTitle } from '../../ui/usePageTitle';
 
 const TABS = ['overview', 'moments', 'gallery'] as const;
 type Tab = (typeof TABS)[number];
@@ -174,9 +175,6 @@ function Hero({ person }: { person: CharacterOverview }) {
             <button type="button" className="btn btn-quiet" onClick={() => setEditing(true)}>
               Edit character
             </button>
-            <Link className="btn btn-quiet" to="/characters">
-              All characters
-            </Link>
           </div>
         </div>
         {choosing && <PortraitDialog person={person} onClose={() => setChoosing(false)} />}
@@ -235,6 +233,7 @@ export function CharacterPage() {
   const valid = /^\d+$/.test(id) && (sub === '' || (TABS as readonly string[]).includes(sub));
   const tab: Tab = (TABS as readonly string[]).includes(sub) ? (sub as Tab) : 'overview';
   const overview = useApi<CharacterOverview>(valid ? paths.character(Number(id)) : null);
+  usePageTitle(overview.data?.name ?? (valid ? 'Character' : null));
   const moments = useApi<Moment[]>(valid && tab === 'moments' ? paths.characterMoments(Number(id)) : null);
   const opener = useMomentOpener();
 

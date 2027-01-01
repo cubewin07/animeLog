@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Recap, RecapMoment, RecapSeries } from '../api/types';
-import { nextSlideHint, recapSlides } from './recap';
+import { nextSlideHint, numberRows, type NumbersSlide, recapSlides } from './recap';
 
 const FRIEREN: RecapSeries = {
   id: 1,
@@ -125,6 +125,20 @@ describe('recapSlides', () => {
       show: null,
     });
     expect(empty).toEqual([]);
+  });
+
+  it('lists the time and the moments of the year, without zeros and without the count in the title', () => {
+    const slides = recapSlides(
+      fullRecap({ episodes: 2229, minutes: 53496, moment_counts: { SCENE: 1, LINE: 0, CHARACTER: 12 } })
+    );
+    const numbers = slides[0] as NumbersSlide;
+    expect(numbers.title).toBe(`${(2229).toLocaleString()} episodes, remembered`);
+    expect(numberRows(numbers)).toEqual([
+      { key: 'time', value: '892', label: 'hours watched' },
+      { key: 'SCENE', value: '1', label: 'scene saved' },
+      { key: 'CHARACTER', value: '12', label: 'character moments saved' },
+    ]);
+    expect(recapSlides(fullRecap({ episodes: 1 }))[0].title).toBe('1 episode, remembered');
   });
 
   it('builds footer hints for each slide position', () => {

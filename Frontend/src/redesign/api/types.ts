@@ -282,6 +282,7 @@ export interface Season {
   episode_notes: EpisodeNote[];
   cover_image: number | null;
   image_url: string | null;
+  studios?: Genre[];
 }
 
 export interface Movie {
@@ -302,6 +303,7 @@ export interface Movie {
   created_at: string;
   cover_image: number | null;
   image_url: string | null;
+  studios?: Genre[];
 }
 
 export interface Character {

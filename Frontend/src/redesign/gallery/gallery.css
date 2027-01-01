@@ -33,10 +33,10 @@
   font-size: var(--text-xs);
 }
 
-/* Square preview tiles (DESIGN §4 show gallery preview). */
+/* Square preview tiles (DESIGN §4 show gallery preview). Two across on a phone, never one giant one. */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(180px, calc(50% - var(--space-3) / 2)), 1fr));
   gap: var(--space-3);
 }
 
@@ -73,14 +73,6 @@
 
 /* ---------- Gallery tab ---------- */
 
-.gallery-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-4);
-}
-
 .gallery-page.is-dragging {
   outline: 2px dashed var(--blue);
   outline-offset: -8px;
@@ -92,7 +84,7 @@
 
 .picker-find {
   max-width: 320px;
-  margin-top: var(--space-4);
+  margin-top: var(--space-5);
 }
 
 .picker-find + .picker {
@@ -103,8 +95,9 @@
 .picker {
   display: flex;
   gap: var(--space-3);
-  margin: var(--space-5) 0 var(--space-1);
-  padding: 4px 2px 8px;
+  /* The padding leaves room for the ring around the chosen cover, which a scroller would clip. */
+  margin: calc(var(--space-5) - 6px) -6px var(--space-1);
+  padding: 6px 6px 8px;
   overflow-x: auto;
 }
 
@@ -159,7 +152,7 @@
   font-weight: 700;
 }
 
-/* Masonry: natural ratios, 4 x 210px columns, 2 on phones (DESIGN §4). */
+/* Masonry: natural ratios, 4 x 210px columns, 3 on tablets, 2 on phones (DESIGN §4). */
 .masonry {
   display: flex;
   align-items: flex-start;
@@ -242,6 +235,12 @@
 
   .picker-item {
     width: 72px;
+  }
+}
+
+@media (max-width: 600px) {
+  .picker-find {
+    max-width: none;
   }
 }
 

@@ -16,6 +16,7 @@ import { GalleryWall } from './GalleryWall';
 import { useGalleryViewer } from './useGalleryViewer';
 import './gallery.css';
 import { SLOT, bg, sized } from '../ui/images';
+import { usePageTitle } from '../ui/usePageTitle';
 
 const SOURCES: { key: 'all' | GallerySource; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -40,6 +41,7 @@ export function GalleryPage() {
   const picker = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const current = shows.data?.find((s) => s.id === series);
+  usePageTitle(valid ? (current ? `${current.title} gallery` : 'Gallery') : null);
   const [query, setQuery] = useState('');
   // The show you're looking at stays in the strip whatever you type.
   const picks = (shows.data ?? []).filter((s) => s.id === series || matches(query, s.title, s.japanese_title));
@@ -76,7 +78,7 @@ export function GalleryPage() {
       }}
       onDrop={onDrop}
     >
-      <div className="gallery-head">
+      <div className="page-head">
         <h1>Gallery</h1>
         <button type="button" className="btn btn-primary" onClick={() => picker.current?.click()}>
           + Add images

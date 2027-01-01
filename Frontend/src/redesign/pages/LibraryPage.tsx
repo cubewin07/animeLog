@@ -32,7 +32,8 @@ import { StatusDot } from "../ui/StatusDot";
 import { useUrlText } from "../ui/useUrlText";
 import "./library.css";
 import { SLOT, sized, useLazyBackground } from "../ui/images";
-import { tidyMeta } from "../ui/metaText";
+import { MetaLine } from "../ui/MetaLine";
+import { usePageTitle } from "../ui/usePageTitle";
 
 function countBySeries(moments: Moment[] | undefined) {
   const counts = new Map<number, number>();
@@ -77,14 +78,16 @@ function ShowCard({
         )}
       </span>
       {series.genres.length > 0 && (
-        <span>{series.genres.map((g) => g.name).join(" · ")}</span>
+        <MetaLine parts={series.genres.map((g) => g.name)} />
       )}
-      <span>
-        {moments
-          ? `${moments} moment${moments === 1 ? "" : "s"} saved`
-          : "No moments yet"}{" "}
-        · <StatusDot status={status} />
-      </span>
+      <MetaLine
+        parts={[
+          moments
+            ? `${moments} moment${moments === 1 ? "" : "s"} saved`
+            : "No moments yet",
+          <StatusDot key="status" status={status} />,
+        ]}
+      />
       {watching && (
         <span className="show-card-progress">
           <i style={{ width: `${progressOf(watching) * 100}%` }} />
@@ -117,9 +120,9 @@ function ShowCard({
       )}
       <b className="show-card-name">{series.title}</b>
       <span className="show-card-line num">
-        <StatusDot status={status} />
-        {"\u00a0· "}
-        {tidyMeta(seasonLine(series))}
+        <MetaLine
+          parts={[<StatusDot key="status" status={status} />, ...seasonLine(series).split(" · ")]}
+        />
       </span>
       <span className="visually-hidden">
         {[
@@ -136,6 +139,7 @@ function ShowCard({
 
 /** Library: a wall of covers with five status filters, counts and sort in the URL (DESIGN §5.5). */
 export function LibraryPage() {
+  usePageTitle("Library");
   const [params, setParams] = useSearchParams();
   const [adding, setAdding] = useState(false);
   const filter = parseLibraryFilter(params.get("status") ?? params.get("show"));
@@ -190,7 +194,7 @@ export function LibraryPage() {
     <main className="page">
       <div className="page-head">
         <h1>Library</h1>
-        <button type="button" className="btn" onClick={() => setAdding(true)}>
+        <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
           + Add a show
         </button>
       </div>

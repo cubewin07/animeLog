@@ -40,10 +40,22 @@
   margin-left: var(--space-1);
 }
 
+/* No keyboard, no keys to show. */
+@media (hover: none), (max-width: 820px) {
+  .add-kind kbd {
+    display: none;
+  }
+}
+
 .add-kind:hover {
   border-color: currentColor;
 }
 
 .adds:first-child {
   margin-top: 0;
+}
+
+/* "Nothing saved yet": the way to save something follows at once. */
+.empty + .adds {
+  margin-top: var(--space-2);
 }

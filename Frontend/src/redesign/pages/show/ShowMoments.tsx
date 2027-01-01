@@ -4,6 +4,7 @@ import { paths } from '../../api/endpoints';
 import type { Moment, MomentKind, Series } from '../../api/types';
 import { useApi } from '../../data/useApi';
 import { useMomentOpener } from '../../moments/useMomentOpener';
+import { AddButtons } from '../../moments/AddButtons';
 import { MomentCard, MomentGrid } from '../../ui/MomentCard';
 import { Async } from '../../ui/states';
 
@@ -40,39 +41,42 @@ export function ShowMoments({ series }: { series: Series }) {
   };
 
   return (
-    <Async
-      resource={moments}
-      empty="Nothing saved from this show yet. Open an episode to add a scene, a line or a character moment."
-      isEmpty={(list) => list.length === 0}
-    >
-      {(list) => {
-        const shown = filter.key === 'all' ? list : list.filter((m) => m.kind === filter.key);
-        const count = (key: 'all' | MomentKind) =>
-          key === 'all' ? list.length : list.filter((m) => m.kind === key).length;
-        return (
-          <>
-            <div className="toolbar">
-              <div className="segments" role="group" aria-label="Kind">
-                {FILTERS.map((f) => (
-                  <button key={f.key} type="button" aria-pressed={filter.key === f.key} onClick={() => choose(f.param)}>
-                    {f.label} <span className="dim num">{count(f.key)}</span>
-                  </button>
-                ))}
+    <>
+      <AddButtons onAdd={(kind) => opener.create({ kind, series: series.id, seriesTitle: series.title })} />
+      <Async
+        resource={moments}
+        empty="Nothing saved from this show yet."
+        isEmpty={(list) => list.length === 0}
+      >
+        {(list) => {
+          const shown = filter.key === 'all' ? list : list.filter((m) => m.kind === filter.key);
+          const count = (key: 'all' | MomentKind) =>
+            key === 'all' ? list.length : list.filter((m) => m.kind === key).length;
+          return (
+            <>
+              <div className="toolbar">
+                <div className="segments" role="group" aria-label="Kind">
+                  {FILTERS.map((f) => (
+                    <button key={f.key} type="button" aria-pressed={filter.key === f.key} onClick={() => choose(f.param)}>
+                      {f.label} <span className="dim num">{count(f.key)}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-            {shown.length ? (
-              <MomentGrid>
-                {shown.map((moment) => (
-                  <MomentCard key={moment.id} moment={moment} onOpen={opener.open} showSeries={false} />
-                ))}
-              </MomentGrid>
-            ) : (
-              <p className="empty">None of these yet.</p>
-            )}
-            {opener.element}
-          </>
-        );
-      }}
-    </Async>
+              {shown.length ? (
+                <MomentGrid>
+                  {shown.map((moment) => (
+                    <MomentCard key={moment.id} moment={moment} onOpen={opener.open} showSeries={false} />
+                  ))}
+                </MomentGrid>
+              ) : (
+                <p className="empty">None of these yet.</p>
+              )}
+            </>
+          );
+        }}
+      </Async>
+      {opener.element}
+    </>
   );
 }

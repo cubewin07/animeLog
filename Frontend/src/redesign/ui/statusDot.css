@@ -6,6 +6,11 @@
   white-space: nowrap;
 }
 
+/* The word sets the baseline, so a status lines up with the text beside it; the mark stays centred. */
+.status-dot > span {
+  align-self: baseline;
+}
+
 .status-dot-mark {
   flex: none;
   color: var(--ink-2);

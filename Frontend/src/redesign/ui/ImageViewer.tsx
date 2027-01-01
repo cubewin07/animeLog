@@ -24,6 +24,19 @@ interface ImageViewerProps {
   actions?: (image: ViewerImage) => ReactNode;
 }
 
+/** The picture at the stage's size. Until it arrives, the small one from the strip stands in for it. */
+function StageImage({ url, thumbUrl, alt }: { url: string; thumbUrl: string | null; alt: string }) {
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <img
+      src={sized(url, SLOT.stage) ?? url}
+      alt={alt}
+      style={loaded ? undefined : bg(sized(thumbUrl, SLOT.small))}
+      onLoad={() => setLoaded(true)}
+    />
+  );
+}
+
 /** Large image on a dark stage, ‹ › and ← →, a thumbnail strip, and where it came from (DESIGN §6). */
 export function ImageViewer({ images, startIndex = 0, onClose, title = 'Image', actions }: ImageViewerProps) {
   const [index, setIndex] = useState(() => Math.min(Math.max(startIndex, 0), Math.max(images.length - 1, 0)));
@@ -48,7 +61,7 @@ export function ImageViewer({ images, startIndex = 0, onClose, title = 'Image', 
         <div>
           <div className="viewer-stage">
             {image.url ? (
-              <img src={image.url} alt={image.alt} />
+              <StageImage key={image.id} url={image.url} thumbUrl={image.thumbUrl} alt={image.alt} />
             ) : (
               <p className="viewer-missing">This image has no file.</p>
             )}

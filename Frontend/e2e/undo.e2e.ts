@@ -44,3 +44,24 @@ test('a deleted show comes back with ⌘Z, and its page opens again', async ({ p
   const moments = await journal.get<unknown[]>(`/moments/?series=${show.id}`);
   expect(moments).toHaveLength(1);
 });
+
+test('a fully watched season is marked finished from the show page, and Undo takes it back', async ({ page, journal }) => {
+  const show = await journal.show({ title: 'Toradora!', season: { status: 'WATCHING', progress: 25, total: 25 } });
+  await page.goto(`/show/${show.id}`);
+  await page.getByRole('button', { name: 'Mark finished' }).click();
+  await expect(page.getByRole('button', { name: 'Start a rewatch' }).first()).toBeVisible();
+  // Finished without a score: the hero offers to give one.
+  await expect(page.getByRole('button', { name: 'Score it' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('button', { name: 'Mark finished' })).toBeVisible();
+  const [season] = await journal.get<{ status: string; finish_date: string | null }[]>('/seasons/');
+  expect(season).toMatchObject({ status: 'WATCHING', finish_date: null });
+});
+
+test("a moment can be added from the show's empty Moments tab", async ({ page, journal }) => {
+  const show = await journal.show({ title: 'Mushishi' });
+  await page.goto(`/show/${show.id}/moments`);
+  await page.getByRole('button', { name: 'Add line' }).click();
+  await expect(page.getByRole('dialog', { name: /New line · Mushishi/ })).toBeVisible();
+});

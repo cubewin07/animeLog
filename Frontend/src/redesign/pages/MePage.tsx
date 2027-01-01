@@ -1,8 +1,8 @@
-import { useCallback, useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { paths } from '../api/endpoints';
 import type { JournalStats } from '../api/types';
-import { buildHeatmap, formatHoursWatched, heatmapMonths, nextLevelName, scoreBars } from '../data/me';
+import { buildHeatmap, formatHoursWatched, heatmapMonths, nextLevelName, recapYear, scoreBars } from '../data/me';
 import { useShowProgress } from '../data/progressPref';
 import type { ActivityEvent } from '../data/progression/journal';
 import { useProgression } from '../data/useProgression';
@@ -11,24 +11,22 @@ import { daysAgoIso } from '../data/watching';
 import { ErrorState, Loading } from '../ui/states';
 import './me.css';
 import { useMediaQuery } from '../ui/useMediaQuery';
+import { usePageTitle } from '../ui/usePageTitle';
 
 /** Me: level and XP, 6-cell watch/moment stats, a year's activity heatmap (half on phones), score spread, and achievements. */
 export function MePage() {
+  usePageTitle('Me');
   const [showProgress] = useShowProgress();
   // A wide screen has room for the whole year; a phone shows the last half of it.
-  const weeks = useMediaQuery('(min-width: 821px)') ? 52 : 26;
+  const weeks = useMediaQuery('(min-width: 601px)') ? 52 : 26;
   const since = useMemo(() => daysAgoIso(52 * 7), []);
   const stats = useApi<JournalStats>(paths.stats());
   const recentActivity = useApi<ActivityEvent[]>(paths.activity(since));
   const { progress, pending: progPending, error: progError, reload: reloadProg } = useProgression();
 
-  const currentYear = new Date().getFullYear();
+  const storyYear = recapYear(recentActivity.data ?? [], new Date());
   const heatmap = useMemo(() => buildHeatmap(recentActivity.data ?? [], new Date(), weeks), [recentActivity.data, weeks]);
   const months = useMemo(() => heatmapMonths(heatmap.cells), [heatmap.cells]);
-  // On a phone the weeks scroll sideways: open on the latest ones, at the right (DESIGN §5.7).
-  const showRecentWeeks = useCallback((scroller: HTMLDivElement | null) => {
-    if (scroller) scroller.scrollLeft = scroller.scrollWidth;
-  }, []);
   const bars = useMemo(() => scoreBars(stats.data?.scoreSpread ?? []), [stats.data?.scoreSpread]);
   const hasScores = bars.some((b) => b.count > 0);
 
@@ -78,25 +76,27 @@ export function MePage() {
                     : ' · Top level'}
                 </span>
               </div>
-              <div
-                className="me-xp-track"
-                role="progressbar"
-                aria-label="XP to the next level"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(progress.level.progressPct)}
-              >
-                <i style={{ width: `${progress.level.progressPct}%` }} />
-              </div>
+              {nextTier && (
+                <div
+                  className="me-xp-track"
+                  role="progressbar"
+                  aria-label="XP to the next level"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(progress.level.progressPct)}
+                >
+                  <i style={{ width: `${progress.level.progressPct}%` }} />
+                </div>
+              )}
             </>
           )}
         </div>
         <div className="me-actions">
-          <Link className="btn btn-primary" to={`/me/recap/${currentYear}`}>
-            Your {currentYear} recap
+          <Link className="btn btn-primary" to={`/me/recap/${storyYear}`}>
+            Your {storyYear} recap
           </Link>
           {showProgress && (
-            <Link className="btn" to="/settings">
+            <Link className="btn btn-quiet" to="/settings">
               Turn XP off in Settings
             </Link>
           )}
@@ -105,7 +105,7 @@ export function MePage() {
 
       <section className="me-stats" aria-label="Journal stats">
         <div className="me-stat">
-          <b className="num">{stats.data.episodesWatched}</b>
+          <b className="num">{stats.data.episodesWatched.toLocaleString()}</b>
           <span>episodes</span>
         </div>
         <div className="me-stat">
@@ -117,7 +117,7 @@ export function MePage() {
             <b className="num">
               {progress.streak.currentStreak} {progress.streak.currentStreak === 1 ? 'day' : 'days'}
             </b>
-            <span>streak, 1 rest day per week forgiven</span>
+            <span>streak, 1 day off a week</span>
           </div>
         )}
         <div className="me-stat">
@@ -139,15 +139,19 @@ export function MePage() {
           <h2>Last {weeks} weeks</h2>
           <span className="dim">Any episode, moment or note counts</span>
         </div>
-        <div className={`me-heatmap-scroll is-${weeks}`} ref={showRecentWeeks}>
+        <div style={{ '--weeks': weeks } as CSSProperties}>
           <div className="me-heatmap-months" aria-hidden="true">
             {months.map((month) => (
-              <span key={month.column} style={{ gridColumnStart: month.column + 1 }}>
+              <span
+                key={month.column}
+                // A month in the last two weeks would run past the edge: it ends there instead.
+                style={month.column < weeks - 2 ? { gridColumnStart: month.column + 1 } : { gridColumn: '-4 / -1', textAlign: 'right' }}
+              >
                 {month.label}
               </span>
             ))}
           </div>
-          <div className={`me-heatmap is-${weeks}`} role="img" aria-label={heatmap.summary}>
+          <div className="me-heatmap" role="img" aria-label={heatmap.summary}>
             {heatmap.cells.map((cell) => (
               <span
                 key={cell.date}

@@ -59,7 +59,8 @@ import { useToast } from "../ui/Toast";
 import { LessonCard } from "./LessonCard";
 import "./watching.css";
 import { SLOT, bg, sized } from "../ui/images";
-import { tidyMeta } from "../ui/metaText";
+import { MetaLine } from "../ui/MetaLine";
+import { usePageTitle } from "../ui/usePageTitle";
 
 interface CardConflict {
   key: string;
@@ -149,12 +150,7 @@ function ContinueCard({
           </Link>
           <div className="cw-body">
             <p className="cw-status">
-              <StatusDot status="WATCHING" label="Watching" />
-              {subtitle && (
-                <span className="cw-sub" title={subtitle}>
-                  · {subtitle}
-                </span>
-              )}
+              <MetaLine parts={[<StatusDot key="status" status="WATCHING" label="Watching" />, subtitle]} />
             </p>
             <h3 id={`cw-title-${releaseKey(release)}`} title={release.series.title}>
               <Link className="cw-title-link" to={`/show/${release.series.id}`}>
@@ -347,7 +343,7 @@ function UpNext({ seriesList }: { seriesList: readonly Series[] }) {
                     {releaseName(release)}
                   </Link>
                   <span className="upnext-meta">
-                    {tidyMeta(upNextMeta(release))}
+                    <MetaLine parts={upNextMeta(release)} />
                   </span>
                 </div>
                 <button
@@ -585,19 +581,16 @@ function StatusShelfSection({
               </Link>
               <div className="status-shelf-body">
                 <p className="status-shelf-status">
-                  <StatusDot status={statusToken} label={statusLabel} />
-                  {subtitle && (
-                    <span className="cw-sub" title={subtitle}>
-                      · {subtitle}
-                    </span>
-                  )}
+                  <MetaLine parts={[<StatusDot key="status" status={statusToken} label={statusLabel} />, subtitle]} />
                 </p>
                 <h3 title={release.series.title}>
                   <Link className="cw-title-link" to={`/show/${release.series.id}`}>
                     {release.series.title}
                   </Link>
                 </h3>
-                <p className="status-shelf-meta num">{tidyMeta(shelfMetaLine(release, kind))}</p>
+                <p className="status-shelf-meta num">
+                  <MetaLine parts={shelfMetaLine(release, kind)} />
+                </p>
               </div>
               {actionLabel && onAction && (
                 <div className="status-shelf-actions">
@@ -621,6 +614,7 @@ function StatusShelfSection({
 
 /** Watching: grouped by watch stage and status, with Up next, journal resurface, and recent moments. */
 export function WatchingPage() {
+  usePageTitle("Watching");
   const shows = useApi<Series[]>(paths.series());
   const { data: session } = useApi<WatchSession | null>(paths.currentSession());
   const since = useMemo(() => daysAgoIso(8), []);

@@ -1,4 +1,5 @@
-import type { Slide } from '../data/recap';
+import { formatWatchDate } from '../data/rewatches';
+import { numberRows, type Slide } from '../data/recap';
 import { sized, SLOT } from './images';
 import { hashTint, peekCachedColor, readAverageColor, tintPalette, type ShowTint } from './tint';
 
@@ -6,7 +7,6 @@ export const CARD_WIDTH = 1080;
 export const CARD_HEIGHT = 1920;
 
 const BG_DARK = '#0E0F12';
-const PAPER_DARK = '#17181C';
 const FRAME_BG = '#141416';
 const INK_LIGHT = '#ECE9E2';
 const INK_MUTED = '#A29E95';
@@ -408,59 +408,21 @@ function drawRecapOnCanvas(
   let y = drawLines(ctx, titleFit.lines, pad, 224, titleFit.lineHeightPx) + 56;
 
   if (slide.kind === 'numbers') {
-    const boxW = (contentW - 28) / 2;
-    const boxH = 260;
-    const useHours = slide.minutes >= 60;
-    const primary = [
-      { value: String(slide.episodes), label: slide.episodes === 1 ? 'episode' : 'episodes' },
-      {
-        value: String(useHours ? slide.hours : slide.minutes),
-        label: useHours ? (slide.hours === 1 ? 'hour watched' : 'hours watched') : 'minutes watched',
-      },
-    ];
-    primary.forEach((cell, i) => {
-      const bx = pad + i * (boxW + 28);
-      ctx.fillStyle = PAPER_DARK;
-      roundedRect(ctx, bx, y, boxW, boxH, 12);
-      ctx.fill();
-      ctx.strokeStyle = RULE_DARK;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+    const color = { time: INK_MUTED, SCENE: BLUE_ACCENT, LINE: RED_ACCENT, CHARACTER: OCHRE_ACCENT };
+    for (const row of numberRows(slide)) {
+      ctx.fillStyle = RULE_DARK;
+      ctx.fillRect(pad, y, contentW, 2);
 
       ctx.fillStyle = INK_LIGHT;
-      ctx.font = `800 92px ${DISPLAY_FONT}`;
-      ctx.fillText(cell.value, bx + 36, y + 48);
+      ctx.font = `800 130px ${DISPLAY_FONT}`;
+      const valueW = ctx.measureText(row.value).width;
+      ctx.fillText(row.value, pad, y + 44);
 
-      ctx.fillStyle = INK_MUTED;
-      ctx.font = `500 28px ${UI_FONT}`;
-      ctx.fillText(cell.label, bx + 36, y + 178);
-    });
-
-    y += boxH + 28;
-    const mW = (contentW - 40) / 3;
-    const mH = 200;
-    const moments = [
-      { label: 'Scenes', count: slide.momentCounts.SCENE, color: BLUE_ACCENT },
-      { label: 'Lines', count: slide.momentCounts.LINE, color: RED_ACCENT },
-      { label: 'Characters', count: slide.momentCounts.CHARACTER, color: OCHRE_ACCENT },
-    ];
-    moments.forEach((cell, i) => {
-      const mx = pad + i * (mW + 20);
-      ctx.fillStyle = PAPER_DARK;
-      roundedRect(ctx, mx, y, mW, mH, 12);
-      ctx.fill();
-      ctx.strokeStyle = RULE_DARK;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      ctx.fillStyle = cell.color;
-      ctx.font = `700 26px ${UI_FONT}`;
-      ctx.fillText(cell.label, mx + 28, y + 36);
-
-      ctx.fillStyle = INK_LIGHT;
-      ctx.font = `800 66px ${DISPLAY_FONT}`;
-      ctx.fillText(String(cell.count), mx + 28, y + 92);
-    });
+      ctx.fillStyle = color[row.key];
+      ctx.font = `600 36px ${UI_FONT}`;
+      ctx.fillText(row.label, pad + valueW + 32, y + 120);
+      y += 230;
+    }
 
     drawFooterMark(ctx, `${year} recap`);
     return;
@@ -670,7 +632,7 @@ function drawRecapOnCanvas(
   const meta = [
     slide.show.finished_release.title,
     slide.show.score !== null ? `${slide.show.score}/10` : null,
-    `Finished ${slide.show.finished_release.finish_date}`,
+    `Finished ${formatWatchDate(slide.show.finished_release.finish_date)}`,
   ]
     .filter(Boolean)
     .join(' · ');
