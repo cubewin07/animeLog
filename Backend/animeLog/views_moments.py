@@ -15,8 +15,10 @@ from .models import AnimeSeries, FavoriteCharacter, Moment, MomentKind, RankEntr
 from .serializers_moments import (
     MOMENT_KIND_ALIASES,
     SLUG_FOR_RANK_KIND,
+    AmendSessionSerializer,
     FinishSessionSerializer,
     GalleryUploadSerializer,
+    LogSessionSerializer,
     MomentSerializer,
     MoveSerializer,
     PlaceSerializer,
@@ -98,11 +100,14 @@ class WatchSessionViewSet(
     mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
-    """The episode clock.
+    """The episode clock and quick log.
 
     POST /sessions/ starts one (409 with `open_session` if another is still open).
+    POST /sessions/log/ records an already-finished episode without clock time.
     GET /sessions/current/ returns the open session or null.
-    POST /sessions/{id}/pause/, /resume/, /finish/. DELETE discards a session.
+    POST /sessions/{id}/pause/, /resume/, /finish/, /unlog/.
+    PATCH /sessions/{id}/ amends score and thought on a finished session.
+    DELETE discards a session.
     Filters on the list: ?season= &movie= &open=true|false
     """
 
@@ -130,23 +135,55 @@ class WatchSessionViewSet(
         session = self.get_queryset().get(pk=session.pk)
         return Response({**self.get_serializer(session).data, **extra}, status=status_code)
 
+    def _completion_response(self, session, release, completed_now, episode_note, status_code=status.HTTP_200_OK):
+        progress = release.progress if session.season_id else release.progress_minutes
+        return self._respond(
+            session,
+            status_code=status_code,
+            release_progress=progress,
+            release_status=release.status,
+            completed_release=completed_now,
+            episode_note=episode_note.pk if episode_note else None,
+        )
+
+    def _conflict_response(self, conflict):
+        open_session = conflict.open_session
+        return Response(
+            {
+                "detail": str(conflict),
+                "open_session": self.get_serializer(open_session).data if open_session else None,
+            },
+            status=status.HTTP_409_CONFLICT,
+        )
+
     def create(self, request, *args, **kwargs):
         start = StartSessionSerializer(data=request.data)
         start.is_valid(raise_exception=True)
         try:
             session, created = session_service.start(**start.validated_data)
         except session_service.SessionConflict as conflict:
-            open_session = conflict.open_session
-            return Response(
-                {
-                    "detail": str(conflict),
-                    "open_session": self.get_serializer(open_session).data if open_session else None,
-                },
-                status=status.HTTP_409_CONFLICT,
-            )
+            return self._conflict_response(conflict)
         except DjangoValidationError as exc:
             raise _drf_error(exc)
         return self._respond(session, status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+    @action(detail=False, methods=["post"])
+    def log(self, request):
+        payload = LogSessionSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        try:
+            session, release, completed_now, episode_note, created = session_service.log(**payload.validated_data)
+        except session_service.SessionConflict as conflict:
+            return self._conflict_response(conflict)
+        except DjangoValidationError as exc:
+            raise _drf_error(exc)
+        return self._completion_response(
+            session,
+            release,
+            completed_now,
+            episode_note,
+            status_code=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
 
     @action(detail=False, methods=["get"])
     def current(self, request):
@@ -176,14 +213,28 @@ class WatchSessionViewSet(
             session, release, completed_now, episode_note = session_service.finish(session, **finish.validated_data)
         except DjangoValidationError as exc:
             raise _drf_error(exc)
-        progress = release.progress if session.season_id else release.progress_minutes
-        return self._respond(
-            session,
-            release_progress=progress,
-            release_status=release.status,
-            completed_release=completed_now,
-            episode_note=episode_note.pk if episode_note else None,
-        )
+        return self._completion_response(session, release, completed_now, episode_note)
+
+    def partial_update(self, request, *args, **kwargs):
+        session = self.get_object()
+        payload = AmendSessionSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        try:
+            session, episode_note = session_service.amend(session, **payload.validated_data)
+        except DjangoValidationError as exc:
+            raise _drf_error(exc)
+        return self._respond(session, episode_note=episode_note.pk if episode_note else None)
+
+    @action(detail=True, methods=["post"])
+    def unlog(self, request, pk=None):
+        session = self.get_object()
+        is_season = bool(session.season_id)
+        try:
+            release = session_service.unlog(session)
+        except DjangoValidationError as exc:
+            raise _drf_error(exc)
+        progress = release.progress if is_season else release.progress_minutes
+        return Response({"release_progress": progress, "release_status": release.status})
 
 
 class RankingViewSet(viewsets.ViewSet):

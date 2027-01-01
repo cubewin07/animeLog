@@ -18,6 +18,7 @@ from animeLog.models import (
     AnimeSeason,
     AnimeSeries,
     CaptureSource,
+    EpisodeNote,
     Genre,
     Image,
     Moment,
@@ -33,6 +34,7 @@ from animeLog.serializers_moments import (
     rank_target_ref,
 )
 from animeLog.services import rankings
+from animeLog.services import recap as recap_service
 from animeLog.services import sessions as session_service
 from animeLog.services import undo
 from animeLog.services.moments import resolve_characters, save_moment
@@ -384,6 +386,158 @@ def finish_watch_session(
     }
 
 
+@sync_to_async
+def log_episode(
+    season_id: int | None = None,
+    movie_id: int | None = None,
+    episode_number: int | None = None,
+    client_id: str | None = None,
+) -> dict[str, Any]:
+    """
+    Log a finished episode (or movie) immediately without running the clock.
+    Blocked only when a watch session is currently open for that same season or movie.
+
+    Args:
+        season_id: The season being logged (or give movie_id).
+        movie_id: The movie being logged.
+        episode_number: Episode number. Defaults to the episode after the season's progress.
+        client_id: Optional idempotency key.
+    """
+    season = movie = None
+    try:
+        if season_id:
+            season = AnimeSeason.objects.select_related("series").get(pk=season_id)
+        if movie_id:
+            movie = AnimeMovie.objects.select_related("series").get(pk=movie_id)
+    except (AnimeSeason.DoesNotExist, AnimeMovie.DoesNotExist):
+        return {"success": False, "error": "Season or movie not found."}
+    if bool(season) == bool(movie):
+        return {"success": False, "error": "Give a season_id or a movie_id."}
+    try:
+        session, release, completed_now, note, created = session_service.log(
+            season=season,
+            movie=movie,
+            episode_number=episode_number,
+            source=CaptureSource.MCP,
+            client_id=client_id,
+        )
+    except session_service.SessionConflict as conflict:
+        result: dict[str, Any] = {"success": False, "error": str(conflict)}
+        if conflict.open_session is not None:
+            result["open_session"] = _session_dict(conflict.open_session)
+        return result
+    except ValidationError as exc:
+        return _error(exc)
+    progress = release.progress if session.season_id else release.progress_minutes
+    return {
+        "success": True,
+        "created": created,
+        "session": _session_dict(session),
+        "release_progress": progress,
+        "release_status": release.status,
+        "completed_release": completed_now,
+        "episode_note_id": note.pk if note else None,
+    }
+
+
+@sync_to_async
+def amend_episode(
+    session_id: int,
+    episode_score: int | None = None,
+    thought: str | None = None,
+    clear_episode_score: bool = False,
+) -> dict[str, Any]:
+    """
+    Set score and/or thought on a finished watch session, keeping its episode note or movie rating in step.
+    Only the arguments you pass are changed:
+    - thought=None leaves the thought untouched; thought="" clears the thought.
+    - episode_score=None leaves the score untouched; clear_episode_score=True clears the score.
+
+    Args:
+        session_id: ID of the finished WatchSession.
+        episode_score: Optional score for the episode (1-10).
+        thought: Optional thought about the episode (pass "" to clear).
+        clear_episode_score: Pass True to clear an existing episode_score.
+    """
+    if clear_episode_score and episode_score is not None:
+        return {"success": False, "error": "Give either episode_score or clear_episode_score, not both."}
+
+    session = WatchSession.objects.select_related("season__series", "movie__series").filter(pk=session_id).first()
+    if session is None:
+        return {"success": False, "error": f"Watch session with ID {session_id} not found."}
+
+    amend_kwargs: dict[str, Any] = {}
+    if clear_episode_score:
+        amend_kwargs["episode_score"] = None
+    elif episode_score is not None:
+        amend_kwargs["episode_score"] = episode_score
+    if thought is not None:
+        amend_kwargs["thought"] = thought
+
+    before_note = None
+    if session.season_id:
+        before_note = (
+            EpisodeNote.objects.filter(
+                season_id=session.season_id, episode_number=session.episode_number
+            )
+            .values("pk", "note", "rating")
+            .first()
+        )
+
+    try:
+        session, note = session_service.amend(session, **amend_kwargs)
+    except ValidationError as exc:
+        return _error(exc)
+
+    if not session.season_id:
+        episode_note_change = "unchanged"
+    elif before_note is None and note is not None:
+        episode_note_change = "created"
+    elif before_note is not None and note is None:
+        episode_note_change = "deleted"
+    elif before_note is not None and note is not None and (
+        before_note["note"] != note.note or before_note["rating"] != note.rating
+    ):
+        episode_note_change = "updated"
+    else:
+        episode_note_change = "unchanged"
+
+    return {
+        "success": True,
+        "session": _session_dict(session),
+        "episode_note_id": note.pk if note else None,
+        "episode_note_change": episode_note_change,
+    }
+
+
+@sync_to_async
+def unlog_episode(session_id: int) -> dict[str, Any]:
+    """
+    Undo a finished watch session: puts release progress and status back and removes any note
+    text that session added, then deletes the session. Refuses an open (unfinished) session.
+
+    Args:
+        session_id: ID of the finished WatchSession to undo.
+    """
+    session = WatchSession.objects.select_related("season__series", "movie__series").filter(pk=session_id).first()
+    if session is None:
+        return {"success": False, "error": f"Watch session with ID {session_id} not found."}
+
+    is_season = bool(session.season_id)
+    try:
+        release = session_service.unlog(session)
+    except ValidationError as exc:
+        return _error(exc)
+
+    return {
+        "success": True,
+        "release_type": "season" if is_season else "movie",
+        "release_id": release.pk,
+        "release_progress": release.progress if is_season else release.progress_minutes,
+        "release_status": release.status,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Rankings
 # ---------------------------------------------------------------------------
@@ -645,3 +799,24 @@ def remove_from_rank_list(list_id: int, target_type: str, target_id: int) -> dic
         items = rankings.list_items_for(rank_list, target)
         token = undo.delete_with_undo(items, label=f"{target} from {rank_list}") if items.exists() else None
     return {"success": True, "list": _rank_list_dict(rank_list), "undo_token": token}
+
+
+# ---------------------------------------------------------------------------
+# Recap
+# ---------------------------------------------------------------------------
+
+
+@sync_to_async
+def get_recap(year: int) -> dict[str, Any]:
+    """
+    Build the yearly anime recap for `year` (1970 to next year): episodes, minutes,
+    moment counts, top line/scene/character moment, character of the year and show of the year.
+
+    Args:
+        year: Calendar year to summarize.
+    """
+    try:
+        data = recap_service.recap_for_year(year)
+    except ValueError as exc:
+        return {"success": False, "error": str(exc)}
+    return {"success": True, **data}

@@ -5,6 +5,12 @@
   margin-top: var(--space-4);
 }
 
+.title-field .cselect,
+.title-field .cdate {
+  width: 100%;
+  margin-top: 4px;
+}
+
 .title-grid {
   display: grid;
   gap: var(--space-4);
@@ -16,6 +22,76 @@
 
 .title-grid.is-three {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.title-grid.is-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.status-fieldset {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.status-fieldset legend {
+  margin-top: 0;
+  margin-bottom: var(--space-2);
+}
+
+.status-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.status-choice {
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
+  padding: 0 12px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius);
+  background: transparent;
+  font-size: var(--text-md);
+  text-align: left;
+}
+
+.status-choice[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 700;
+}
+
+.status-choice[aria-pressed='true'] .status-dot-mark {
+  color: var(--bg);
+}
+
+.status-choice[aria-pressed='true'] .status-dot-mark.is-watching {
+  color: var(--st-watching);
+}
+
+.score-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.score-choice {
+  width: var(--target);
+  height: var(--target);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius);
+  background: transparent;
+  font-size: var(--text-md);
+}
+
+.score-choice[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 700;
 }
 
 .title-grid .select {
@@ -127,7 +203,7 @@
   gap: 2px;
   padding: 2px 4px 2px 10px;
   border: 1px solid var(--rule-2);
-  border-radius: 999px;
+  border-radius: var(--radius);
   font-size: var(--text-md);
 }
 

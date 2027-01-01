@@ -9,7 +9,7 @@ export interface Note {
   key: string;
   kind: 'episode' | 'lesson';
   date: string;
-  series: { id: number; title: string; cover: string | null };
+  series: { id: number; title: string; japanese_title: string | null; cover: string | null };
   /** "Episode 16", "Season 2 · Episode 4", "Lesson", "Season 1 lesson". */
   where: string;
   text: string;
@@ -18,7 +18,7 @@ export interface Note {
 export function notesOf(seriesList: Series[]): Note[] {
   const notes: Note[] = [];
   for (const series of seriesList) {
-    const ref = { id: series.id, title: series.title, cover: coverOf(series) };
+    const ref = { id: series.id, title: series.title, japanese_title: series.japanese_title, cover: coverOf(series) };
     const many = series.seasons.length + series.movies.length > 1;
     for (const season of series.seasons) {
       for (const note of season.episode_notes) {

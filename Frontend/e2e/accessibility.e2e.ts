@@ -35,6 +35,12 @@ async function fill(journal: Journal) {
   });
   await journal.rank('anime', { type: 'series', id: mushishi.id });
   await journal.rank('scene', { type: 'moment', id: scene.id });
+  await journal.post('/rewatches/', {
+    target_type: 'season',
+    target_id: mushishi.season,
+    rating: 10,
+    notes: 'Quieter the second time.',
+  });
   const [himmel] = await journal.get<{ id: number }[]>(`/characters/?series=${frieren.id}`);
   return { frieren, mushishi, himmel };
 }
@@ -61,7 +67,7 @@ for (const scheme of ['light', 'dark'] as const) {
     test.use({ colorScheme: scheme });
 
     test('every screen passes axe (WCAG 2.2 AA)', async ({ page, journal }) => {
-      const { frieren, himmel } = await fill(journal);
+      const { frieren, mushishi, himmel } = await fill(journal);
       for (const url of [
         '/',
         '/library',
@@ -69,13 +75,17 @@ for (const scheme of ['light', 'dark'] as const) {
         `/show/${frieren.id}/episodes`,
         `/show/${frieren.id}/moments`,
         `/show/${frieren.id}/gallery`,
+        `/show/${mushishi.id}/rewatches`,
         '/characters',
         `/character/${himmel.id}`,
         '/gallery',
         '/favorites',
         '/favorites/scenes',
-        '/notes',
+        '/journal',
+        '/me',
+        `/me/recap/${new Date().getFullYear()}`,
         '/settings',
+        '/settings/find-art',
       ]) {
         await check(page, url);
       }
@@ -114,8 +124,33 @@ test('search works from the keyboard', async ({ page, journal }) => {
   const search = page.getByRole('combobox', { name: /Search/ });
   await expect(search).toBeFocused();
   await search.pressSequentially('frier');
-  await expect(page.getByRole('option').first()).toBeVisible();
-  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('option').first()).toContainText('Open Frieren');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/show/${frieren.id}`));
+});
+
+test('search opens as a centred dialog; Esc clears it, then closes it', async ({ page, journal }) => {
+  await fill(journal);
+  await page.goto('/library');
+  const trigger = page.getByRole('button', { name: /Search shows/ });
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: 'Search and actions' });
+  await expect(dialog).toBeVisible();
+  // With nothing typed it offers the show's actions and the places.
+  await expect(dialog.getByRole('option', { name: /Go to Journal/ })).toBeVisible();
+  const box = await dialog.boundingBox();
+  const width = page.viewportSize()?.width ?? 0;
+  expect(Math.abs((box?.x ?? 0) * 2 + (box?.width ?? 0) - width)).toBeLessThan(4);
+  const results = await new AxeBuilder({ page }).include('dialog[open]').analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+
+  const search = page.getByRole('combobox', { name: /Search/ });
+  await search.pressSequentially('mushi');
+  await expect(dialog.getByRole('option').first()).toContainText('Mushishi');
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveValue('');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
 });

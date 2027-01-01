@@ -6,7 +6,7 @@ import type {
   FavoriteCharacter,
   Rewatch,
 } from './journal';
-import type { Achievement, AchievementCategory, StreakSummary } from './types';
+import type { Achievement, AchievementCategory, MomentCounts, StreakSummary } from './types';
 import { archivedBooks } from './xp';
 
 export interface AchievementsInput {
@@ -14,6 +14,7 @@ export interface AchievementsInput {
   characterList: FavoriteCharacter[];
   rewatchList: Rewatch[];
   activityEvents?: ActivityEvent[];
+  momentCounts?: MomentCounts;
   streak: StreakSummary;
 }
 
@@ -154,9 +155,9 @@ function getMaxStudioCount(seriesList: AnimeSeries[]): number {
   return maxCount;
 }
 
-/** Computes all 17 journal progression achievements from the current library and streak. */
+/** Computes all 20 journal progression achievements from the current library and streak. */
 export function computeAchievements(input: AchievementsInput): Achievement[] {
-  const { seriesList, characterList, rewatchList, activityEvents, streak } = input;
+  const { seriesList, characterList, rewatchList, activityEvents, momentCounts, streak } = input;
 
   const seasons: AnimeSeason[] = [];
   const movies: AnimeMovie[] = [];
@@ -361,6 +362,30 @@ export function computeAchievements(input: AchievementsInput): Achievement[] {
       'habit',
       bestStreak,
       7
+    ),
+    buildAchievement(
+      'quotable',
+      'Quotable',
+      'Save 25 lines.',
+      'moments',
+      momentCounts?.line ?? 0,
+      25
+    ),
+    buildAchievement(
+      'scene-catcher',
+      'Scene Catcher',
+      'Save 10 scenes.',
+      'moments',
+      momentCounts?.scene ?? 0,
+      10
+    ),
+    buildAchievement(
+      'character-study',
+      'Character Study',
+      'Save 10 character moments.',
+      'moments',
+      momentCounts?.character ?? 0,
+      10
     ),
   ];
 }

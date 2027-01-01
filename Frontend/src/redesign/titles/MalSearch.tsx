@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { api } from '../api/endpoints';
 import { ApiError, describeError } from '../api/http';
 import type { AnimeLookup } from '../api/types';
+import { GeneratedCover } from '../ui/GeneratedCover';
 
 type State =
   | { phase: 'idle' }
@@ -100,7 +101,13 @@ export function MalSearch({
                 {found.cover_url ? (
                   <span className="mal-cover im" style={{ backgroundImage: `url(${found.cover_url})` }} />
                 ) : (
-                  <span className="mal-cover hold" />
+                  <GeneratedCover
+                    title={found.title}
+                    japaneseTitle={found.japanese_title}
+                    slot="compact"
+                    className="mal-cover"
+                    decorative
+                  />
                 )}
                 <span className="mal-text">
                   <b>{found.title}</b>

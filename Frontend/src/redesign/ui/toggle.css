@@ -1,0 +1,125 @@
+/* Custom ToggleSwitch and Checkbox controls (paper & ink tokens, modern-web-guidance). */
+
+.ctoggle,
+.ccheck {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--target);
+  cursor: pointer;
+}
+
+.ctoggle:has(:disabled),
+.ccheck:has(:disabled) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---------- ToggleSwitch ---------- */
+
+.ctoggle-input {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 24px;
+  margin: 0;
+  border: 1.5px solid var(--field);
+  border-radius: 12px;
+  background: var(--hold);
+  cursor: pointer;
+}
+
+.ctoggle-input::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  inset-inline-start: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--field);
+  transform: translateY(-50%);
+}
+
+.ctoggle-input:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.ctoggle-input:checked {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.ctoggle-input:checked::before {
+  transform: translate(19px, -50%);
+  background: var(--bg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ctoggle-input {
+    transition:
+      background-color var(--fast) var(--ease),
+      border-color var(--fast) var(--ease);
+  }
+
+  .ctoggle-input::before {
+    transition:
+      transform var(--fast) var(--ease),
+      background-color var(--fast) var(--ease);
+  }
+}
+
+.ctoggle-input:focus-visible,
+.ccheck-input:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* ---------- Checkbox ---------- */
+
+.ccheck-input {
+  --check-icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='20 6 9 17 4 12'></polyline></svg>");
+
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1.5px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.ccheck-input::before {
+  content: "";
+  width: 13px;
+  height: 13px;
+  background-color: var(--bg);
+  mask: var(--check-icon) no-repeat center / contain;
+  scale: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ccheck-input::before {
+    transition: scale var(--fast) var(--ease);
+  }
+}
+
+.ccheck-input:checked {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.ccheck-input:checked::before {
+  scale: 1;
+}
+
+@media (forced-colors: active) {
+  .ccheck-input::before {
+    background-color: CanvasText;
+  }
+}

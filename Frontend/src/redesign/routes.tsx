@@ -1,8 +1,11 @@
 import type { RouteObject } from 'react-router-dom';
 import { GalleryPage } from './gallery/GalleryPage';
 import { FavoritesPage } from './pages/FavoritesPage';
+import { JournalPage } from './pages/JournalPage';
 import { LibraryPage } from './pages/LibraryPage';
-import { NotesPage } from './pages/NotesPage';
+import { FindArtPage } from './pages/FindArtPage';
+import { MePage } from './pages/MePage';
+import { RecapPage } from './pages/RecapPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { NotFound } from './pages/PlacePage';
 import { WatchPage } from './pages/WatchPage';
@@ -30,8 +33,11 @@ export const routes: RouteObject[] = [
       { path: '/character/:characterId/*', element: <CharacterPage /> },
       { path: '/gallery/:showId?', element: <GalleryPage /> },
       { path: '/favorites/:kind?', element: <FavoritesPage /> },
-      { path: '/notes', element: <NotesPage /> },
+      { path: '/journal', element: <JournalPage /> },
+      { path: '/me', element: <MePage /> },
+      { path: '/me/recap/:year', element: <RecapPage /> },
       { path: '/settings', element: <SettingsPage /> },
+      { path: '/settings/find-art', element: <FindArtPage /> },
       { path: '*', element: <NotFound /> },
     ],
   },

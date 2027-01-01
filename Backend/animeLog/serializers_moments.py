@@ -233,10 +233,29 @@ class StartSessionSerializer(serializers.Serializer):
         return attrs
 
 
+class LogSessionSerializer(serializers.Serializer):
+    season = serializers.PrimaryKeyRelatedField(queryset=AnimeSeason.objects.select_related("series"), required=False, allow_null=True)
+    movie = serializers.PrimaryKeyRelatedField(queryset=AnimeMovie.objects.select_related("series"), required=False, allow_null=True)
+    episode_number = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    source = serializers.ChoiceField(choices=CaptureSource.choices, default=CaptureSource.MANUAL)
+    client_id = serializers.CharField(max_length=64, required=False, allow_null=True, allow_blank=True)
+
+    def validate(self, attrs):
+        season, movie = attrs.get("season"), attrs.get("movie")
+        if bool(season) == bool(movie):
+            raise serializers.ValidationError({"season": "Pick a season episode or a movie."})
+        return attrs
+
+
 class FinishSessionSerializer(serializers.Serializer):
     episode_score = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=10)
     thought = serializers.CharField(required=False, allow_blank=True, default="")
     advance_progress = serializers.BooleanField(required=False, default=True)
+
+
+class AmendSessionSerializer(serializers.Serializer):
+    episode_score = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=10)
+    thought = serializers.CharField(required=False, allow_blank=True, allow_null=True)
 
 
 # --- Rankings -------------------------------------------------------------

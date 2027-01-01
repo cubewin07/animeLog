@@ -2,13 +2,16 @@ import { useEffect, type ReactNode } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { paths } from '../api/endpoints';
 import { invalidate } from '../data/store';
+import { LevelChip } from './LevelChip';
 import { LivePill } from './LivePill';
 import { PLACES, placeFor } from './nav';
+import { useCaptureKeys } from './useCaptureKeys';
 import './shell.css';
 
 export function Layout({ search }: { search?: ReactNode }) {
   const { pathname } = useLocation();
   const current = placeFor(pathname);
+  const capture = useCaptureKeys();
 
   // A session started from the extension or MCP shows up when you come back to the tab.
   useEffect(() => {
@@ -44,6 +47,7 @@ export function Layout({ search }: { search?: ReactNode }) {
           ))}
         </nav>
         {search}
+        <LevelChip />
         <LivePill />
       </header>
       <div id="main">
@@ -51,11 +55,15 @@ export function Layout({ search }: { search?: ReactNode }) {
       </div>
       <footer className="footer">
         <span className="footer-links">
+          <Link to="/me" className="dim">
+            Me
+          </Link>
           <Link to="/settings" className="dim">
             Settings
           </Link>
         </span>
       </footer>
+      {capture.element}
     </>
   );
 }

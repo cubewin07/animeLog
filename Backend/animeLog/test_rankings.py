@@ -4,8 +4,10 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase
 
 from .models import (
+    AnimeMovie,
     AnimeSeason,
     AnimeSeries,
+    AnimeStatus,
     FavoriteCharacter,
     Genre,
     Moment,
@@ -205,6 +207,35 @@ class RankingServiceTests(RankingFixtureMixin, TestCase):
         self.assertEqual(names(rankings.ranked(RankKind.ANIME)), ["Steins;Gate", "Frieren"])
         self.assertEqual([e.position for e in rankings.ranked(RankKind.ANIME)], [0, 1])
         self.assertIsNone(rankings.position_of(RankKind.ANIME, self.vs))
+
+    def test_shows_you_have_not_started_stay_off_the_unranked_shelf(self):
+        def show(title, **season):
+            series = AnimeSeries.objects.create(title=title)
+            AnimeSeason.objects.create(series=series, title="Season 1", season_number=1, **season)
+            return series
+
+        planned = show("Planned", status=AnimeStatus.PLAN_TO_WATCH, total_episodes=12)
+        watching = show("Watching", status=AnimeStatus.WATCHING, progress=3, total_episodes=12)
+        dropped = show("Dropped", status=AnimeStatus.DROPPED, progress=0, total_episodes=12)
+        # One season seen, the next only planned: you've started the show.
+        sequel = show("Sequel", status=AnimeStatus.COMPLETED, progress=12, total_episodes=12)
+        AnimeSeason.objects.create(series=sequel, title="Season 2", season_number=2)
+        film = AnimeSeries.objects.create(title="Film")
+        AnimeMovie.objects.create(series=film, title="Film", status=AnimeStatus.COMPLETED)
+        planned_film = AnimeSeries.objects.create(title="Planned film")
+        AnimeMovie.objects.create(series=planned_film, title="Planned film")
+
+        waiting = set(rankings.unranked(RankKind.ANIME))
+        self.assertLessEqual({watching, dropped, sequel, film}, waiting)
+        self.assertNotIn(planned, waiting)
+        self.assertNotIn(planned_film, waiting)
+        self.assertNotIn(planned, rankings.unranked_in(RankKind.ANIME))
+
+        # Start it and it turns up; it can still be placed by hand before that.
+        AnimeSeason.objects.filter(series=planned).update(progress=1, status=AnimeStatus.WATCHING)
+        self.assertIn(planned, set(rankings.unranked(RankKind.ANIME)))
+        rankings.place(RankKind.ANIME, planned_film)
+        self.assertIsNotNone(rankings.position_of(RankKind.ANIME, planned_film))
 
     def test_moment_rankings_keep_kinds_apart(self):
         rankings.place(RankKind.SCENE, self.funeral)

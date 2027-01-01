@@ -3,11 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { api, paths } from '../../api/endpoints';
 import { describeError } from '../../api/http';
 import type { Series } from '../../api/types';
-import { invalidate } from '../../data/store';
+import { coverOf } from '../../data/library';
+import { refreshAfterWrite } from '../../data/refresh';
 import { useApi } from '../../data/useApi';
 import { Dialog } from '../../ui/Dialog';
 import { Dropzone } from '../../ui/Dropzone';
 import { CloseIcon } from '../../ui/icons';
+import { SLOT, bg, sized } from '../../ui/images';
+import { Select } from '../../ui/Select';
 import { useToast } from '../../ui/Toast';
 import '../../moments/editor.css';
 
@@ -71,7 +74,7 @@ export function NewCharacterDialog({ series: initialSeries, onClose }: { series?
         const first = saved.results[0];
         if (first) await api.characters.setPortrait(person.id, first.id);
       }
-      await invalidate('/characters/', '/series/', '/rankings/', '/gallery/', '/search/');
+      await refreshAfterWrite('/characters/', '/series/', '/rankings/', '/gallery/', '/moments/');
       toast(`${person.name} added`);
       onClose();
       navigate(`/character/${person.id}`);
@@ -114,20 +117,30 @@ export function NewCharacterDialog({ series: initialSeries, onClose }: { series?
           <label className="label" htmlFor="new-character-series">
             Show
           </label>
-          <select
+          <Select
             id="new-character-series"
-            className="select new-character-select"
-            value={series}
+            className="new-character-select"
+            value={series === '' ? '' : String(series)}
+            placeholder="Pick a show"
             aria-invalid={Boolean(errors.series)}
-            onChange={(event) => setSeries(event.target.value ? Number(event.target.value) : '')}
-          >
-            <option value="">Pick a show</option>
-            {(shows.data ?? []).map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.title}
-              </option>
-            ))}
-          </select>
+            searchable
+            searchPlaceholder="Search shows…"
+            onChange={(next) => setSeries(next ? Number(next) : '')}
+            options={(shows.data ?? []).map((s) => {
+              const cover = coverOf(s);
+              return {
+                value: String(s.id),
+                label: s.title,
+                keywords: [s.japanese_title, s.romaji_title].filter(Boolean).join(' '),
+                leading: (
+                  <span
+                    className="cselect-swatch"
+                    style={cover ? bg(sized(cover, SLOT.small)) : undefined}
+                  />
+                ),
+              };
+            })}
+          />
           {errors.series && <p className="field-error">{errors.series}</p>}
 
           <label className="label" htmlFor="new-character-why">

@@ -149,3 +149,145 @@ class WatchSessionAPITests(APITestCase):
         self.start()
         self.assertEqual(len(self.client.get("/api/sessions/?open=true").data), 1)
         self.assertEqual(len(self.client.get("/api/sessions/?open=false").data), 1)
+
+
+class QuickLogAPITests(APITestCase):
+    def setUp(self):
+        self.series = AnimeSeries.objects.create(title="Frieren")
+        self.season = AnimeSeason.objects.create(
+            series=self.series,
+            title="Season 1",
+            season_number=1,
+            total_episodes=3,
+            progress=1,
+            status=AnimeStatus.WATCHING,
+        )
+        self.movie = AnimeMovie.objects.create(series=self.series, title="The Movie", total_minutes=100)
+        self.other_series = AnimeSeries.objects.create(title="Bocchi the Rock!")
+        self.other_season = AnimeSeason.objects.create(
+            series=self.other_series, title="Season 1", season_number=1, total_episodes=12
+        )
+
+    def log(self, **data):
+        return self.client.post("/api/sessions/log/", {"season": self.season.pk, **data}, format="json")
+
+    def test_log_moves_progress_and_defaults_to_next_episode(self):
+        # O(1): serializer fetch, open-session check, season lock, full_clean() checks/savepoints, insert/update/activity, response fetch.
+        with self.assertNumQueries(22):
+            res = self.log()
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        self.assertEqual(res.data["episode_number"], 2)
+        self.assertIsNotNone(res.data["finished_at"])
+        self.assertEqual(res.data["elapsed_seconds"], 0)
+        self.assertFalse(res.data["is_running"])
+        self.assertEqual(res.data["release_progress"], 2)
+        self.assertEqual(res.data["release_status"], AnimeStatus.WATCHING)
+        self.assertFalse(res.data["completed_release"])
+        self.assertIsNone(res.data["episode_note"])
+
+    def test_log_last_episode_completes_season(self):
+        self.log()
+        res = self.log()
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+        self.assertEqual(res.data["episode_number"], 3)
+        self.assertTrue(res.data["completed_release"])
+        self.assertEqual(res.data["release_status"], AnimeStatus.COMPLETED)
+
+    def test_log_is_idempotent_on_client_id(self):
+        first = self.log(episode_number=3, client_id="quick-1")
+        again = self.log(episode_number=3, client_id="quick-1")
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual(again.data["id"], first.data["id"])
+        self.assertEqual(WatchSession.objects.count(), 1)
+
+    def test_log_conflicts_with_same_release_open_session_only(self):
+        open_res = self.client.post("/api/sessions/", {"season": self.season.pk}, format="json")
+        self.assertEqual(open_res.status_code, 201)
+
+        conflict = self.log()
+        self.assertEqual(conflict.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(conflict.data["open_session"]["id"], open_res.data["id"])
+
+        other = self.client.post("/api/sessions/log/", {"season": self.other_season.pk}, format="json")
+        self.assertEqual(other.status_code, status.HTTP_201_CREATED, other.data)
+        self.assertEqual(other.data["release_progress"], 1)
+
+    def test_log_validation_errors(self):
+        self.assertEqual(self.client.post("/api/sessions/log/", {}, format="json").status_code, 400)
+        self.assertEqual(
+            self.client.post(
+                "/api/sessions/log/", {"season": self.season.pk, "movie": self.movie.pk}, format="json"
+            ).status_code,
+            400,
+        )
+        self.assertEqual(self.log(episode_number=9).status_code, 400)
+
+    def test_log_movie(self):
+        res = self.client.post("/api/sessions/log/", {"movie": self.movie.pk}, format="json")
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertIsNone(res.data["episode_number"])
+        self.assertTrue(res.data["completed_release"])
+        self.assertEqual(res.data["release_progress"], 100)
+
+    def test_amend_creates_replaces_and_keeps_older_notes(self):
+        sid = self.log().data["id"]
+
+        res = self.client.patch(f"/api/sessions/{sid}/", {"thought": "Quiet magic."}, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+        note = EpisodeNote.objects.get(season=self.season, episode_number=2)
+        self.assertEqual(note.note, "Quiet magic.")
+        self.assertEqual(res.data["episode_note"], note.pk)
+
+        res = self.client.patch(f"/api/sessions/{sid}/", {"thought": "Even quieter."}, format="json")
+        self.assertEqual(res.status_code, 200)
+        note.refresh_from_db()
+        self.assertEqual(note.note, "Even quieter.")
+        self.assertEqual(EpisodeNote.objects.count(), 1)
+
+        res = self.client.patch(f"/api/sessions/{sid}/", {"episode_score": 9}, format="json")
+        self.assertEqual(res.status_code, 200)
+        note.refresh_from_db()
+        self.assertEqual((note.note, note.rating), ("Even quieter.", 9))
+
+    def test_amend_appends_to_older_note_and_rejects_open_session(self):
+        EpisodeNote.objects.create(season=self.season, episode_number=2, note="First pass.")
+        sid = self.log().data["id"]
+        res = self.client.patch(
+            f"/api/sessions/{sid}/", {"thought": "Second pass.", "episode_score": 10}, format="json"
+        )
+        self.assertEqual(res.status_code, 200)
+        note = EpisodeNote.objects.get(season=self.season, episode_number=2)
+        self.assertEqual((note.note, note.rating), ("First pass.\n\nSecond pass.", 10))
+
+        open_id = self.client.post("/api/sessions/", {"season": self.season.pk}, format="json").data["id"]
+        self.assertEqual(
+            self.client.patch(f"/api/sessions/{open_id}/", {"episode_score": 8}, format="json").status_code, 400
+        )
+
+    def test_unlog_reverts_progress_status_and_notes(self):
+        self.log()
+        last = self.log()
+        self.assertEqual(last.data["release_status"], AnimeStatus.COMPLETED)
+        sid = last.data["id"]
+        self.client.patch(f"/api/sessions/{sid}/", {"thought": "Great finale."}, format="json")
+
+        res = self.client.post(f"/api/sessions/{sid}/unlog/")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(res.data, {"release_progress": 2, "release_status": AnimeStatus.WATCHING})
+        self.assertFalse(EpisodeNote.objects.filter(season=self.season, episode_number=3).exists())
+        self.assertFalse(WatchSession.objects.filter(pk=sid).exists())
+
+    def test_unlog_strips_appended_thought_and_handles_moved_progress_and_open_session(self):
+        EpisodeNote.objects.create(season=self.season, episode_number=2, note="Older.")
+        sid2 = self.log().data["id"]
+        self.client.patch(f"/api/sessions/{sid2}/", {"thought": "Appended."}, format="json")
+        self.log()  # moves progress to 3
+
+        res = self.client.post(f"/api/sessions/{sid2}/unlog/")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["release_progress"], 3)
+        self.assertEqual(EpisodeNote.objects.get(season=self.season, episode_number=2).note, "Older.")
+
+        open_id = self.client.post("/api/sessions/", {"season": self.other_season.pk}, format="json").data["id"]
+        self.assertEqual(self.client.post(f"/api/sessions/{open_id}/unlog/").status_code, 400)

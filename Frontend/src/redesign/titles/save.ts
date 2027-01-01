@@ -1,6 +1,6 @@
 import { api, paths } from '../api/endpoints';
 import type { Genre } from '../api/types';
-import { invalidate } from '../data/store';
+import { refreshAfterWrite } from '../data/refresh';
 import { matchNames } from './titles';
 
 /** Ids for these genre or studio names, creating the ones that don't exist yet. */
@@ -23,4 +23,4 @@ export async function coverId(choice: CoverChoice, title: string): Promise<numbe
 
 /** Everything that shows a show, a season or a movie. */
 export const refreshTitles = () =>
-  invalidate('/series/', '/sessions/', '/moments/', '/rankings/', '/gallery/', '/search/');
+  refreshAfterWrite('/series/', '/sessions/', '/moments/', '/rankings/', '/gallery/', '/characters/', '/rewatches/', '/rank-lists/');

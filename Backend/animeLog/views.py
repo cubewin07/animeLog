@@ -2,7 +2,6 @@ from datetime import date, timezone as dt_timezone
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.db.models import Q
-from django.db.models.functions import Length, Trim
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
@@ -42,12 +41,14 @@ from .serializers import (
     StudioSerializer,
 )
 from .services.activity import (
+    record_added_release_activity,
     record_character_activity,
     record_episode_note_activity,
     record_release_activity,
     record_rewatch_activity,
 )
 from .services.progress import ProgressError, apply_progress_delta
+from .services.stats import journal_stats
 from .views_moments import CharacterPageActions, SeriesGalleryActions
 
 
@@ -213,7 +214,7 @@ class SeriesViewSet(UndoableDestroyMixin, SeriesGalleryActions, viewsets.ModelVi
     def perform_create(self, serializer):
         series = serializer.save()
         for season in series.seasons.all():
-            record_release_activity(season, prev_progress=0, prev_status="", prev_notes="")
+            record_added_release_activity(season)
 
 
 class SeasonViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
@@ -252,7 +253,7 @@ class SeasonViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         season = serializer.save()
-        record_release_activity(season, prev_progress=0, prev_status="", prev_notes="")
+        record_added_release_activity(season)
 
     def perform_update(self, serializer):
         instance = serializer.instance
@@ -315,7 +316,7 @@ class MovieViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         movie = serializer.save()
-        record_release_activity(movie, prev_progress=0, prev_status="", prev_notes="")
+        record_added_release_activity(movie)
 
     def perform_update(self, serializer):
         instance = serializer.instance
@@ -344,7 +345,7 @@ class MovieViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
         )
 
 
-class EpisodeNoteViewSet(viewsets.ModelViewSet):
+class EpisodeNoteViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
     serializer_class = EpisodeNoteSerializer
 
     def get_queryset(self):
@@ -378,7 +379,7 @@ class EpisodeNoteViewSet(viewsets.ModelViewSet):
         record_episode_note_activity(ep_note, prev_note=prev_note)
 
 
-class RewatchViewSet(viewsets.ModelViewSet):
+class RewatchViewSet(UndoableDestroyMixin, viewsets.ModelViewSet):
     serializer_class = RewatchSerializer
 
     def get_queryset(self):
@@ -491,54 +492,13 @@ class FavoriteCharacterViewSet(UndoableDestroyMixin, CharacterPageActions, views
         record_character_activity(character, created=False, prev_why=prev_why)
 
 
-def _count_written_lessons(queryset, field_name="notes"):
-    return (
-        queryset.annotate(_notes_len=Length(Trim(field_name)))
-        .filter(_notes_len__gt=0)
-        .count()
-    )
-
-
 class StatsView(APIView):
     """
-    Returns aggregated journal counts for the dashboard overview.
+    Returns aggregated journal counts for the dashboard overview and Me page.
     """
 
     def get(self, request):
-        active_watching = (
-            AnimeSeason.objects.filter(status=AnimeStatus.WATCHING).count()
-            + AnimeMovie.objects.filter(status=AnimeStatus.WATCHING).count()
-        )
-
-        completed_seasons = AnimeSeason.objects.filter(
-            status=AnimeStatus.COMPLETED
-        ).count()
-        completed_movies = AnimeMovie.objects.filter(
-            status=AnimeStatus.COMPLETED
-        ).count()
-
-        season_lessons = _count_written_lessons(AnimeSeason.objects.all(), "notes")
-        movie_lessons = _count_written_lessons(AnimeMovie.objects.all(), "notes")
-        episode_lessons = _count_written_lessons(EpisodeNote.objects.all(), "note")
-        rewatch_lessons = _count_written_lessons(Rewatch.objects.all(), "notes")
-
-        rewatches_count = Rewatch.objects.count()
-        characters_count = FavoriteCharacter.objects.count()
-
-        data = {
-            "activeWatching": active_watching,
-            "totalCompleted": completed_seasons + completed_movies,
-            "totalLessons": (
-                season_lessons
-                + movie_lessons
-                + episode_lessons
-                + rewatch_lessons
-            ),
-            "rewatchesCount": rewatches_count,
-            "charactersCount": characters_count,
-        }
-
-        serializer = JournalStatsSerializer(data)
+        serializer = JournalStatsSerializer(journal_stats())
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 

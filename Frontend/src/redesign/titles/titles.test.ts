@@ -109,12 +109,18 @@ describe('editing', () => {
     });
   });
 
-  it('moves the progress with the status', () => {
-    const draft = releaseFromSeason(season());
+  it('moves the progress with the status and clears plan-to-watch fields', () => {
+    const draft = releaseFromSeason(season({ rating: 9 }));
     expect(withStatus(draft, 'COMPLETED').progress).toBe('12');
     expect(withStatus({ ...draft, total: '' }, 'COMPLETED').progress).toBe('4');
-    expect(withStatus(draft, 'PLAN_TO_WATCH').progress).toBe('0');
+    expect(withStatus(draft, 'PLAN_TO_WATCH')).toMatchObject({
+      progress: '0',
+      startDate: '',
+      finishDate: '',
+      rating: '',
+    });
     expect(withStatus(draft, 'ON_HOLD').progress).toBe('4');
+    expect(withStatus(draft, 'DROPPED').progress).toBe('4');
   });
 
   it('fills empty dates with today and keeps the ones you set', () => {
@@ -155,20 +161,43 @@ describe('checkRelease', () => {
 });
 
 describe('releaseInput', () => {
-  it('builds the season and movie bodies', () => {
+  it('builds the season and movie bodies for every status', () => {
     expect(releaseInput({ ...newRelease('season'), total: '12', rating: '9', notes: ' ' })).toEqual({
       title: 'Season 1',
       status: 'PLAN_TO_WATCH',
       start_date: null,
       finish_date: null,
-      rating: 9,
+      rating: null,
       notes: null,
       season_number: 1,
       total_episodes: 12,
       progress: 0,
     });
-    expect(releaseInput({ ...newRelease('movie'), title: 'Film', total: '', progress: '30' })).toMatchObject({
+    expect(
+      releaseInput(withStatus({ ...newRelease('season'), total: '12', rating: '9' }, 'COMPLETED', '2026-12-07'))
+    ).toEqual({
+      title: 'Season 1',
+      status: 'COMPLETED',
+      start_date: null,
+      finish_date: '2026-12-07',
+      rating: 9,
+      notes: null,
+      season_number: 1,
+      total_episodes: 12,
+      progress: 12,
+    });
+    expect(
+      releaseInput(withStatus({ ...newRelease('season'), total: '12', progress: '5' }, 'WATCHING', '2026-12-07'))
+    ).toMatchObject({
+      status: 'WATCHING',
+      start_date: '2026-12-07',
+      progress: 5,
+    });
+    expect(
+      releaseInput({ ...newRelease('movie'), title: 'Film', status: 'ON_HOLD', total: '', progress: '30' })
+    ).toMatchObject({
       title: 'Film',
+      status: 'ON_HOLD',
       total_minutes: null,
       progress_minutes: 30,
     });
