@@ -11,9 +11,11 @@ import { daysAgoIso } from '../data/watching';
 import { ErrorState, Loading } from '../ui/states';
 import './me.css';
 import { useMediaQuery } from '../ui/useMediaQuery';
+import { usePageTitle } from '../ui/usePageTitle';
 
 /** Me: level and XP, 6-cell watch/moment stats, a year's activity heatmap (half on phones), score spread, and achievements. */
 export function MePage() {
+  usePageTitle('Me');
   const [showProgress] = useShowProgress();
   // A wide screen has room for the whole year; a phone shows the last half of it.
   const weeks = useMediaQuery('(min-width: 821px)') ? 52 : 26;
@@ -78,16 +80,18 @@ export function MePage() {
                     : ' · Top level'}
                 </span>
               </div>
-              <div
-                className="me-xp-track"
-                role="progressbar"
-                aria-label="XP to the next level"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(progress.level.progressPct)}
-              >
-                <i style={{ width: `${progress.level.progressPct}%` }} />
-              </div>
+              {nextTier && (
+                <div
+                  className="me-xp-track"
+                  role="progressbar"
+                  aria-label="XP to the next level"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(progress.level.progressPct)}
+                >
+                  <i style={{ width: `${progress.level.progressPct}%` }} />
+                </div>
+              )}
             </>
           )}
         </div>
@@ -96,7 +100,7 @@ export function MePage() {
             Your {currentYear} recap
           </Link>
           {showProgress && (
-            <Link className="btn" to="/settings">
+            <Link className="btn btn-quiet" to="/settings">
               Turn XP off in Settings
             </Link>
           )}
@@ -105,7 +109,7 @@ export function MePage() {
 
       <section className="me-stats" aria-label="Journal stats">
         <div className="me-stat">
-          <b className="num">{stats.data.episodesWatched}</b>
+          <b className="num">{stats.data.episodesWatched.toLocaleString()}</b>
           <span>episodes</span>
         </div>
         <div className="me-stat">
@@ -117,7 +121,7 @@ export function MePage() {
             <b className="num">
               {progress.streak.currentStreak} {progress.streak.currentStreak === 1 ? 'day' : 'days'}
             </b>
-            <span>streak, 1 rest day per week forgiven</span>
+            <span>streak, 1 day off a week</span>
           </div>
         )}
         <div className="me-stat">

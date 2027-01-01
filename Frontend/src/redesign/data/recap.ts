@@ -48,6 +48,29 @@ function showSeries(show: RecapShow): RecapSeries {
   };
 }
 
+export interface NumberRow {
+  key: 'time' | MomentKind;
+  value: string;
+  label: string;
+}
+
+/**
+ * The rows under the year's episode count: the time it took, then the moments you kept.
+ * The title already says how many episodes, and a zero says nothing, so neither is a row.
+ */
+export function numberRows(slide: NumbersSlide): NumberRow[] {
+  const rows: NumberRow[] = [];
+  const add = (key: NumberRow['key'], n: number, one: string, many: string) => {
+    if (n > 0) rows.push({ key, value: n.toLocaleString(), label: n === 1 ? one : many });
+  };
+  if (slide.minutes >= 60) add('time', slide.hours, 'hour watched', 'hours watched');
+  else add('time', slide.minutes, 'minute watched', 'minutes watched');
+  add('SCENE', slide.momentCounts.SCENE, 'scene saved', 'scenes saved');
+  add('LINE', slide.momentCounts.LINE, 'line saved', 'lines saved');
+  add('CHARACTER', slide.momentCounts.CHARACTER, 'character moment saved', 'character moments saved');
+  return rows;
+}
+
 /**
  * Picks the story slides for a year's recap (DESIGN §5.8).
  * Empty slides are omitted; thin years (< 10 episodes) collapse to 2–3 real slides;
@@ -73,7 +96,10 @@ export function recapSlides(recap: Recap): Slide[] {
     slides.push({
       kind: 'numbers',
       eyebrow: 'Year in numbers',
-      title: recap.episodes > 0 ? `${recap.episodes} episodes, remembered` : 'Moments saved this year',
+      title:
+        recap.episodes > 0
+          ? `${recap.episodes.toLocaleString()} ${recap.episodes === 1 ? 'episode' : 'episodes'}, remembered`
+          : 'Moments saved this year',
       episodes: recap.episodes,
       minutes: recap.minutes,
       hours: Math.round(recap.minutes / 60),

@@ -4,17 +4,20 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { paths } from '../api/endpoints';
 import { describeError } from '../api/http';
 import type { Recap } from '../api/types';
-import { nextSlideHint, recapSlides, type Slide } from '../data/recap';
+import { formatWatchDate } from '../data/rewatches';
+import { nextSlideHint, numberRows, recapSlides, type Slide } from '../data/recap';
 import { useApi } from '../data/useApi';
 import { GeneratedCover } from '../ui/GeneratedCover';
 import { CharacterIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, LineIcon, SceneIcon } from '../ui/icons';
 import { bg, SLOT, sized } from '../ui/images';
 import { isTyping } from '../ui/keys';
+import { MetaLine } from '../ui/MetaLine';
 import { shareRecapSlide } from '../ui/shareCard';
 import { ErrorState, Loading } from '../ui/states';
 import { TintedHero } from '../ui/TintedHero';
 import { useToast } from '../ui/Toast';
 import './recap.css';
+import { usePageTitle } from '../ui/usePageTitle';
 
 function parseYear(raw: string | undefined): number | null {
   if (!raw) return new Date().getFullYear();
@@ -22,45 +25,27 @@ function parseYear(raw: string | undefined): number | null {
   return Number(raw);
 }
 
+const ROW_ICON = { SCENE: SceneIcon, LINE: LineIcon, CHARACTER: CharacterIcon };
+
 function SlideVisual({ slide, year }: { slide: Slide; year: number }) {
   switch (slide.kind) {
-    case 'numbers': {
-      const useHours = slide.minutes >= 60;
+    case 'numbers':
       return (
-        <div className="recap-numbers">
-          <div className="recap-stats-primary">
-            <div className="recap-stat-cell">
-              <strong className="num display">{slide.episodes}</strong>
-              <span>{slide.episodes === 1 ? 'episode' : 'episodes'}</span>
-            </div>
-            <div className="recap-stat-cell">
-              <strong className="num display">{useHours ? slide.hours : slide.minutes}</strong>
-              <span>{useHours ? (slide.hours === 1 ? 'hour watched' : 'hours watched') : 'minutes watched'}</span>
-            </div>
-          </div>
-          <div className="recap-moment-grid">
-            <div className="recap-moment-cell is-scene">
-              <span className="recap-moment-label">
-                <SceneIcon /> Scenes
-              </span>
-              <strong className="num display">{slide.momentCounts.SCENE}</strong>
-            </div>
-            <div className="recap-moment-cell is-line">
-              <span className="recap-moment-label">
-                <LineIcon /> Lines
-              </span>
-              <strong className="num display">{slide.momentCounts.LINE}</strong>
-            </div>
-            <div className="recap-moment-cell is-character">
-              <span className="recap-moment-label">
-                <CharacterIcon /> Characters
-              </span>
-              <strong className="num display">{slide.momentCounts.CHARACTER}</strong>
-            </div>
-          </div>
-        </div>
+        <ul className="recap-numbers">
+          {numberRows(slide).map((row) => {
+            const Icon = row.key === 'time' ? null : ROW_ICON[row.key];
+            return (
+              <li key={row.key} className={`recap-number is-${row.key.toLowerCase()}`}>
+                <strong className="num display">{row.value}</strong>{' '}
+                <span>
+                  {Icon && <Icon />}
+                  {row.label}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       );
-    }
 
     case 'line': {
       const { moment } = slide;
@@ -168,8 +153,13 @@ function SlideVisual({ slide, year }: { slide: Slide; year: number }) {
               </span>
             )}
             <span className="dim">
-              {show.finished_release.title}
-              {show.score !== null ? ` · ${show.score}/10` : ''} · Finished {show.finished_release.finish_date}
+              <MetaLine
+                parts={[
+                  show.finished_release.title,
+                  show.score !== null && `${show.score}/10`,
+                  `Finished ${formatWatchDate(show.finished_release.finish_date)}`,
+                ]}
+              />
             </span>
           </div>
         </>
@@ -352,6 +342,7 @@ export function RecapPage() {
   const { year: rawYear } = useParams();
   const navigate = useNavigate();
   const year = parseYear(rawYear);
+  usePageTitle(year === null ? 'Recap' : `Your ${year} recap`);
   const resource = useApi<Recap>(year !== null ? paths.recap(year) : null);
 
   if (year === null) {
