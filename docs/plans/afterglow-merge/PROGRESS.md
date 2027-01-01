@@ -86,6 +86,13 @@ Every page at 1440×900 and 390×844, light and dark, on top of PR #44:
 6. **Me and Recap.** No half-full XP bar at the top level; numbers have separators. The Recap's first slide, and its share card, list what the year had and leave out zeros; dates are written out; the buttons stay on a phone's screen.
 7. **Settings, Find art, Nothing here.** The app name field matches the other fields, with plainer words. Find art says *Waiting* only while it is looking things up. An unknown address offers two ways on.
 
+A second round, at 820×1180 and 1920×1080 too, and in every dialog and a live episode:
+
+8. **Tablets (601–820 px).** The cover sits beside the title on show, character and live-episode pages; Library's search and sort share a row; the gallery has three columns; ranking rows keep their three buttons side by side.
+9. **Dialogs.** On a phone the title, fields and buttons share one left edge. The first field no longer floats under a double gap. *Plan to watch* is never cut in the season form. The image viewer shows the small picture at once instead of an empty stage, then one sized for the stage instead of the original.
+10. **Me and Recap.** The heatmap fills the width everywhere. Six figures are one row, 3 × 2 or 2 × 3, never with holes. In January the button offers the year that just ended. The Recap's progress marks are 24 px tall to press.
+11. **Live episode.** The red mark keeps its shape when the live title squeezes the top bar. S, L and C hints show only where there's likely a keyboard.
+
 ## Tasks
 
 | Task | Agent | Branch | Status |
