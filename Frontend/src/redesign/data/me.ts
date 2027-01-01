@@ -102,6 +102,16 @@ export function heatmapMonths(cells: readonly HeatmapCell[]): HeatmapMonth[] {
   return months;
 }
 
+/**
+ * The year whose recap Me offers. January looks back on the year that just ended, and so does a year
+ * with nothing in it yet; last year needs something in it too.
+ */
+export function recapYear(events: readonly ActivityEvent[], today: Date): number {
+  const year = today.getFullYear();
+  const has = (wanted: number) => events.some((event) => new Date(event.created_at).getFullYear() === wanted);
+  return has(year - 1) && (today.getMonth() === 0 || !has(year)) ? year - 1 : year;
+}
+
 /** Formats watched minutes as rounded hours ("0 h" when zero, at least "1 h" when > 0). */
 export function formatHoursWatched(minutes: number): string {
   if (minutes <= 0) return '0 h';

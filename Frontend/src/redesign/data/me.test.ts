@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildHeatmap, formatHoursWatched, heatmapMonths, nextLevelName, scoreBars } from './me';
+import { buildHeatmap, formatHoursWatched, heatmapMonths, nextLevelName, recapYear, scoreBars } from './me';
 import type { ActivityEvent } from './progression/journal';
 
 function makeEvent(overrides: Partial<ActivityEvent> = {}): ActivityEvent {
@@ -15,6 +15,22 @@ function makeEvent(overrides: Partial<ActivityEvent> = {}): ActivityEvent {
     ...overrides,
   };
 }
+
+describe('recapYear', () => {
+  const lastYear = makeEvent({ created_at: '2026-12-20T12:00:00Z' });
+  const thisYear = makeEvent({ created_at: '2027-01-02T12:00:00Z' });
+
+  it('looks back on the year that just ended in January, and until the new one has something in it', () => {
+    expect(recapYear([lastYear, thisYear], new Date(2027, 0, 20))).toBe(2026);
+    expect(recapYear([lastYear], new Date(2027, 1, 3))).toBe(2026);
+    expect(recapYear([lastYear, thisYear], new Date(2027, 1, 3))).toBe(2027);
+  });
+
+  it('stays with this year when last year was empty', () => {
+    expect(recapYear([thisYear], new Date(2027, 0, 20))).toBe(2027);
+    expect(recapYear([], new Date(2027, 0, 1))).toBe(2027);
+  });
+});
 
 describe('buildHeatmap', () => {
   const today = new Date(2026, 5, 15); // 2026-06-15
