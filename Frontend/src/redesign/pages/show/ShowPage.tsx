@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, paths } from '../../api/endpoints';
 import { describeError } from '../../api/http';
@@ -26,8 +26,10 @@ import { today } from '../../titles/titles';
 import { Dialog } from '../../ui/Dialog';
 import { EpisodeLoggedBar } from '../../ui/EpisodeLoggedBar';
 import { GeneratedCover } from '../../ui/GeneratedCover';
+import { MetaLine } from '../../ui/MetaLine';
 import { StatusDot } from '../../ui/StatusDot';
 import { TintedHero } from '../../ui/TintedHero';
+import { showCurrentTab } from '../../ui/showCurrentTab';
 import { rovingTabIndex } from '../../ui/tabs';
 import { useToast } from '../../ui/Toast';
 import { ErrorState, Loading } from '../../ui/states';
@@ -39,6 +41,7 @@ import { ShowOverview } from './ShowOverview';
 import { ShowRewatches } from './ShowRewatches';
 import './show.css';
 import { SLOT, bg, sized } from '../../ui/images';
+import { usePageTitle } from '../../ui/usePageTitle';
 
 const TABS = ['overview', 'episodes', 'moments', 'gallery', 'rewatches'] as const;
 type Tab = (typeof TABS)[number];
@@ -122,6 +125,30 @@ function ReleaseActions({
     }
   };
 
+  const markFinished = async () => {
+    setUpdatingStatus(true);
+    const set = async (status: string, finish_date: string | null) => {
+      await api.releases.update(selected.type, item.id, { status, finish_date });
+      await refreshAfterWrite('/series/');
+    };
+    try {
+      await set('COMPLETED', item.finish_date ?? today());
+      toast(`Marked ${item.title} as finished`, {
+        label: 'Undo',
+        undo: true,
+        run: () => {
+          void set('WATCHING', item.finish_date ?? null)
+            .then(() => toast(`Moved ${item.title} to Watching`))
+            .catch((error: unknown) => toast(describeError(error)));
+        },
+      });
+    } catch (error) {
+      toast(describeError(error));
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
   if (status !== 'WATCHING') {
     return (
       <>
@@ -142,7 +169,14 @@ function ReleaseActions({
     );
   }
 
-  if (selected.type === 'season' && next === null) return null;
+  // Every episode watched: what's left is to call it finished, as on Watching.
+  if (selected.type === 'season' && next === null) {
+    return (
+      <button type="button" className="btn btn-primary" disabled={updatingStatus} onClick={() => void markFinished()}>
+        {updatingStatus ? 'Finishing…' : 'Mark finished'}
+      </button>
+    );
+  }
 
   return (
     <>
@@ -181,6 +215,7 @@ function Hero({
   const [choosingCover, setChoosingCover] = useState(false);
   const [editing, setEditing] = useState(false);
   const [addingRelease, setAddingRelease] = useState(false);
+  const [scoring, setScoring] = useState(false);
   const cover = coverOf(series);
   const score = showScore(series);
   const rank = ranking.data?.entries.find((e) => e.target.type === 'series' && e.target.id === series.id)?.rank;
@@ -222,15 +257,33 @@ function Hero({
               </p>
             )}
             <p className="dim show-status">
-              <StatusDot status={showStatus(series)} />
-              {series.genres.length > 0 && ` · ${series.genres.map((g) => g.name).join(' · ')}`}
+              <MetaLine
+                parts={[
+                  <StatusDot key="status" status={showStatus(series)} />,
+                  ...series.genres.map((g) => g.name),
+                ]}
+              />
             </p>
             <h1>{series.title}</h1>
             <dl className="stats">
-              <div>
-                <dt>Score</dt>
-                <dd>{score ?? '—'}</dd>
-              </div>
+              {score !== null ? (
+                <div>
+                  <dt>Score</dt>
+                  <dd>{score}</dd>
+                </div>
+              ) : (
+                finished &&
+                selected && (
+                  <div>
+                    <dt>Score</dt>
+                    <dd className="stat-action">
+                      <button type="button" className="link-btn" onClick={() => setScoring(true)}>
+                        Score it
+                      </button>
+                    </dd>
+                  </div>
+                )
+              )}
               {rank && (
                 <div>
                   <dt>All-time</dt>
@@ -304,6 +357,9 @@ function Hero({
             + Season or movie
           </button>
         </div>
+        {scoring && selected && (
+          <ReleaseDialog series={series} release={selected} onClose={() => setScoring(false)} />
+        )}
         {editing && <ShowDetailsDialog series={series} onClose={() => setEditing(false)} />}
         {addingRelease && (
           <ReleaseDialog series={series} allowTypeSwitch onClose={() => setAddingRelease(false)} />
@@ -331,6 +387,10 @@ function SectionTabs({ series, tab, selected }: { series: Series; tab: Tab; sele
     gallery: gallery.data?.counts.all,
     rewatches: rewatches.data?.length,
   };
+  // Counts arrive after the row and widen it, so they bring the tab back into view too.
+  const row = useRef<HTMLElement>(null);
+  const widths = Object.values(counts).join();
+  useEffect(() => showCurrentTab(row.current), [tab, widths]);
   const label: Record<Tab, string> = {
     overview: 'Overview',
     episodes: 'Episodes',
@@ -339,7 +399,7 @@ function SectionTabs({ series, tab, selected }: { series: Series; tab: Tab; sele
     rewatches: 'Rewatches',
   };
   return (
-    <nav className="section-tabs" aria-label="Show sections">
+    <nav className="section-tabs" aria-label="Show sections" ref={row}>
       {TABS.map((key) => {
         const base = key === 'overview' ? `/show/${series.id}` : `/show/${series.id}/${key}`;
         return (
@@ -362,6 +422,7 @@ export function ShowPage() {
   const valid = /^\d+$/.test(showId) && (sub === '' || (TABS as readonly string[]).includes(sub));
   const tab: Tab = (TABS as readonly string[]).includes(sub) ? (sub as Tab) : 'overview';
   const show = useApi<Series>(valid ? paths.oneSeries(showId) : null);
+  usePageTitle(show.data?.title ?? (valid ? 'Show' : null));
   const [justLogged, setJustLogged] = useState<LoggedSession | null>(null);
   const opener = useMomentOpener();
 

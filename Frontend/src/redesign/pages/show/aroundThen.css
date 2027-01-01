@@ -6,7 +6,17 @@
   gap: var(--space-4);
 }
 
+/* The grid gap already separates the title from what follows. */
+.around-then {
+  gap: var(--space-2);
+}
+
+.around-then > h2 {
+  margin-bottom: var(--space-1);
+}
+
 .around p,
+.around-then > p,
 .around-context {
   max-width: var(--measure);
   margin: 0;
