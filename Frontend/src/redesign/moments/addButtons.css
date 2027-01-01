@@ -40,6 +40,13 @@
   margin-left: var(--space-1);
 }
 
+/* No keyboard, no keys to show. */
+@media (hover: none), (max-width: 820px) {
+  .add-kind kbd {
+    display: none;
+  }
+}
+
 .add-kind:hover {
   border-color: currentColor;
 }

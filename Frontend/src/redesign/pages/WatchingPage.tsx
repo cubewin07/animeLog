@@ -150,12 +150,7 @@ function ContinueCard({
           </Link>
           <div className="cw-body">
             <p className="cw-status">
-              <StatusDot status="WATCHING" label="Watching" />
-              {subtitle && (
-                <span className="cw-sub" title={subtitle}>
-                  · {subtitle}
-                </span>
-              )}
+              <MetaLine parts={[<StatusDot key="status" status="WATCHING" label="Watching" />, subtitle]} />
             </p>
             <h3 id={`cw-title-${releaseKey(release)}`} title={release.series.title}>
               <Link className="cw-title-link" to={`/show/${release.series.id}`}>
@@ -586,12 +581,7 @@ function StatusShelfSection({
               </Link>
               <div className="status-shelf-body">
                 <p className="status-shelf-status">
-                  <StatusDot status={statusToken} label={statusLabel} />
-                  {subtitle && (
-                    <span className="cw-sub" title={subtitle}>
-                      · {subtitle}
-                    </span>
-                  )}
+                  <MetaLine parts={[<StatusDot key="status" status={statusToken} label={statusLabel} />, subtitle]} />
                 </p>
                 <h3 title={release.series.title}>
                   <Link className="cw-title-link" to={`/show/${release.series.id}`}>

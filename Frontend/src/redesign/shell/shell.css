@@ -31,6 +31,7 @@
 
 .brand {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 10px;
   font: 800 19px var(--font-display);

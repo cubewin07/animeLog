@@ -106,13 +106,9 @@
 }
 
 .status-shelf-status {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
   margin: 0;
   font-size: var(--text-xs);
   color: var(--ink-2);
-  min-width: 0;
 }
 
 .status-shelf-card h3 {
@@ -148,6 +144,13 @@
   margin: 0 0 var(--space-2);
   color: var(--ink-2);
   font-size: var(--text-md);
+}
+
+/* Room for a finger around the link, without moving the lines around it. */
+.eyebrow a {
+  display: inline-block;
+  margin-block: -4px;
+  padding-block: 4px;
 }
 
 .eyebrow[lang="ja"] {
@@ -439,21 +442,9 @@
 }
 
 .cw-status {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
   margin: 0;
   font-size: var(--text-sm);
   color: var(--ink);
-  min-width: 0;
-}
-
-.cw-sub {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  opacity: 0.8;
 }
 
 .cw h3 {
@@ -674,6 +665,10 @@
   font-size: var(--text-md);
 }
 
+.session-note > .btn-quiet {
+  margin-left: -9px;
+}
+
 /* Phones: compact 2:3 cover beside title + full-width touch-friendly footer buttons. */
 @media (max-width: 600px) {
   .cw-main {
@@ -719,7 +714,7 @@
   }
 }
 
-@media (max-width: 820px) {
+@media (max-width: 600px) {
   .session-head {
     grid-template-columns: 84px minmax(0, 1fr);
     align-items: center;
@@ -736,6 +731,11 @@
 
   .session-head .actions {
     justify-content: flex-start;
+  }
+
+  /* The word, not its padding, starts at the page's edge. */
+  .session-head .actions > .btn-quiet:first-child {
+    margin-left: -9px;
   }
 }
 
