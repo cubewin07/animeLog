@@ -31,7 +31,7 @@
   flex-wrap: wrap;
 }
 
-.token-form-row .input {
+.token-form-row .field {
   flex: 1 1 220px;
 }
 
@@ -41,7 +41,12 @@
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
+  gap: 0 var(--space-5);
+}
+
+.token-scopes legend {
+  margin: 0;
+  padding: 0;
 }
 
 .token-scope-chip {

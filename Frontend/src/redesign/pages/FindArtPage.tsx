@@ -19,6 +19,7 @@ import { ErrorState, Loading } from '../ui/states';
 import { GeneratedCover } from '../ui/GeneratedCover';
 import { GeneratedPortrait } from '../ui/GeneratedPortrait';
 import './findArt.css';
+import { usePageTitle } from '../ui/usePageTitle';
 
 async function lookUp(target: ArtTarget, signal: AbortSignal): Promise<ArtMatch | null> {
   if (target.kind === 'show') {
@@ -38,6 +39,7 @@ async function lookUp(target: ArtTarget, signal: AbortSignal): Promise<ArtMatch 
 
 /** Settings → Find art: looks up pictures for shows and characters that have none, about one a second. Nothing is set without a click. */
 export function FindArtPage() {
+  usePageTitle('Find art');
   const shows = useApi<Series[]>(paths.series());
   const characters = useApi<Character[]>(paths.characters());
   const [results, setResults] = useState<Record<string, ArtResult | undefined>>({});
@@ -179,6 +181,7 @@ export function FindArtPage() {
                 key={target.key}
                 target={target}
                 result={results[target.key]}
+                running={running}
                 onUse={use}
                 onSkip={skip}
                 onRetry={retry}
@@ -194,12 +197,15 @@ export function FindArtPage() {
 function ArtRow({
   target,
   result,
+  running,
   onUse,
   onSkip,
   onRetry,
 }: {
   target: ArtTarget;
   result: ArtResult | undefined;
+  /** Looking things up now: a row with no answer yet says it is waiting its turn. */
+  running: boolean;
   onUse: (target: ArtTarget, match: ArtMatch) => void;
   onSkip: (target: ArtTarget) => void;
   onRetry: (target: ArtTarget) => void;
@@ -251,7 +257,7 @@ function ArtRow({
             </div>
           </div>
         )}
-        {!result && <span className="dim">Waiting</span>}
+        {!result && running && <span className="dim">Waiting</span>}
         {result?.state === 'looking' && <span className="dim">Looking…</span>}
         {result?.state === 'none' && <span className="dim">Nothing found on MyAnimeList</span>}
         {result?.state === 'skipped' && <span className="dim">Skipped</span>}
