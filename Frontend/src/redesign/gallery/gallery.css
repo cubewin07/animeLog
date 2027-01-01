@@ -152,7 +152,7 @@
   font-weight: 700;
 }
 
-/* Masonry: natural ratios, 4 x 210px columns, 2 on phones (DESIGN §4). */
+/* Masonry: natural ratios, 4 x 210px columns, 3 on tablets, 2 on phones (DESIGN §4). */
 .masonry {
   display: flex;
   align-items: flex-start;
@@ -235,6 +235,12 @@
 
   .picker-item {
     width: 72px;
+  }
+}
+
+@media (max-width: 600px) {
+  .picker-find {
+    max-width: none;
   }
 }
 

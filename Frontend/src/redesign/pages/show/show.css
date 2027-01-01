@@ -117,6 +117,9 @@
 }
 
 .stats dd.stat-action a {
+  /* A full-size target; the margin keeps the words on the numbers' baseline. */
+  margin-bottom: -4px;
+  padding-block: 4px;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -432,17 +435,28 @@
 
 @media (max-width: 820px) {
   .show-hero {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-5);
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: var(--space-6);
   }
 
   .stats {
     gap: var(--space-5);
   }
 
-  /* Log and Watch fit one row; so do the cover and edit buttons. */
+  /* Two pairs: log and watch, then the cover and edit buttons. Four never fit one row here. */
+  .show-hero .actions {
+    max-width: 440px;
+  }
+
   .show-hero .actions .btn:not(.btn-quiet) {
     padding-inline: 10px;
+  }
+}
+
+@media (max-width: 600px) {
+  .show-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
   }
 }
 
@@ -456,7 +470,7 @@ button.show-hero-cover {
   font-weight: 700;
 }
 
-@media (max-width: 820px) {
+@media (max-width: 600px) {
   .show-hero-cover,
   button.show-hero-cover {
     width: 140px;

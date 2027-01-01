@@ -210,18 +210,6 @@
     height: var(--target);
   }
 
-  /* Three buttons side by side leave the title a sliver: ↑ sits over ↓, with × beside them. */
-  .rank-moves:has(> :nth-child(3)) {
-    display: grid;
-    grid-template-rows: auto auto;
-    grid-auto-flow: column;
-    align-items: center;
-  }
-
-  .rank-moves > :nth-child(3) {
-    grid-row: 1 / span 2;
-  }
-
   .rank-numeral,
   .ranking.is-characters .rank-row.is-top .rank-numeral {
     font-size: 28px;
@@ -237,6 +225,20 @@
 
   .rank-thumb.is-portrait.is-large {
     width: 64px;
+  }
+}
+
+@media (max-width: 600px) {
+  /* Three buttons side by side leave the title a sliver: ↑ sits over ↓, with × beside them. */
+  .rank-moves:has(> :nth-child(3)) {
+    display: grid;
+    grid-template-rows: auto auto;
+    grid-auto-flow: column;
+    align-items: center;
+  }
+
+  .rank-moves > :nth-child(3) {
+    grid-row: 1 / span 2;
   }
 }
 

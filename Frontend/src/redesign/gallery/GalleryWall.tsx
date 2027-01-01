@@ -26,7 +26,7 @@ export function GalleryWall({
   onOpen: (index: number) => void;
 }) {
   const wall = useRef<HTMLDivElement>(null);
-  const phone = useMediaQuery('(max-width: 820px)');
+  const phone = useMediaQuery('(max-width: 600px)');
   const [columns, setColumns] = useState<number[][]>([]);
   const count = columns.reduce((sum, column) => sum + column.length, 0);
 

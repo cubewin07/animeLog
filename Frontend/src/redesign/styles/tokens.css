@@ -186,6 +186,8 @@
 
 /* Breakpoints (media queries cannot read custom properties):
  *   phone   ≤ 820px   tabs move to a bottom bar, one-column layouts, search fills the top bar
+ *             from 601px (a tablet) there's still room for side-by-side heroes, one-row toolbars
+ *             and a third gallery column; those give way at ≤ 600px
  *   medium  ≤ 1180px  search box narrows to 200px
  *   touch   (hover: none)  hover-only details are hidden; a tap opens the item
  */
