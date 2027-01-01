@@ -11,6 +11,7 @@ anime_log/
   AGENTS.md              # this file — full-stack / repo-wide
   Backend/               # Django 6.1 + SQLite (see Backend/AGENTS.md)
   Frontend/              # Vite + React + TypeScript SPA (see Frontend/AGENTS.md)
+  Extension/             # Chromium MV3 watch-capture extension (see Extension/AGENTS.md)
   .grok/agents/          # spawnable agent types: backend, frontend, fullstack
   .grok/skills/          # project skills
 ```
@@ -44,6 +45,7 @@ Do not add quote/highlight/tag models unless asked. Extend the existing ones. (`
 |------|--------|
 | Models, admin, migrations, DRF, tests under `Backend/` | `backend` |
 | UI, Vite/React, client API, styling under `Frontend/` | `frontend` |
+| Chromium MV3 extension under `Extension/` | `extension` |
 | Features that need both, API contract, CORS, end-to-end | `fullstack` |
 
 Spawn `backend` / `frontend` for independent slices. Keep contract work (serializer shape, status enums, URL paths) on the parent or `fullstack` so the two sides do not drift.
@@ -52,6 +54,7 @@ Spawn `backend` / `frontend` for independent slices. Keep contract work (seriali
 
 - Backend: Django 6.1, app `animeLog`, SQLite, Django admin, **Django REST Framework** for the JSON API.
 - Frontend: **Vite + React + TypeScript**. Not Next.js, not Django templates, not HTMX.
+- Extension: **Chromium MV3 (Dia / Chrome)**, Vite + TypeScript, React for extension pages only.
 - API JSON: DRF serializer output. Do **not** wrap in a JSON:API `{ data: { type, attributes } }` envelope (the `rest-api-design` skill suggests that; this repo overrides it).
 - API prefix: `/api/` with no version segment until a breaking change actually needs one.
 
